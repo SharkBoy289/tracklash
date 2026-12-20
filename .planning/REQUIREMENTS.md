@@ -48,6 +48,7 @@
 - [ ] **GAME-05**: Reveal from fewest to most votes, flipping to show the picker and **who voted for it** (public ballots)
 - [ ] **GAME-06**: Winner screen; edge cases from `research/05-game-design.md` §4 handled (no picks → skip, lone song, nobody votes)
 - [ ] **GAME-07**: Prompt packs (family / spicy, VIP chooses); captions-only narration on the TV
+- [ ] **GAME-08**: Player-prompts mode (owner decision D4): players write prompts in the lobby; when one comes up, everyone picks and guesses whose prompt it is (bonus for a correct guess); everyone votes, the author's vote counts heaviest (weight set at playtest, start 2×), no self-votes; points split by weighted vote share
 
 ### UI (UI)
 - [ ] **UI-01**: The TV UI reads from across the room and feels like Jackbox (animation, reveal moments)
@@ -73,7 +74,7 @@
 ## v2 Requirements
 - **PICK-V2-01**: Picker chooses the clip start (slider, Intro/Auto/Custom)
 - **PICK-V2-02**: Spotify Jam queue detection (if the spike proves it can be attributed to a player)
-- **MODE-V2-01**: Clash head-to-head mode; **MODE-V2-02**: Who Picked It?; **MODE-V2-03**: Drop the Needle; **MODE-V2-04**: Player prompts (players write prompts, guess whose prompt, author's vote counts heaviest, no self-votes; see SUMMARY D4; may move into v1)
+- **MODE-V2-01**: Clash head-to-head mode; **MODE-V2-02**: Who Picked It?; **MODE-V2-03**: Drop the Needle
 - **PROV-V2-01**: YouTube provider; **PROV-V2-02**: Apple Music provider; **PROV-V2-03**: Manual DJ fallback
 - **SOC-V2-01**: Save the night's songs as a playlist on the host account
 - **OPS-V2-01**: Self-host guide so friends can run their own copy
@@ -126,6 +127,7 @@
 | GAME-05 | Phase 7 | Pending |
 | GAME-06 | Phase 7 | Pending |
 | GAME-07 | Phase 9 | Pending |
+| GAME-08 | Phase 7 | Pending |
 | UI-01 | Phase 9 | Pending |
 | UI-02 | Phase 9 | Pending |
 | OPS-01 | Phase 5 | Pending |
@@ -140,7 +142,7 @@
 | TEST-07 | Phase 10 | Pending |
 | PROC-01 | Phase 1 | Pending |
 
-**Coverage:** 45/45 v1 requirements mapped to exactly one phase. No orphans, no duplicates.
+**Coverage:** 46/46 v1 requirements mapped to exactly one phase. No orphans, no duplicates.
 
 ---
 *Last updated: 2026-12-19 after roadmap creation (traceability filled)*

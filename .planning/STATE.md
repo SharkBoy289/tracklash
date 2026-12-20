@@ -23,7 +23,7 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 Phase: 1 of 10 (Risk Spikes & Spotify Ask)
 Plan: 0 of TBD in current phase
 Status: Ready to plan
-Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped)
+Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped; 2026-12-20 GAME-08 added → 46)
 
 Progress: [░░░░░░░░░░] 0%
 

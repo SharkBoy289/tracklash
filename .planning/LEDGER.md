@@ -12,7 +12,7 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | D1 Spotify first, private, also ask Spotify | Decided | Based on Claude's summary of the policy risk |
 | D2 Spike matah before fork vs fresh | Decided | |
 | JINX duplicates, public ballots, 8-player cap, captions, auto clip start | Decided | |
-| D4 player-prompts mode: heavy vote for the prompt's author, no self-votes | Decided (rules) | v1 vs later still open; author's vote weight TBD |
+| D4 player-prompts mode: heavy vote for the prompt's author, no self-votes | Decided, in v1 (GAME-08, Phase 7) | Author's vote weight TBD (start 2×); whether author picks for own prompt still open |
 | Try all pick methods in a bake-off | Decided | Wants to feel which "vibe" is best |
 | GSD settings (interactive, fine, all agents, adaptive) | Decided | |
 | REQUIREMENTS.md ("looks right") | **Agreed, not read thoroughly** | 45 v1 items (Claude earlier said 49 by mistake); revisit at phase-1 discussion |
