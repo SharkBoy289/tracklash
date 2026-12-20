@@ -39,3 +39,6 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | No known enforcement against small private games | Reported (1 agent); absence of evidence | Not proof |
 | Prior art (07): Whose Jam, Spotixit, Aux Riot run the same loop | **Verified** (repo READMEs and auxwars.org pages read directly) | Code not read; Aux Battles unverified (403) |
 | iTunes previews could let phones preview songs | Idea only, **unverified**; possible policy III.5 conflict | |
+| Whose Jam runs locally (Docker/Colima, http://127.0.0.1:4000 and LAN :4000) | **Verified** (HTTP 200 + host screen loaded in browser) | Spotify keys not yet added by owner; gameplay not yet tried |
+| Whose Jam bug: LAN phones forced to https (README says LAN works) | **Verified** (curl 301 → https); patched in local copy only | Lesson for Tracklash: test the phone-on-LAN path in CI/UAT |
+| matah tests pass (unit 133, integration 48, client 166) | Reported by study agent (ran them on Node 22; matah wants 24) | Decision 001 on branch `docs/13-fork-or-fresh`, owner not yet reviewed |
