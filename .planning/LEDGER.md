@@ -1,0 +1,38 @@
+# Trust ledger: what is actually known
+
+Purpose: keep apart what the owner has **reviewed or tested**, what the owner has only **agreed to in principle**, and what Claude **verified** vs **took from an agent report**. Update it at every checkpoint. Bottom line first.
+
+**Bottom line (2026-12-19):** Nothing is built or tested yet. All decisions so far are agreements in principle based on Claude's summaries. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
+
+## Owner: decided, reviewed, tested
+
+| Item | Status | Notes |
+|---|---|---|
+| Premium host, prompt → pick → vote, public repo | Decided | Answered directly |
+| D1 Spotify first, private, also ask Spotify | Decided | Based on Claude's summary of the policy risk |
+| D2 Spike matah before fork vs fresh | Decided | |
+| JINX duplicates, public ballots, 8-player cap, captions, auto clip start | Decided | |
+| Try all pick methods in a bake-off | Decided | Wants to feel which "vibe" is best |
+| GSD settings (interactive, fine, all agents, adaptive) | Decided | |
+| REQUIREMENTS.md ("looks right") | **Agreed, not read thoroughly** | Owner said so explicitly; revisit at phase-1 discussion |
+| PROJECT.md, SOP, CLAUDE.md, RISKS.md | **Not reviewed** | |
+| Spotify approval email draft | **Not reviewed** | Owner sends it; must read first |
+| Research files 01–06 | **Not reviewed** | Claude summarized them in chat |
+| Anything running | **Nothing tested** | No code exists yet |
+
+## Claude: verified vs reported
+
+| Claim | Confidence | Basis |
+|---|---|---|
+| Spotify policy III.2 "Do not create a game, including trivia quizzes", effective 7 Jan 2027 | **Verified** | Live policy page fetched and quoted in this session |
+| III.7 (no overlapping audio), III.10 (personal, non-commercial) | **Verified** | Same fetch |
+| Personal tier: owner + 5 allowlisted users, owner Premium | Reported (2 agents agree) | Not checked against the dashboard; spike will confirm |
+| Refresh tokens expire 6 months after authorization | Reported (1 agent) | Spike to confirm |
+| Search capped at 10 results/request | Reported (3 agents agree) | Spike to confirm |
+| Spotify queue can't be edited; play(uri, position_ms) works | Reported, matches Claude's own knowledge | Spike to confirm |
+| Android share target from the Spotify app works for a PWA | **Claude's reasoning, unverified** | Bake-off must test on a real Android phone |
+| iOS clipboard detection of copied links | **Claude's reasoning, unverified** | iOS shows a paste prompt; bake-off must test |
+| `IACBI/matah` quality claims | Reported (1 agent read the code) | Spike D2 will check |
+| Fly.io cost ~$1/mo | Reported (1 agent) | |
+| Tool versions (Playwright 1.66, Vitest 5, MSW 3) | Reported, secondary sources | Check before pinning |
+| No known enforcement against small private games | Reported (1 agent); absence of evidence | Not proof |

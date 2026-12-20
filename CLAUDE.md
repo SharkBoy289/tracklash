@@ -7,7 +7,8 @@ Tracklash is a Jackbox-style party game where players pick songs that play throu
 2. `.planning/ROADMAP.md`: phases and what each delivers.
 3. `.planning/research/SUMMARY.md`: the key decisions and why; the full research files sit next to it.
 4. `.planning/RISKS.md`: "balls that could hit us". Check before touching Spotify or infra.
-5. `docs/SOP-tickets.md`: how to pick up, work and close GitHub issues. **Follow it.**
+5. `.planning/LEDGER.md`: what the owner has actually reviewed or tested vs only agreed to; what is verified vs reported. Keep it honest and current.
+6. `docs/SOP-tickets.md`: how to pick up, work and close GitHub issues. **Follow it.**
 
 ## Process
 - GSD workflow: discuss → plan → execute → verify (UAT) per phase. Use the `/gsd-*` skills if available; otherwise follow the same steps by hand.
