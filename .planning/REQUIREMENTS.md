@@ -92,7 +92,55 @@
 
 ## Traceability
 
-(Filled by the roadmapper.)
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| FND-01 | Phase 2 | Pending |
+| FND-02 | Phase 2 | Pending |
+| FND-03 | Phase 2 | Pending |
+| ROOM-01 | Phase 2 | Pending |
+| ROOM-02 | Phase 2 | Pending |
+| ROOM-03 | Phase 2 | Pending |
+| ROOM-04 | Phase 2 | Pending |
+| ROOM-05 | Phase 2 | Pending |
+| ROOM-06 | Phase 8 | Pending |
+| HOST-01 | Phase 4 | Pending |
+| HOST-02 | Phase 4 | Pending |
+| HOST-03 | Phase 8 | Pending |
+| HOST-04 | Phase 8 | Pending |
+| PICK-01 | Phase 3 | Pending |
+| PICK-02 | Phase 6 | Pending |
+| PICK-03 | Phase 6 | Pending |
+| PICK-04 | Phase 6 | Pending |
+| PICK-05 | Phase 6 | Pending |
+| PICK-06 | Phase 3 | Pending |
+| PICK-07 | Phase 7 | Pending |
+| PICK-08 | Phase 6 | Pending |
+| PLAY-01 | Phase 3 | Pending |
+| PLAY-02 | Phase 4 | Pending |
+| PLAY-03 | Phase 4 | Pending |
+| PLAY-04 | Phase 9 | Pending |
+| GAME-01 | Phase 7 | Pending |
+| GAME-02 | Phase 3 | Pending |
+| GAME-03 | Phase 3 | Pending |
+| GAME-04 | Phase 7 | Pending |
+| GAME-05 | Phase 7 | Pending |
+| GAME-06 | Phase 7 | Pending |
+| GAME-07 | Phase 9 | Pending |
+| UI-01 | Phase 9 | Pending |
+| UI-02 | Phase 9 | Pending |
+| OPS-01 | Phase 5 | Pending |
+| OPS-02 | Phase 5 | Pending |
+| OPS-03 | Phase 5 | Pending |
+| TEST-01 | Phase 3 | Pending |
+| TEST-02 | Phase 2 | Pending |
+| TEST-03 | Phase 3 | Pending |
+| TEST-04 | Phase 7 | Pending |
+| TEST-05 | Phase 4 | Pending |
+| TEST-06 | Phase 10 | Pending |
+| TEST-07 | Phase 10 | Pending |
+| PROC-01 | Phase 1 | Pending |
+
+**Coverage:** 45/45 v1 requirements mapped to exactly one phase. No orphans, no duplicates.
 
 ---
-*Last updated: 2026-12-19 after initialization*
+*Last updated: 2026-12-19 after roadmap creation (traceability filled)*

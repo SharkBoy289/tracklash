@@ -32,7 +32,7 @@ A full game night with 4–8 friends runs start to finish without breaking, and 
 
 ### Out of Scope (v1)
 
-- Player Spotify logins / OAuth: the point is zero signup. Share links give access to personal history without it, and logins would hit the 5-user Personal-tier cap
+- Mandatory player Spotify logins: the point is zero signup. Share links give access to personal history without logging in. (Optional "Connect for regulars", up to 5 allowlisted friends, is in scope as PICK-04.)
 - Players hearing previews on their phones: Spotify removed `preview_url`
 - A picker start-time slider: deferred to v1.1
 - Other music providers (YouTube, Apple Music, Manual DJ): the interfaces exist from day one, implementations come post-v1

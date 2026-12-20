@@ -1,0 +1,85 @@
+---
+gsd_state_version: '1.0'
+status: planning
+progress:
+  total_phases: 10
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+---
+
+# Project State
+
+## Project Reference
+
+See: .planning/PROJECT.md (updated 2026-12-19)
+
+**Core value:** A full game night with 4–8 friends runs start to finish without breaking, and every player's pick actually plays on the host's speakers.
+**Current focus:** Phase 1: Risk Spikes & Spotify Ask
+
+## Current Position
+
+Phase: 1 of 10 (Risk Spikes & Spotify Ask)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped)
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0
+- Average duration: -
+- Total execution time: 0.0 hours
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+**Recent Trend:**
+- Last 5 plans: -
+- Trend: -
+
+*Updated after each plan completion*
+
+## Accumulated Context
+
+### Decisions
+
+Decisions are logged in the PROJECT.md Key Decisions table.
+Recent decisions affecting current work:
+
+- Init: Spotify first, private and non-commercial; the owner asks Spotify for approval in parallel (PROC-01, Phase 1)
+- Init: Players pick with no login (search, share links); Connect for regulars (up to 5 allowlisted) is one bake-off candidate
+- Roadmap: Phase 1 spike decides fork `IACBI/matah` vs build fresh before any foundation code
+- Roadmap: Deploy (Phase 5) comes before the picking bake-off (Phase 6): clipboard paste, the Android share target and the player Spotify login need a fixed HTTPS address
+- Roadmap: Seat-preserving reconnect (ROOM-05) is built into the lobby (Phase 2), not added later, so phones that lock during UAT don't lose their seat
+
+### Pending Todos
+
+None yet.
+
+### Blockers/Concerns
+
+- Phase 1: The owner must create the Spotify developer app (Personal tier, on the Premium account) and have the Client ID ready. The spike and the approval request both need it.
+- Phase 6: The Personal tier allows the owner + 5 users. Connect for regulars (PICK-04) uses those slots, and any live-contract test account (TEST-05) counts too.
+- PROJECT.md "Out of Scope (v1)" lists "Player Spotify logins / OAuth", which conflicts with PICK-04 (optional login for up to 5 regulars). REQUIREMENTS.md only rules out *mandatory* login. The PROJECT.md wording needs reconciling.
+- R1: Spotify policy III.2 (no games) is an accepted risk; enforcement targets the Client ID.
+
+## Deferred Items
+
+Items acknowledged and carried forward from previous milestone close:
+
+| Category | Item | Status | Deferred At |
+|----------|------|--------|-------------|
+| *(none)* | | | |
+
+## Session Continuity
+
+Last session: 2026-12-19
+Stopped at: Roadmap created; next step is `/gsd-discuss-phase 1`
+Resume file: None
