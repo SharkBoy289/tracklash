@@ -1,0 +1,18 @@
+name: UAT run
+description: Owner manual test of a feature or full regression pass
+labels: ["type:uat"]
+body:
+  - type: input
+    id: build
+    attributes: {label: Build / commit / URL tested}
+    validations: {required: true}
+  - type: textarea
+    id: devices
+    attributes: {label: Devices used, placeholder: "TV: ..., Phones: iPhone 15 Safari, Pixel Chrome ..."}
+  - type: textarea
+    id: checklist
+    attributes: {label: Checklist (pass/fail per step), description: Copy from docs/UAT-checklist.md}
+    validations: {required: true}
+  - type: textarea
+    id: issues
+    attributes: {label: Problems found (link bug issues)}
