@@ -15,7 +15,7 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Try all pick methods in a bake-off | Decided | Wants to feel which "vibe" is best |
 | GSD settings (interactive, fine, all agents, adaptive) | Decided | |
 | REQUIREMENTS.md ("looks right") | **Agreed, not read thoroughly** | 45 v1 items (Claude earlier said 49 by mistake); revisit at phase-1 discussion |
-| ROADMAP.md (10 phases) | **Pending owner approval** | |
+| ROADMAP.md (10 phases) | Approved from Claude's summary table | Owner has not read ROADMAP.md itself |
 | PROJECT.md, SOP, CLAUDE.md, RISKS.md | **Not reviewed** | |
 | Spotify approval email draft | **Not reviewed** | Owner sends it; must read first |
 | Research files 01–06 | **Not reviewed** | Claude summarized them in chat |

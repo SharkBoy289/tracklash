@@ -83,3 +83,8 @@ Items acknowledged and carried forward from previous milestone close:
 Last session: 2026-12-19
 Stopped at: Roadmap created; next step is `/gsd-discuss-phase 1`
 Resume file: None
+
+## GitHub issue map (2026-12-19)
+Epics: P1 #1 · P2 #2 · P3 #3 · P4 #4 · P5 #5 · P6 #6 · P7 #10 · P8 #7 · P9 #8 · P10 #9 (P7 was created later after an API error, so numbers are out of order).
+Phase 1 tickets: #11 owner creates the Spotify dev app (blocks #12) · #12 playback spike · #13 matah fork-or-fresh · #14 owner sends the approval request.
+Next: owner does #11 → `/gsd-discuss-phase 1`.
