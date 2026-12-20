@@ -41,3 +41,10 @@ Pure core with an injected clock and RNG → Vitest unit tests plus fast-check p
 ## 5. Verify before pinning
 
 Version numbers reported from secondary sources: Playwright 1.66, Vitest 5, MSW 3, Colyseus 0.18. Spotify's 5-user cap. Whether YouTube Premium removes ads in embeds. The iTunes Search API rate limit with 8 phones on one network.
+
+## Owner decisions (2026-12-19)
+- **D1 Music:** Spotify first, for private non-commercial play. Each host brings their own Spotify Client ID. Provider ports from day one; Manual DJ and YouTube are later fallbacks.
+- **D2 Base:** a timeboxed spike on `IACBI/matah` (read the code, run its tests), then fork or build fresh.
+- **D3a Duplicates:** JINX: the first to lock in keeps the song; the second picks again (the rejected pick doesn't count as their one pick).
+- **D3b Ballots:** public. The reveal shows who voted for each song.
+- Still open: picker start-time slider in the MVP, 8 vs 10 player cap, captions vs narrator voice.
