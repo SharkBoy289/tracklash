@@ -37,3 +37,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Fly.io cost ~$1/mo | Reported (1 agent) | |
 | Tool versions (Playwright 1.66, Vitest 5, MSW 3) | Reported, secondary sources | Check before pinning |
 | No known enforcement against small private games | Reported (1 agent); absence of evidence | Not proof |
+| Prior art (07): Whose Jam, Spotixit, Aux Riot run the same loop | **Verified** (repo READMEs and auxwars.org pages read directly) | Code not read; Aux Battles unverified (403) |
+| iTunes previews could let phones preview songs | Idea only, **unverified**; possible policy III.5 conflict | |
