@@ -73,7 +73,7 @@
 ## v2 Requirements
 - **PICK-V2-01**: Picker chooses the clip start (slider, Intro/Auto/Custom)
 - **PICK-V2-02**: Spotify Jam queue detection (if the spike proves it can be attributed to a player)
-- **MODE-V2-01**: Clash head-to-head mode; **MODE-V2-02**: Who Picked It?; **MODE-V2-03**: Drop the Needle
+- **MODE-V2-01**: Clash head-to-head mode; **MODE-V2-02**: Who Picked It?; **MODE-V2-03**: Drop the Needle; **MODE-V2-04**: Player prompts (players write prompts, guess whose prompt, author's vote counts heaviest, no self-votes; see SUMMARY D4; may move into v1)
 - **PROV-V2-01**: YouTube provider; **PROV-V2-02**: Apple Music provider; **PROV-V2-03**: Manual DJ fallback
 - **SOC-V2-01**: Save the night's songs as a playlist on the host account
 - **OPS-V2-01**: Self-host guide so friends can run their own copy

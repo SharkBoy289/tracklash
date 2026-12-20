@@ -47,4 +47,5 @@ Version numbers reported from secondary sources: Playwright 1.66, Vitest 5, MSW 
 - **D2 Base:** a timeboxed spike on `IACBI/matah` (read the code, run its tests), then fork or build fresh.
 - **D3a Duplicates:** JINX: the first to lock in keeps the song; the second picks again (the rejected pick doesn't count as their one pick).
 - **D3b Ballots:** public. The reveal shows who voted for each song.
+- **D4 Player-prompts mode (2026-12-20, v1 or later still open):** players write their own prompts before the game. When a prompt comes up, everyone picks a song; everyone else guesses whose prompt it is (small bonus for a correct guess). Scoring is a **heavy vote**: everyone votes, and the prompt's author gets the heaviest vote (weight TBD, e.g. 2×). No one can vote for their own song. Points are split by weighted vote share, so 2nd place still scores. Open: whether the author also submits a song for their own prompt (if so, their heavy vote can't go to it).
 - Still open: picker start-time slider in the MVP, 8 vs 10 player cap, captions vs narrator voice.
