@@ -2,7 +2,7 @@
 
 Purpose: keep apart what the owner has **reviewed or tested**, what the owner has only **agreed to in principle**, and what Claude **verified** vs **took from an agent report**. Update it at every checkpoint. Bottom line first.
 
-**Bottom line (2026-12-19):** Nothing is built or tested yet. All decisions so far are agreements in principle based on Claude's summaries. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
+**Bottom line (2026-12-23):** A full game runs on made-up music and passes Claude's automated tests. The owner has not played it, no real phone has joined, and no sound has come out of Spotify yet. Most decisions are still agreements in principle based on Claude's summaries. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
 
 ## Owner: decided, reviewed, tested
 
@@ -23,7 +23,9 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | PROJECT.md, SOP, CLAUDE.md, RISKS.md | **Not reviewed** | |
 | Spotify approval email draft | **Not reviewed** | Owner sends it; must read first |
 | Research files 01–06 | **Not reviewed** | Claude summarized them in chat |
-| Anything running | **Nothing tested** | No code exists yet |
+| Full game on fake music (#20) | **Not tested by owner** | |
+| House rules Claude chose: 3 rounds + final (2 + final for 6 or more), +250 sweep, +50 for guessing the author, author's vote counts 2, author also picks a song | **Claude decided** | Easy to change after a play test |
+| 225 house prompts (150 family, 75 spicy) | **Not reviewed** | Written by an agent; samples in PR #21 |
 
 ## Claude: verified vs reported
 
@@ -47,3 +49,7 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Whose Jam bug: LAN phones forced to https (README says LAN works) | **Verified** (curl 301 → https); patched in local copy only | Lesson for Tracklash: test the phone-on-LAN path in CI/UAT |
 | matah tests pass (unit 133, integration 48, client 166) | Reported by study agent (ran them on Node 22; matah wants 24) | Decision 001 on branch `docs/13-fork-or-fresh`, owner not yet reviewed |
 | Lobby: code, QR, join, VIP, audience, 120 s seat hold | **Verified** by 16 unit/socket tests and 3 Playwright runs with emulated phones | A real iPhone/Android locking its screen is still untested |
+| Full game rules, both modes | **Verified** by unit tests, including 400 random games, and by whole games over real sockets | Fun and pacing are unknown until people play |
+| TV and phone screens, 3 and 8 players, long titles | **Verified** in Playwright, and Claude looked at the screenshots | Emulated phones, one TV size per test |
+| Bots play a game | **Verified** once against a running server | |
+| Spotify adapter: login, search, play, pause | Reported by an agent; 55 tests against a fake Spotify | **Never run against the real Spotify** |

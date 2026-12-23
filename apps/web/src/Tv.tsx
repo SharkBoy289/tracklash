@@ -2,6 +2,7 @@ import type { Session } from "@tracklash/protocol";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { errorText } from "./messages.ts";
+import { TvGame } from "./TvGame.tsx";
 import { ask, useRoom } from "./useRoom.ts";
 
 /** Phones can't open 127.0.0.1, so on a laptop we point them at its Wi-Fi address. */
@@ -13,7 +14,7 @@ async function joinOrigin(): Promise<string> {
 }
 
 export function Tv() {
-  const { socket, connected, view, resuming, status, remember } = useRoom("tv");
+  const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState(location.origin);
   const [qr, setQr] = useState<string | null>(null);
@@ -56,14 +57,12 @@ export function Tv() {
     );
   }
 
-  if (view.phase === "started") {
+  if (view.phase !== "lobby") {
     return (
-      <main className="tv center">
-        <h1 className="headline">Everybody's in!</h1>
-        <p className="big">{view.players.map((p) => p.name).join(" · ")}</p>
-        <p>The song rounds aren't built yet. This is as far as the lobby test goes.</p>
-        <button className="cta" onClick={create}>New room</button>
-      </main>
+      <>
+        {!connected && <p className="banner">Reconnecting…</p>}
+        <TvGame view={view} endsAt={endsAt} />
+      </>
     );
   }
 
@@ -95,6 +94,7 @@ export function Tv() {
         <p className="big" data-testid="hint">
           {missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
+        <p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.extendedTimers && " · longer timers"}</p>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>
     </main>

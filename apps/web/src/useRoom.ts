@@ -1,10 +1,9 @@
-import type { ClientEvents, ErrorCode, RoomView, ServerEvents, Session } from "@tracklash/protocol";
+import type { ClientEvents, Reply, RoomView, ServerEvents, Session } from "@tracklash/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { loadSession, saveSession } from "./session.ts";
 
 export type RoomSocket = Socket<ServerEvents, ClientEvents>;
-type Reply<T> = { ok: true; data: T } | { ok: false; error: ErrorCode };
 const TIMEOUT_MS = 5000;
 
 /** One live connection that reclaims its seat after every drop. */
@@ -13,6 +12,8 @@ export function useRoom(kind: "tv" | "player") {
   const [socket] = useState<RoomSocket>(() => io({ autoConnect: false, transports: ["websocket", "polling"], reconnectionDelayMax: 2000 }));
   const [connected, setConnected] = useState(false);
   const [view, setView] = useState<RoomView | null>(null);
+  /** When the current phase ends, on this device's own clock. */
+  const [endsAt, setEndsAt] = useState<number | null>(null);
   /** True until we know whether a saved seat is still good. */
   const [resuming, setResuming] = useState(() => loadSession(key) !== null);
   const [status, setStatus] = useState<"live" | "replaced" | "ended">("live");
@@ -43,6 +44,10 @@ export function useRoom(kind: "tv" | "player") {
       setConnected(true);
       void resume();
     };
+    const onSnapshot = (next: RoomView) => {
+      setView(next);
+      setEndsAt(next.endsInMs === null ? null : performance.now() + next.endsInMs);
+    };
     const onDisconnect = () => setConnected(false);
     const onReplaced = () => {
       setStatus("replaced");
@@ -58,7 +63,7 @@ export function useRoom(kind: "tv" | "player") {
     };
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
-    socket.on("snapshot", setView);
+    socket.on("snapshot", onSnapshot);
     socket.on("replaced", onReplaced);
     socket.on("ended", onEnded);
     document.addEventListener("visibilitychange", onVisible);
@@ -68,14 +73,14 @@ export function useRoom(kind: "tv" | "player") {
       document.removeEventListener("visibilitychange", onVisible);
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
-      socket.off("snapshot", setView);
+      socket.off("snapshot", onSnapshot);
       socket.off("replaced", onReplaced);
       socket.off("ended", onEnded);
       socket.disconnect();
     };
   }, [socket, kind, remember]);
 
-  return { socket, connected, view, resuming, status, remember };
+  return { socket, connected, view, endsAt, resuming, status, remember };
 }
 
 /** Turns a lost reply into an ordinary error the screen can show. */

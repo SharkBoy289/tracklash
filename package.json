@@ -20,7 +20,8 @@
     "stale": "tsx scripts/stale.ts",
     "check": "tsx scripts/check.ts",
     "ship": "tsx scripts/ship.ts",
-    "claim": "tsx scripts/claim.ts"
+    "claim": "tsx scripts/claim.ts",
+    "bots": "tsx apps/server/src/bots.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

@@ -1,3 +1,4 @@
+import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { prompts } from "@tracklash/content";
 import { createApp, lanAddress } from "./app.ts";
@@ -24,7 +25,8 @@ if (testClock) {
   });
 }
 await app.listen({ port, host: testClock ? "127.0.0.1" : "0.0.0.0" });
-console.log(`TV:     http://127.0.0.1:${port}/tv`);
-console.log(`Phones: http://${lanAddress() ?? "127.0.0.1"}:${port}`);
+const bound = (app.server.address() as AddressInfo).port;
+console.log(`TV:     http://127.0.0.1:${bound}/tv`);
+console.log(`Phones: http://${lanAddress() ?? "127.0.0.1"}:${bound}`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void close().then(() => process.exit(0)));

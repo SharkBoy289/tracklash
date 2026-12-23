@@ -16,14 +16,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** A full game night with 4–8 friends runs start to finish without breaking, and every player's pick actually plays on the host's speakers.
-**Current focus:** Phase 1: Risk Spikes & Spotify Ask
+**Current focus:** Phase 4: real Spotify in the game, target December 25
 
 ## Current Position
 
-Phase: 2 of 10 (Lobby on Phones), running alongside the open Phase 1 owner items
+Phase: 3 of 10 (full game on fake music), with Phase 2 built and the Phase 1 owner items open
 Plan: 0 of TBD in current phase
-Status: Lobby built (#15), awaiting owner UAT
-Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped; 2026-12-20 GAME-08 added → 46)
+Status: Lobby (#15) and full game (#20) built, awaiting owner UAT
+Last activity: 2026-12-23. Earlier: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped; 2026-12-20 GAME-08 added → 46)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -91,4 +91,5 @@ Phase 1 tickets: #11 owner creates the Spotify dev app (blocks #12) · #12 playb
 
 **2026-12-23:** The owner wants to be hands-on only for testing. Claude makes technical decisions and records them. Target: playable by December 25.
 Waiting on the owner: Spotify Client ID (#11, app created), sending the approval request (#14), lobby UAT (#15).
-Next: Phase 3 skeleton game on fake music.
+Built, in open PRs stacked on #16: prompt packs (#21), scripts (#22), Spotify adapter (#23), full game (#20).
+Next: wire real Spotify into the server and the TV. No real Spotify account has been used yet.
