@@ -12,6 +12,10 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | D1 Spotify first, private, also ask Spotify | Decided | Based on Claude's summary of the policy risk |
 | D2 Spike matah before fork vs fresh | Decided | |
 | JINX duplicates, public ballots, 8-player cap, captions, auto clip start | Decided | |
+| D4 player-prompts mode: heavy vote for the prompt's author, no self-votes | Decided, in v1 (GAME-08, Phase 7) | Author's vote weight TBD (start 2×); whether author picks for own prompt still open |
+| Hands-on only for testing and critiquing; Claude makes technical calls | Decided (2026-12-23) | Target date December 25 |
+| Decision 001: build fresh, copy matah parts | **Claude decided, owner has not read it** | Reversible |
+| Lobby on phones (#15) | **Not tested by owner** | Claude ran automated tests only; no real phone yet |
 | Try all pick methods in a bake-off | Decided | Wants to feel which "vibe" is best |
 | GSD settings (interactive, fine, all agents, adaptive) | Decided | |
 | REQUIREMENTS.md ("looks right") | **Agreed, not read thoroughly** | 45 v1 items (Claude earlier said 49 by mistake); revisit at phase-1 discussion |
@@ -39,3 +43,7 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | No known enforcement against small private games | Reported (1 agent); absence of evidence | Not proof |
 | Prior art (07): Whose Jam, Spotixit, Aux Riot run the same loop | **Verified** (repo READMEs and auxwars.org pages read directly) | Code not read; Aux Battles unverified (403) |
 | iTunes previews could let phones preview songs | Idea only, **unverified**; possible policy III.5 conflict | |
+| Whose Jam runs locally (Docker/Colima, http://127.0.0.1:4000 and LAN :4000) | **Verified** (HTTP 200 + host screen loaded in browser) | Spotify keys not yet added by owner; gameplay not yet tried |
+| Whose Jam bug: LAN phones forced to https (README says LAN works) | **Verified** (curl 301 → https); patched in local copy only | Lesson for Tracklash: test the phone-on-LAN path in CI/UAT |
+| matah tests pass (unit 133, integration 48, client 166) | Reported by study agent (ran them on Node 22; matah wants 24) | Decision 001 on branch `docs/13-fork-or-fresh`, owner not yet reviewed |
+| Lobby: code, QR, join, VIP, audience, 120 s seat hold | **Verified** by 16 unit/socket tests and 3 Playwright runs with emulated phones | A real iPhone/Android locking its screen is still untested |
