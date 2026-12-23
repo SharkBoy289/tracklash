@@ -1,0 +1,88 @@
+import type { ClientEvents, ErrorCode, RoomView, ServerEvents, Session } from "@tracklash/protocol";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
+import { loadSession, saveSession } from "./session.ts";
+
+export type RoomSocket = Socket<ServerEvents, ClientEvents>;
+type Reply<T> = { ok: true; data: T } | { ok: false; error: ErrorCode };
+const TIMEOUT_MS = 5000;
+
+/** One live connection that reclaims its seat after every drop. */
+export function useRoom(kind: "tv" | "player") {
+  const key = `tracklash:${kind}`;
+  const [socket] = useState<RoomSocket>(() => io({ autoConnect: false, transports: ["websocket", "polling"], reconnectionDelayMax: 2000 }));
+  const [connected, setConnected] = useState(false);
+  const [view, setView] = useState<RoomView | null>(null);
+  /** True until we know whether a saved seat is still good. */
+  const [resuming, setResuming] = useState(() => loadSession(key) !== null);
+  const [status, setStatus] = useState<"live" | "replaced" | "ended">("live");
+  const session = useRef<Session | null>(loadSession(key));
+
+  const remember = useCallback((next: Session | null) => {
+    session.current = next;
+    saveSession(key, next);
+  }, [key]);
+
+  useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const resume = async () => {
+      const saved = session.current;
+      if (!saved) return setResuming(false);
+      try {
+        const reply: Reply<Session> = await socket.timeout(TIMEOUT_MS).emitWithAck(`${kind}:resume`, saved);
+        if (reply.ok) return setResuming(false);
+        if (reply.error === "slow_down") throw new Error("slow_down");
+        remember(null);
+        setView(null);
+        setResuming(false);
+      } catch {
+        retry = setTimeout(() => socket.connected && void resume(), 1500);
+      }
+    };
+    const onConnect = () => {
+      setConnected(true);
+      void resume();
+    };
+    const onDisconnect = () => setConnected(false);
+    const onReplaced = () => {
+      setStatus("replaced");
+      socket.disconnect();
+    };
+    const onEnded = () => {
+      remember(null);
+      setStatus("ended");
+    };
+    // Phones freeze sockets while locked. Reconnect the moment the screen is back.
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && !socket.connected && socket.active) socket.connect();
+    };
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("snapshot", setView);
+    socket.on("replaced", onReplaced);
+    socket.on("ended", onEnded);
+    document.addEventListener("visibilitychange", onVisible);
+    socket.connect();
+    return () => {
+      clearTimeout(retry);
+      document.removeEventListener("visibilitychange", onVisible);
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("snapshot", setView);
+      socket.off("replaced", onReplaced);
+      socket.off("ended", onEnded);
+      socket.disconnect();
+    };
+  }, [socket, kind, remember]);
+
+  return { socket, connected, view, resuming, status, remember };
+}
+
+/** Turns a lost reply into an ordinary error the screen can show. */
+export async function ask<T>(request: Promise<Reply<T>>): Promise<Reply<T> | { ok: false; error: "offline" }> {
+  try {
+    return await request;
+  } catch {
+    return { ok: false, error: "offline" };
+  }
+}

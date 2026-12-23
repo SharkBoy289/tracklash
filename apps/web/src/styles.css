@@ -1,0 +1,48 @@
+:root {
+  --ink: #1b1033; --paper: #fff6e0; --hot: #ff4d5e; --sun: #ffc93c;
+  color: var(--paper); background: var(--ink);
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; font-weight: 600;
+}
+* { box-sizing: border-box; }
+body, h1, p, ul { margin: 0; padding: 0; }
+.logo, .headline { font-weight: 900; font-style: italic; letter-spacing: -0.04em; line-height: 0.95; }
+.logo b { color: var(--hot); font-weight: 900; }
+.cta { border: 0; border-radius: 0.6em; padding: 0.7em 1.3em; background: var(--sun); color: var(--ink); font: inherit; font-weight: 900; box-shadow: 0 0.25em 0 #b07d00; cursor: pointer; touch-action: manipulation; }
+.cta:active:enabled { transform: translateY(0.2em); box-shadow: 0 0.05em 0 #b07d00; }
+.cta:disabled { background: #6c6284; box-shadow: none; color: #d8d0e8; cursor: default; }
+.cta:focus-visible, input:focus-visible { outline: 0.2em solid var(--paper); outline-offset: 0.15em; }
+.error { color: #ffb3ba; }
+.banner { position: fixed; inset: 0 0 auto; padding: 0.5em; background: var(--hot); color: var(--ink); text-align: center; z-index: 1; }
+
+.c0 { --me: #ff7a59; } .c1 { --me: #ffc93c; } .c2 { --me: #7be495; } .c3 { --me: #56cfe1; }
+.c4 { --me: #9d8df1; } .c5 { --me: #ff8fc7; } .c6 { --me: #c5e063; } .c7 { --me: #f4a261; }
+
+.tv { height: 100vh; font-size: clamp(16px, 2.1vw, 44px); padding: 3vw; overflow: hidden; }
+.tv .big { font-size: 1.5em; }
+.tv.center { display: grid; place-content: center; justify-items: center; gap: 1em; text-align: center; }
+.tv.center .logo, .headline { font-size: 5.5em; }
+.lobby { display: grid; grid-template-columns: 34vw 1fr; gap: 4vw; align-items: center; }
+.join { display: grid; gap: 0.7em; justify-items: center; text-align: center; }
+.join .logo { font-size: 2.8em; }
+.qr { width: min(24vw, 42vh); aspect-ratio: 1; background: #fff; border-radius: 0.6em; overflow: hidden; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.address { white-space: nowrap; color: var(--sun); }
+.code { font-size: 4.4em; font-weight: 900; letter-spacing: 0.12em; margin-right: -0.12em; line-height: 1; }
+.crowd { display: grid; gap: 1.4em; }
+.seats { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
+.seat { min-height: 13vh; display: grid; align-content: center; padding: 0 0.8em; border-radius: 0.5em; background: var(--me); color: var(--ink); animation: slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.seat span { font-size: 1.7em; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat.empty { background: #ffffff0f; animation: none; }
+.seat.away { opacity: 0.5; }
+@keyframes slam { from { transform: scale(1.35) rotate(-3deg); opacity: 0; } }
+
+.phone { min-height: 100dvh; max-width: 30rem; margin: 0 auto; padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 1.25rem; font-size: 1.15rem; }
+.phone h1 { font-size: 3.2rem; line-height: 1; overflow-wrap: anywhere; }
+.phone .big { font-size: 1.35rem; }
+.phone form { display: grid; gap: 1.25rem; }
+.phone label { display: grid; gap: 0.4rem; }
+.phone input { width: 100%; font: inherit; font-size: 1.5rem; padding: 0.6rem 0.8rem; border: 0; border-radius: 0.6rem; background: var(--paper); color: var(--ink); }
+.phone .code-input { font-size: 2.4rem; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; }
+.phone .cta { font-size: 1.5rem; min-height: 4rem; }
+.phone.seated h1 { color: var(--me, var(--paper)); }
+@media (prefers-reduced-motion: reduce) { .seat { animation: none; } }

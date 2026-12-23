@@ -131,14 +131,15 @@ Owner UAT (L11) closes every phase via `/gsd-verify-work`.
 **Goal**: A game plays by the real rules (round count, JINX, multipliers, the final, the public-ballot reveal, a winner), and the owner can test a full room alone with bots
 **Mode:** mvp
 **Depends on**: Phase 3 (game core) and Phase 4 (real track metadata for JINX matching)
-**Requirements**: GAME-01, GAME-04, GAME-05, GAME-06, PICK-07, TEST-04
+**Requirements**: GAME-01, GAME-04, GAME-05, GAME-06, GAME-08, PICK-07, TEST-04
 **Success Criteria** (what must be TRUE):
   1. A game runs 3 rounds + a final with 3–5 players, or 2 rounds + a final with 6–8, and no prompt repeats within a game
   2. When two players pick the same song (matched across releases by ISRC or normalised title + artist), the second sees "JINX!" and picks again, and the rejected pick does not use up their one pick
   3. The reveal goes from fewest to most votes, flipping each song to show who picked it and who voted for it. Scores use 100 per vote × the round multiplier, the TRACKLASH! sweep bonus, and ranked 3/2/1 voting in the final, with tie-breakers
   4. The game ends on a winner screen, and odd rounds never stall: no picks skips the round, a lone song wins by walkover, and nobody voting moves on
-  5. The owner runs `pnpm bots fill CODE --n 5` and plays a full 6-player game alone, and CI fuzzes seeded bot games on every PR (with a longer nightly soak) with no invariant violations
-**UAT**: The owner fills a room with `pnpm bots fill` and plays a 6-player game (2 + final) and a 4-player game (3 + final), deliberately picks a song a bot already locked to trigger JINX, watches the reveal show voters' names, checks the final-round ranked vote and the winner screen, and plays one round where nobody picks.
+  5. In player-prompts mode, each player's prompts come up in the game, the room guesses whose prompt each was, the author's vote counts heaviest, and no one can vote for their own song
+  6. The owner runs `pnpm bots fill CODE --n 5` and plays a full 6-player game alone, and CI fuzzes seeded bot games on every PR (with a longer nightly soak) with no invariant violations
+**UAT**: The owner fills a room with `pnpm bots fill` and plays a 6-player game (2 + final) and a 4-player game (3 + final), deliberately picks a song a bot already locked to trigger JINX, watches the reveal show voters' names, checks the final-round ranked vote and the winner screen, and plays one round where nobody picks. Then plays a player-prompts game: writes a prompt, sees it come up, checks the whose-prompt guess and that the author's vote counted heavier in the scores.
 **Plans**: TBD
 **UI hint**: yes
 

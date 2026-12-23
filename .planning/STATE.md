@@ -1,6 +1,6 @@
 ---
 gsd_state_version: '1.0'
-status: planning
+status: executing
 progress:
   total_phases: 10
   completed_phases: 0
@@ -20,10 +20,10 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 ## Current Position
 
-Phase: 1 of 10 (Risk Spikes & Spotify Ask)
+Phase: 2 of 10 (Lobby on Phones), running alongside the open Phase 1 owner items
 Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped)
+Status: Lobby built (#15), awaiting owner UAT
+Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped; 2026-12-20 GAME-08 added → 46)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -87,4 +87,8 @@ Resume file: None
 ## GitHub issue map (2026-12-19)
 Epics: P1 #1 · P2 #2 · P3 #3 · P4 #4 · P5 #5 · P6 #6 · P7 #10 · P8 #7 · P9 #8 · P10 #9 (P7 was created later after an API error, so numbers are out of order).
 Phase 1 tickets: #11 owner creates the Spotify dev app (blocks #12) · #12 playback spike · #13 matah fork-or-fresh · #14 owner sends the approval request.
-Next: owner does #11 → `/gsd-discuss-phase 1`.
+#15 lobby on phones.
+
+**2026-12-23:** The owner wants to be hands-on only for testing. Claude makes technical decisions and records them. Target: playable by December 25.
+Waiting on the owner: Spotify Client ID (#11, app created), sending the approval request (#14), lobby UAT (#15).
+Next: Phase 3 skeleton game on fake music.
