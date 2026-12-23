@@ -1,5 +1,6 @@
 import { makeRoomCode, type Rng } from "@tracklash/core";
 import type { Clock } from "./clock.ts";
+import type { Jukebox } from "./jukebox.ts";
 import { Room } from "./room.ts";
 
 const EMPTY_ROOM_MS = 10 * 60_000;
@@ -9,7 +10,7 @@ export class Rooms {
   private rooms = new Map<string, Room>();
   private cancelSweep: () => void;
 
-  constructor(private clock: Clock, private rng: Rng, private maxRooms = 200) {
+  constructor(private clock: Clock, private rng: Rng, private jukebox: Jukebox, private maxRooms = 200) {
     this.cancelSweep = clock.after(SWEEP_MS, () => this.sweep());
   }
 
@@ -18,7 +19,7 @@ export class Rooms {
     let code: string;
     do code = makeRoomCode(this.rng);
     while (this.rooms.has(code));
-    const room = new Room(code, this.clock);
+    const room = new Room(code, this.clock, this.jukebox);
     this.rooms.set(code, room);
     return room;
   }

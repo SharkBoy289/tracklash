@@ -1,17 +1,23 @@
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
-import { seededRng, type MusicProvider, type Rng } from "@tracklash/core";
-import { joinRequest, resumeRequest, type Ack, type ClientEvents, type ErrorCode, type ServerEvents } from "@tracklash/protocol";
+import { seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
+import {
+  guessRequest, joinRequest, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
+  type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
+} from "@tracklash/protocol";
 import Fastify from "fastify";
 import { Server, type Socket } from "socket.io";
+import type { z } from "zod";
 import { realClock, type Clock } from "./clock.ts";
+import { Jukebox } from "./jukebox.ts";
 import { TV, type Connection, type Room } from "./room.ts";
 import { Rooms } from "./rooms.ts";
-import { BoundedRateLimiter, TokenBucket } from "./vendor/matah.ts";
+import { BoundedRateLimiter, sanitizeUserText, TokenBucket } from "./vendor/matah.ts";
 
 export interface AppOptions {
   music: MusicProvider;
+  prompts: readonly PoolPrompt[];
   clock?: Clock;
   rng?: Rng;
   /** Folder with the built web app; omitted in tests and dev. */
@@ -28,7 +34,9 @@ export function lanAddress(): string | null {
 
 export async function createApp(options: AppOptions) {
   const clock = options.clock ?? realClock;
-  const rooms = new Rooms(clock, options.rng ?? seededRng(crypto.getRandomValues(new Uint32Array(1))[0]!));
+  const rng = options.rng ?? seededRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
+  const jukebox = new Jukebox(options.music, () => clock.now());
+  const rooms = new Rooms(clock, rng, jukebox);
   const app = Fastify({ logger: false });
 
   app.get("/healthz", async () => ({ ok: true, rooms: rooms.size, music: options.music.name }));
@@ -85,12 +93,12 @@ export async function createApp(options: AppOptions) {
 
     socket.on("player:join", (req, ack) => {
       if (!guarded(ack, true)) return;
-      const parsed = joinRequest.safeParse(req);
-      if (!parsed.success) return refuse(ack, "bad_request");
-      const room = rooms.get(parsed.data.code);
+      const request = joinRequest.safeParse(req);
+      if (!request.success) return refuse(ack, "bad_request");
+      const room = rooms.get(request.data.code);
       if (!room) return refuse(ack, "room_not_found");
       if (seat) return refuse(ack, "bad_request");
-      const result = room.join(parsed.data.name, connection);
+      const result = room.join(request.data.name, connection);
       if ("error" in result) return refuse(ack, result.error);
       seat = { room, id: result.id };
       ack({ ok: true, data: result.session });
@@ -98,25 +106,60 @@ export async function createApp(options: AppOptions) {
 
     const onResume = (kind: "tv" | "player") => (req: unknown, ack: Ack<{ code: string; token: string }>) => {
       if (!guarded(ack, true)) return;
-      const parsed = resumeRequest.safeParse(req);
-      if (!parsed.success) return refuse(ack, "bad_request");
-      const room = rooms.get(parsed.data.code);
-      const id = room?.resume(parsed.data.token, connection, kind);
+      const request = resumeRequest.safeParse(req);
+      if (!request.success) return refuse(ack, "bad_request");
+      const room = rooms.get(request.data.code);
+      const id = room?.resume(request.data.token, connection, kind);
       if (!room || !id) return refuse(ack, "session_expired");
       if (seat && (seat.room !== room || seat.id !== id)) leave();
       seat = { room, id };
-      ack({ ok: true, data: parsed.data });
+      ack({ ok: true, data: request.data });
     };
     socket.on("tv:resume", onResume("tv"));
     socket.on("player:resume", onResume("player"));
 
-    socket.on("player:start", (ack) => {
-      if (!guarded(ack, false)) return;
+    const act = (ack: Ack<null>, build: (id: string) => RoomEvent) => {
       if (!seat || seat.id === TV) return refuse(ack, "session_expired");
-      const error = seat.room.start(seat.id);
+      const error = seat.room.act(build(seat.id));
       if (error) return refuse(ack, error);
       ack({ ok: true, data: null });
-    });
+    };
+    const parsed = <S extends z.ZodType, T>(schema: S, run: (req: z.output<S>, ack: Ack<T>) => unknown) => (req: unknown, ack: Ack<T>) => {
+      if (!guarded(ack, false)) return;
+      const result = schema.safeParse(req);
+      if (!result.success) return refuse(ack, "bad_request");
+      run(result.data, ack);
+    };
+
+    const seed = () => Math.floor(rng() * 2 ** 32);
+    socket.on("player:start", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "start", id, seed: seed(), pool: [...options.prompts] })));
+    socket.on("player:next", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "next", id })));
+    socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
+    socket.on("player:settings", parsed(settingsRequest, (settings, ack: Ack<null>) => act(ack, (id) => ({ type: "settings", id, settings }))));
+    socket.on("player:vote", parsed(voteRequest, ({ songs }, ack: Ack<null>) => act(ack, (id) => ({ type: "vote", id, songs }))));
+    socket.on("player:guess", parsed(guessRequest, ({ authorId }, ack: Ack<null>) => act(ack, (id) => ({ type: "guess", id, authorId }))));
+    socket.on("player:write", parsed(writeRequest, ({ text }, ack: Ack<null>) =>
+      act(ack, (id) => ({ type: "write", id, text: sanitizeUserText(text, MAX_PROMPT_LENGTH) }))));
+    socket.on("player:search", parsed(searchRequest, async ({ query }, ack: Ack<SearchHit[]>) => {
+      if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
+      const { room } = seat;
+      try {
+        const hits = await jukebox.search(query);
+        ack({ ok: true, data: hits.map((t) => ({ uri: t.uri, title: t.title, artist: t.artist, artUrl: t.artUrl, explicit: t.explicit, allowed: !t.explicit || room.allowsExplicit })) });
+      } catch (e) {
+        console.error("search failed", e);
+        refuse(ack, "music_down");
+      }
+    }));
+    socket.on("player:pick", parsed(pickRequest, async ({ uri }, ack: Ack<null>) => {
+      if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
+      const track = await jukebox.track(uri).catch((e) => {
+        console.error("track lookup failed", e);
+        return undefined;
+      });
+      if (!track) return refuse(ack, track === null ? "song_not_found" : "music_down");
+      act(ack, (id) => ({ type: "pick", id, track }));
+    }));
 
     socket.on("disconnect", leave);
   });

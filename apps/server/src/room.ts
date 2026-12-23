@@ -1,11 +1,10 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import {
-  audience, canStart, initialRoom, MAX_PLAYERS, MIN_PLAYERS, nextDeadline, players, reduce,
-  type RoomError, type RoomEvent, type RoomState,
-} from "@tracklash/core";
+import { initialRoom, nextDeadline, reduce, type RoomError, type RoomEvent, type RoomState } from "@tracklash/core";
 import { MAX_NAME_LENGTH, type RoomView, type Session } from "@tracklash/protocol";
 import type { Clock } from "./clock.ts";
+import type { Jukebox } from "./jukebox.ts";
 import { sanitizeUserText } from "./vendor/matah.ts";
+import { viewFor } from "./view.ts";
 
 export const TV = "tv";
 
@@ -25,10 +24,11 @@ export class Room {
   /** Only hashes are kept. Tokens last as long as the seat, so a lost reply can't lock a phone out. */
   private tokens = new Map<string, Buffer>();
   private cancelTimer: (() => void) | null = null;
+  private closed = false;
   /** When the last screen left, or null while anyone is connected. */
   emptySince: number | null;
 
-  constructor(readonly code: string, private clock: Clock) {
+  constructor(readonly code: string, private clock: Clock, private jukebox: Jukebox) {
     this.emptySince = clock.now();
   }
 
@@ -61,10 +61,18 @@ export class Room {
     return null;
   }
 
-  start(id: string): RoomError | undefined {
-    const error = this.apply({ type: "start", id });
+  act(event: RoomEvent): RoomError | undefined {
+    const error = this.apply(event);
     if (!error) this.broadcast();
     return error;
+  }
+
+  get allowsExplicit(): boolean {
+    return this.state.settings.pack === "spicy";
+  }
+  /** Phones can only search while picking, so an idle room can't use up the music service's quota. */
+  canSearch(id: string): boolean {
+    return this.state.phase === "pick" && this.state.members.some((m) => m.id === id && m.role === "player");
   }
 
   /** Ignores a stale connection that has already been replaced. */
@@ -77,6 +85,7 @@ export class Room {
   }
 
   close(): void {
+    this.closed = true;
     this.cancelTimer?.();
     for (const c of this.connections.values()) c.ended();
     this.connections.clear();
@@ -97,8 +106,18 @@ export class Room {
   private apply(event: RoomEvent): RoomError | undefined {
     const { state, effects, error } = reduce(this.state, event, this.clock.now());
     if (error) return error;
+    if (this.closed) return undefined;
     this.state = state;
-    for (const effect of effects) this.tokens.delete(effect.id);
+    for (const effect of effects) {
+      if (effect.type === "member_removed") this.tokens.delete(effect.id);
+      else if (effect.type === "pause") this.jukebox.pause().catch((e) => console.error("pause failed", e));
+      else {
+        this.jukebox.play(effect.uri, effect.positionMs).catch((e) => {
+          console.error("play failed", e);
+          this.act({ type: "play_failed", uri: effect.uri });
+        });
+      }
+    }
     this.cancelTimer?.();
     this.cancelTimer = null;
     const deadline = nextDeadline(state);
@@ -112,19 +131,7 @@ export class Room {
   }
 
   private broadcast(): void {
-    const s = this.state;
-    const view: RoomView = {
-      code: this.code,
-      phase: s.phase,
-      players: players(s).map((m) => ({ id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null })),
-      audienceCount: audience(s).length,
-      minPlayers: MIN_PLAYERS,
-      maxPlayers: MAX_PLAYERS,
-      canStart: canStart(s),
-    };
-    for (const [id, connection] of this.connections) {
-      const me = s.members.find((m) => m.id === id);
-      connection.snapshot(me ? { ...view, you: { id, name: me.name, role: me.role, isVip: id === s.vipId } } : view);
-    }
+    const now = this.clock.now();
+    for (const [id, connection] of this.connections) connection.snapshot(viewFor(this.state, this.code, id, now));
   }
 }
