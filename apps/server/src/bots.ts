@@ -1,4 +1,4 @@
-import type { ClientEvents, Reply, RoomView, ServerEvents } from "@tracklash/protocol";
+import type { ClientEvents, Reply, RoomView, ServerEvents, Session } from "@tracklash/protocol";
 import { io, type Socket } from "socket.io-client";
 
 const NAMES = ["Biscuit", "Moxie", "Turbo", "Pickle", "Gizmo", "Waffles", "Nacho", "Disco"];
@@ -10,6 +10,7 @@ const any = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * item
 function bot(url: string, code: string, name: string) {
   const socket: Socket<ServerEvents, ClientEvents> = io(url, { forceNew: true });
   let last = "";
+  let seat: Session | null = null;
   const retry = async (send: () => Promise<unknown>) => {
     for (let i = 0; i < 5; i++) {
       const reply = (await send()) as Reply<unknown>;
@@ -33,9 +34,12 @@ function bot(url: string, code: string, name: string) {
     }
   };
   socket.on("connect", async () => {
-    const reply = await socket.emitWithAck("player:join", { code, name });
-    console.log(reply.ok ? `${name} joined` : `${name} couldn't join: ${reply.error}`);
-    if (!reply.ok) socket.disconnect();
+    last = "";
+    // After a dropped connection or a server restart, take the same seat again.
+    const reply = seat ? await socket.emitWithAck("player:resume", seat) : await socket.emitWithAck("player:join", { code, name });
+    console.log(reply.ok ? `${name} ${seat ? "is back" : "joined"}` : `${name} couldn't join: ${reply.error}`);
+    if (reply.ok) seat = reply.data;
+    else socket.disconnect();
   });
   socket.on("snapshot", (view) => {
     const step = `${view.phase}:${view.round?.number}`;
