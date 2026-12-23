@@ -30,7 +30,7 @@ test("a player leaves for the Spotify app, everyone else finishes, and the paste
   await dana.getByRole("button", { name: "Join" }).click();
   await ana.getByRole("button", { name: "Everybody's in" }).click();
   await expect(tv.getByTestId("prompt")).toBeVisible();
-  await tv.request.post("/test/advance/5000");
+  await tv.request.post("/test/advance/4000");
   await expect(dana.getByLabel("Search for a song")).toBeVisible();
 
   await line.leave();
@@ -50,7 +50,7 @@ test("a player leaves for the Spotify app, everyone else finishes, and the paste
   line.back();
   await dana.getByRole("button", { name: "Lock it in" }).click({ timeout: 15_000 });
   await expect(dana.getByText("Locked in")).toBeVisible();
-  await tv.request.post("/test/advance/2000");
+  await tv.request.post("/test/advance/1000");
   await expect(tv.getByText("of 3")).toBeVisible();
 });
 

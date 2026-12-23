@@ -4,7 +4,7 @@ import { expect, join, openRoom, test } from "./helpers.ts";
 const skip = async (page: Page, ms: number) => void (await page.request.post(`/test/advance/${ms}`));
 
 /** Three players: a 3 s title card and a clip for each song. Stops just inside the vote. */
-const listenMs = (final: boolean) => 3 * (3_000 + (final ? 15_000 : 35_000));
+const listenMs = (final: boolean) => 3 * (2_000 + (final ? 15_000 : 35_000));
 
 /** Wide words at the 90-character limit, so a long prompt is tested every run and not only when one is drawn. */
 const LONGEST = [0, 1, 2].map((i) => `WHENEVER GRANDMOTHER WINS ANOTHER ENORMOUS ARM WRESTLING CHAMPIONSHIP DOWNTOWN MIDSUMMER ${i}`.slice(0, 90));
@@ -40,7 +40,7 @@ test("one TV and three phones play a whole game", async ({ browser, serverUrl },
 
   for (let round = 1; round <= 4; round++) {
     await expect(tv.locator("header")).toContainText(round < 4 ? `Round ${round} of 4` : "Final round");
-    await skip(tv, 5_000);
+    await skip(tv, 4_000);
     for (const [i, p] of phones.entries()) {
       if (i === 1 && round === 1) {
         await pick(p, "toxic 0");
@@ -50,11 +50,11 @@ test("one TV and three phones play a whole game", async ({ browser, serverUrl },
       await pick(p, i === 0 && round === 1 ? "toxic 0" : `tune ${round}${i}`);
       await expect(p.getByText("Locked in")).toBeVisible();
     }
-    await skip(tv, 2_000);
+    await skip(tv, 1_000);
     await expect(ana.getByText("Listen up")).toBeVisible();
-    await skip(tv, 3_000);
+    await skip(tv, 2_000);
     if (round === 1) await look(info, "3-listen", tv, bo);
-    await skip(tv, listenMs(round === 4) - 3_000);
+    await skip(tv, listenMs(round === 4) - 2_000);
     for (const p of phones) {
       await expect(p.getByText("Your pick")).toBeVisible();
       await expect(p.getByRole("button", { name: "Your pick" })).toBeDisabled();
@@ -64,15 +64,15 @@ test("one TV and three phones play a whole game", async ({ browser, serverUrl },
       await expect(options.nth(0)).toHaveAttribute("aria-pressed", "true");
     }
     if (round === 1 || round === 4) await look(info, `4-vote-${round}`, tv, bo);
-    await skip(tv, 2_000);
+    await skip(tv, 1_000);
     await expect(tv.getByTestId("reveal-card")).toBeVisible();
-    await skip(tv, 8_000);
+    await skip(tv, 6_000);
     if (round === 1) await look(info, "5-reveal", tv, ana);
     await expect(tv.getByTestId("reveal-card")).toContainText("picked by");
-    await skip(tv, 7_000);
+    await skip(tv, 5_000);
     await expect(tv.getByTestId("scores")).toBeVisible();
     if (round === 1) await look(info, "6-scores", tv, ana);
-    await skip(tv, 8_000);
+    await skip(tv, 5_000);
   }
   await expect(tv.getByTestId("champion")).toBeVisible();
   await look(info, "7-winner", tv, ana);
@@ -96,15 +96,15 @@ test("friends write the prompts, then guess who wrote each one", async ({ browse
     await p.getByRole("button", { name: "Send it" }).click();
     await expect(p.getByText("Got it!")).toBeVisible();
   }
-  await skip(tv, 2_000);
+  await skip(tv, 1_000);
   await expect(tv.getByText("One of you wrote this")).toBeVisible();
   await look(info, "2-longest", tv, phones[0]!);
-  await skip(tv, 5_000);
+  await skip(tv, 4_000);
   for (const [i, p] of phones.entries()) {
     await pick(p, `tune ${i}`);
     await expect(p.getByText("Locked in")).toBeVisible();
   }
-  await skip(tv, 2_000);
+  await skip(tv, 1_000);
   await skip(tv, listenMs(false));
   await expect(tv.getByText("Which song fits best?")).toBeVisible();
   let authors = 0;
@@ -119,8 +119,8 @@ test("friends write the prompts, then guess who wrote each one", async ({ browse
     }
   }
   expect(authors).toBe(1);
-  await skip(tv, 2_000);
-  await skip(tv, 8_000);
+  await skip(tv, 1_000);
+  await skip(tv, 6_000);
   await expect(tv.getByText("wrote that prompt")).toBeVisible();
   await look(info, "5-author", tv, ana);
 });
@@ -132,26 +132,26 @@ test("eight players with long names and titles still fit", async ({ browser, ser
   const vip = (await Promise.all(phones.map(async (p) => ((await p.getByLabel("Prompts").count()) ? p : null)))).find(Boolean)!;
   await vip.getByRole("button", { name: "Everybody's in" }).click();
   await expect(tv.getByTestId("prompt")).toBeVisible();
-  await skip(tv, 5_000);
+  await skip(tv, 4_000);
   await Promise.all(phones.map(async (p, i) => {
     await pick(p, `The Extraordinarily Long And Winding Title Of Song Number ${i} From The Motion Picture`);
     await expect(p.getByText("Locked in")).toBeVisible();
   }));
   await look(info, "8-pick", tv, phones[0]!);
+  await skip(tv, 1_000);
   await skip(tv, 2_000);
-  await skip(tv, 3_000);
   await look(info, "8-listen", tv, phones[0]!);
-  await skip(tv, 8 * 23_000 - 3_000);
+  await skip(tv, 8 * 22_000 - 2_000);
   await look(info, "8-vote", tv, phones[0]!);
   await Promise.all(phones.map(async (p) => {
     const first = p.locator(".choices button:enabled").first();
     await first.click();
     await expect(first).toHaveAttribute("aria-pressed", "true");
   }));
-  await skip(tv, 2_000);
-  await skip(tv, 7 * 4_000);
+  await skip(tv, 1_000);
+  await skip(tv, 7 * 3_000);
   await look(info, "8-reveal", tv, phones[0]!);
-  await skip(tv, 7_000);
+  await skip(tv, 5_000);
   await look(info, "8-scores", tv, phones[0]!);
   await skip(tv, 10 * 60_000);
   await expect(tv.getByTestId("champion")).toBeVisible();

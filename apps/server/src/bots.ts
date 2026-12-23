@@ -46,7 +46,7 @@ function bot(url: string, code: string, name: string) {
     const step = `${view.phase}:${view.round?.number}`;
     if (step === last) return;
     last = step;
-    setTimeout(() => void act(view).catch(console.error), 1500 + Math.random() * 6000);
+    setTimeout(() => void act(view).catch(console.error), 800 + Math.random() * 2500);
   });
   socket.on("ended", () => socket.disconnect());
 }

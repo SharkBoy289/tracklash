@@ -65,7 +65,7 @@ describe("pausing", () => {
     expect(t.state.phase).toBe("pick");
     expect(t.send({ type: "next", id: "p0" }).error).toBe("wrong_phase");
     expect(t.send({ type: "resume", id: "p0" }).effects).toEqual([]);
-    expect(t.state.deadline! - t.now).toBe(2_000);
+    expect(t.state.deadline! - t.now).toBe(1_000);
   });
 
   it("hands the controls on when the VIP vanishes during a pause", () => {
@@ -140,9 +140,9 @@ describe("removing someone", () => {
     t.until(() => t.state.phase === "pick");
     t.send({ type: "pick", id: "p3", track: track("p3") });
     for (const id of ["p0", "p1"]) t.send({ type: "pick", id, track: track(id) });
-    expect(t.state.deadline! - t.now).toBeGreaterThan(2_000);
+    expect(t.state.deadline! - t.now).toBeGreaterThan(1_000);
     t.send({ type: "kick", id: "p0", targetId: "p2" });
-    expect(t.state.deadline! - t.now).toBe(2_000);
+    expect(t.state.deadline! - t.now).toBe(1_000);
     t.send({ type: "kick", id: "p0", targetId: "p3" });
     expect(t.send({ type: "kick", id: "p0", targetId: "p3" }).error).toBe("not_found");
     expect(t.state.game!.picks).toHaveLength(3);

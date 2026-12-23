@@ -17,7 +17,7 @@ test("the VIP pauses, stops waiting, removes a player and ends the game", async 
 
   await ana.getByRole("button", { name: "Everybody's in" }).click();
   await expect(tv.getByTestId("prompt")).toBeVisible();
-  await skip(5_000);
+  await skip(4_000);
   for (const [i, p] of [ana, bo].entries()) {
     await p.getByLabel("Search for a song").fill(`tune ${i}`);
     await p.getByRole("listitem").getByRole("button").first().click();

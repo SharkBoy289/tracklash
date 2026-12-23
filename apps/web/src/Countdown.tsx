@@ -15,8 +15,12 @@ export function Countdown({ endsAt }: { endsAt: number | null }) {
 /** Drains over the phase. The key restarts it for every new song or step. */
 export function Progress({ endsAt, totalMs }: { endsAt: number | null; totalMs: number | null }) {
   if (endsAt === null || !totalMs) return null;
-  const elapsed = Math.max(0, totalMs - (endsAt - performance.now()));
-  return <div className="progress"><i key={Math.round(endsAt / 500)} style={{ animationDuration: `${totalMs}ms`, animationDelay: `-${elapsed}ms` }} /></div>;
+  return <div className="progress"><Drain key={Math.round(endsAt / 500)} endsAt={endsAt} totalMs={totalMs} /></div>;
+}
+/** The head start is worked out once. Changing it on a running animation would push the bar ahead of the song. */
+function Drain({ endsAt, totalMs }: { endsAt: number; totalMs: number }) {
+  const [style] = useState(() => ({ animationDuration: `${totalMs}ms`, animationDelay: `-${Math.max(0, totalMs - (endsAt - performance.now()))}ms` }));
+  return <i style={style} />;
 }
 
 /** Cover art, or a drawn record when the service has none. */

@@ -27,7 +27,7 @@ test("the game crashes mid-round, restarts itself, and every screen comes back a
     await phones[0]!.getByRole("button", { name: "Everybody's in" }).click();
     await expect(tv.getByTestId("prompt")).toBeVisible();
     const prompt = await tv.getByTestId("prompt").innerText();
-    await tv.request.post("/test/advance/5000");
+    await tv.request.post("/test/advance/4000");
     await phones[1]!.getByLabel("Search for a song").fill("tune");
     await phones[1]!.getByRole("listitem").getByRole("button").first().click();
     await phones[1]!.getByRole("button", { name: "Lock it in" }).click();

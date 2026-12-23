@@ -2,7 +2,7 @@
 
 Purpose: keep apart what the owner has **reviewed or tested**, what the owner has only **agreed to in principle**, and what Claude **verified** vs **took from an agent report**. Update it at every checkpoint. Bottom line first.
 
-**Bottom line (2026-12-23, after the first real game):** The owner played one whole game with real Spotify on the laptop: one person on a phone and three bots. The sound worked, no song failed in rounds 2 to 4 (round 1 was not watched), and nothing crashed. No game with several real people, no TV and no iPhone trip to the Spotify app has been confirmed yet. The owner has not said what was fun. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
+**Bottom line (2026-12-23, after the first real game):** The owner played one whole game with real Spotify on the laptop: one person on a phone and three bots. The sound worked, no song failed in rounds 2 to 4 (round 1 was not watched), and nothing crashed. No game with several real people, no TV and no iPhone trip to the Spotify app has been confirmed yet. The owner's verdict: "really fun and worked", but the bar and song did not match, the waits were too long, and it needs much more polish. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
 
 ## Owner: decided, reviewed, tested
 
@@ -17,7 +17,7 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Decision 001: build fresh, copy matah parts | **Claude decided, owner has not read it** | Reversible |
 | Lobby on phones (#15) | **Used by owner** in a real game | One phone; model and browser not recorded |
 | Real Spotify sound in Chrome on the laptop (#25) | **Tested by owner**: "sound works!" | Login, search, clips and the browser speaker |
-| Whole game in "We write our own" mode | **Played by owner** with 3 bots, to the winner | No feedback on fun yet |
+| Whole game in "We write our own" mode | **Played by owner** with 3 bots, to the winner | "Was really fun and worked." Asked for: matching bar, shorter waits, an over-the-top Jackbox feel, hearing your song before submitting |
 | Clip length of 35 s | **Owner skipped every clip timed**, after 11 to 16 s | All 9 clips timed from start to end. Worked out from the code: only the VIP or a failure ends a clip early, and none failed. Playing with bots, so real people may differ |
 | Try all pick methods in a bake-off | Decided | Wants to feel which "vibe" is best |
 | GSD settings (interactive, fine, all agents, adaptive) | Decided | |
@@ -75,3 +75,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Game length of about 15 minutes, 20 at most | **Worked out** from the timers | Never timed with people |
 | Real start delay: 0.6 to 1.0 s | **Measured** on 9 clips of the real game (laptop, Chrome), including the game's own check that the song plays | One game, one network |
 | Clips keep their length despite the delay | **Seen**: the clip timer moved by the delay on all 9 clips | Every clip was skipped, so no clip was seen running to its end |
+| The bar emptied before the song ended (#41) | **Reproduced**: after 3.1 s of song the bar said 6.2 s. Fixed, with a browser test that failed before | Not confirmed by the owner yet. The song may still run a moment past the bar on speakers other than the TV's browser |
+| Shorter waits (#41) | **Claude chose the numbers** | Prompt 4 s, song card 2 s, reveal 3 s (last 5), scores 5, pause after the last player 1; skip works after 3 s of a song |

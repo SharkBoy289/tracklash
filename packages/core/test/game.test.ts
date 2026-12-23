@@ -111,12 +111,22 @@ describe("picking", () => {
     expect(spicy.send({ type: "pick", id: "p0", track: rude })).toBeUndefined();
   });
 
-  it("moves on two seconds after the last player locks in", () => {
+  it("moves on one second after the last player locks in", () => {
     const t = table(3);
     pickAll(t, ["p0", "p1"]);
-    expect(t.state.deadline).toBeGreaterThan(t.now + 2000);
+    expect(t.state.deadline).toBeGreaterThan(t.now + 1_000);
     pickAll(t, ["p2"]);
-    expect(t.state.deadline).toBe(t.now + 2000);
+    expect(t.state.deadline).toBe(t.now + 1_000);
+  });
+  it("lets the VIP skip a song once three seconds of it have played", () => {
+    const t = table(3);
+    pickAll(t, ["p0", "p1", "p2"]);
+    while (t.state.phase !== "listen" || t.game.listen.stage !== "clip") t.clock();
+    t.now += 2_900;
+    expect(t.send({ type: "next", id: "p0" })).toBe("too_soon");
+    t.now += 100;
+    expect(t.send({ type: "next", id: "p0" })).toBeUndefined();
+    expect(t.game.listen).toEqual({ song: 1, stage: "card" });
   });
 
   it("waits a minute for a player who left to find a song in the Spotify app", () => {
@@ -126,13 +136,13 @@ describe("picking", () => {
     t.send({ type: "disconnect", id: "p2" });
     t.now += 5_000;
     pickAll(t, ["p0", "p1"]);
-    expect(t.state.deadline).toBe(t.now - 5_000 + AWAY_MS + 2_000);
+    expect(t.state.deadline).toBe(t.now - 5_000 + AWAY_MS + 1_000);
     // Back again: all the time is there, and the pick counts.
     t.now += 30_000;
     t.send({ type: "reconnect", id: "p2" });
     expect(t.state.deadline).toBe(full);
     pickAll(t, ["p2"]);
-    expect(t.state.deadline).toBe(t.now + 2_000);
+    expect(t.state.deadline).toBe(t.now + 1_000);
   });
 
   it("doesn't keep waiting for somebody who has been gone for longer", () => {
@@ -141,7 +151,7 @@ describe("picking", () => {
     t.until("pick");
     t.now += AWAY_MS;
     pickAll(t, ["p0", "p1"]);
-    expect(t.state.deadline).toBe(t.now + 2_000);
+    expect(t.state.deadline).toBe(t.now + 1_000);
   });
 
   it("doesn't rush a player who came back during a pause", () => {

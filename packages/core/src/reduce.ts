@@ -41,22 +41,22 @@ export interface Result {
   error?: RoomError;
 }
 
-const GRACE_MS = 2_000;
-const SKIP_CLIP_AFTER_MS = 10_000;
+const GRACE_MS = 1_000;
+const SKIP_CLIP_AFTER_MS = 3_000;
 const MIN_ROUNDS = 3;
 const MAX_LATE_MS = 10_000;
 
 const TIMES = {
   write: [90_000, 150_000],
-  prompt: [5_000, 8_000],
+  prompt: [4_000, 8_000],
   pick: [75_000, 120_000],
   finalPick: [90_000, 135_000],
-  card: [3_000, 5_000],
+  card: [2_000, 5_000],
   vote: [20_000, 40_000],
   finalVote: [30_000, 60_000],
-  reveal: [4_000, 6_000],
-  lastReveal: [7_000, 10_000],
-  scores: [8_000, 12_000],
+  reveal: [3_000, 6_000],
+  lastReveal: [5_000, 10_000],
+  scores: [5_000, 12_000],
 } as const;
 
 export function clipMs(playerCount: number, final: boolean, short = false): number {

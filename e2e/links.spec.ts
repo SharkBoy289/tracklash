@@ -7,7 +7,7 @@ test("a pasted link goes straight to Lock it in, and other links explain themsel
   const ana = phones[0]!;
   await ana.getByRole("button", { name: "Everybody's in" }).click();
   await expect(tv.getByTestId("prompt")).toBeVisible();
-  await tv.request.post("/test/advance/5000");
+  await tv.request.post("/test/advance/4000");
   const box = ana.getByLabel("Search for a song");
   await expect(box).toBeVisible();
   await ana.screenshot({ path: info.outputPath("9-empty-phone.png") });
