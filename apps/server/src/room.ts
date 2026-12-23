@@ -149,7 +149,11 @@ export class Room {
       }
       else if (effect.type === "pause") this.jukebox.pause().catch((e) => console.error("pause failed", e));
       else {
-        this.jukebox.play(effect.uri, effect.positionMs).catch((e) => {
+        const askedAt = this.clock.now();
+        this.jukebox.play(effect.uri, effect.positionMs).then(() => {
+          const lateMs = this.clock.now() - askedAt;
+          if (lateMs > 100) this.act({ type: "play_started", uri: effect.uri, lateMs });
+        }, (e) => {
           console.error("play failed", e);
           this.act({ type: "play_failed", uri: effect.uri });
         });

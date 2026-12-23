@@ -31,7 +31,7 @@ function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: RoomVie
 }
 
 export function Phone() {
-  const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("player");
+  const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("player", linkCode);
   const [code, setCode] = useState(linkCode);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,8 +44,11 @@ export function Phone() {
     setBusy(true);
     setError(null);
     const reply = await ask<Session>(socket.timeout(5000).emitWithAck("player:join", { code, name }));
-    if (reply.ok) remember(reply.data);
-    else setError(errorText[reply.error]);
+    if (reply.ok) {
+      remember(reply.data);
+      // The address must name this room, or a reload would look like a scan of another one.
+      history.replaceState(null, "", `/?code=${reply.data.code}`);
+    } else setError(errorText[reply.error]);
     setBusy(false);
   };
   const start = async () => {

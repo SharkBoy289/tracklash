@@ -13,10 +13,12 @@ export interface Listener {
 export class Jukebox {
   private listener: Listener | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Counts play and pause commands, so an old retry never stops a newer song. */
+  private latest = 0;
   private tracks = new Map<string, Track>();
   private searches = new Map<string, { at: number; hits: Promise<Track[]> }>();
 
-  constructor(readonly provider: MusicProvider, private now: () => number) {}
+  constructor(readonly provider: MusicProvider, private now: () => number, private retryAfterMs: readonly number[] = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]) {}
 
   /** One Spotify account is one pair of speakers, so only one game at a time gets them. Made-up songs have no such limit. */
   claim(listener: Listener): boolean {
@@ -49,6 +51,7 @@ export class Jukebox {
   }
 
   play(uri: string, positionMs: number): Promise<void> {
+    this.latest++;
     return this.enqueue(async () => {
       try {
         await this.provider.play(uri, positionMs);
@@ -59,8 +62,22 @@ export class Jukebox {
       }
     });
   }
+  /** Rejects if the first try fails, but keeps trying in the background: otherwise the song would run on through the vote. */
   pause(): Promise<void> {
-    return this.enqueue(() => this.provider.pause());
+    const mine = ++this.latest;
+    const first = this.enqueue(() => this.provider.pause());
+    first.catch(() => void this.keepStopping(mine));
+    return first;
+  }
+  private async keepStopping(mine: number) {
+    for (const ms of this.retryAfterMs) {
+      await new Promise((r) => setTimeout(r, ms).unref());
+      if (this.latest !== mine) return;
+      const stopped = await this.enqueue(async () => {
+        if (this.latest === mine) await this.provider.pause();
+      }).then(() => true, () => false);
+      if (stopped) return;
+    }
   }
 
   private enqueue(run: () => Promise<void>): Promise<void> {

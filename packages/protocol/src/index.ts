@@ -11,6 +11,8 @@ export const settingsRequest = z.strictObject({
   pack: z.enum(["family", "spicy"]),
   extendedTimers: z.boolean(),
 }) satisfies z.ZodType<Settings>;
+/** Sent while connecting, so a returning screen has its seat before its first message. */
+export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });
 export const searchRequest = z.object({ /** Long enough for a whole pasted share message. */ query: z.string().trim().min(1).max(500) });
 export const pickRequest = z.object({ uri: z.string().min(1).max(300) });
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });

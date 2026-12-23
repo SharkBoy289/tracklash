@@ -3,7 +3,12 @@ import type { Track } from "./music.ts";
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 8;
 export const MAX_AUDIENCE = 50;
+/** The VIP role moves on after this long. */
 export const SEAT_HOLD_MS = 120_000;
+/** Phones lock while a lobby waits for the last guests, so seats there last longer. The VIP can remove somebody who left. */
+export const LOBBY_HOLD_MS = 10 * 60_000;
+/** Finding a song in the Spotify app makes a phone drop out. Everyone waits this long before moving on without it. */
+export const AWAY_MS = 60_000;
 export const AUTHOR_VOTE_WEIGHT = 2;
 
 export type Role = "player" | "audience";

@@ -15,7 +15,7 @@
 - [ ] **ROOM-02**: A player joins from a phone browser with code + name, with no account
 - [ ] **ROOM-03**: The first player is VIP and can start the game ("Everybody's In") once 3+ players have joined
 - [ ] **ROOM-04**: Max 8 players; extra and late joiners become audience
-- [ ] **ROOM-05**: A player who locks their phone or refreshes rejoins their seat seamlessly (token, 120 s hold)
+- [ ] **ROOM-05**: A player who locks their phone or refreshes rejoins their seat seamlessly (token; seat held 10 min in the lobby and all game long, VIP role moves on after 120 s)
 - [ ] **ROOM-06**: The VIP/host can kick a player; "Same players / New players" after a game
 
 ### Host Spotify (HOST)

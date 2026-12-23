@@ -2,6 +2,7 @@
 interface Player {
   connect(): Promise<boolean>;
   disconnect(): void;
+  pause(): Promise<void>;
   activateElement(): Promise<void>;
   addListener(event: string, run: (e: { device_id?: string; message?: string }) => void): void;
 }
@@ -25,6 +26,9 @@ export async function host<T>(path: string, body: unknown = {}): Promise<T> {
   if (!reply.ok) throw new Error(data.error ?? "That didn't work.");
   return data as T;
 }
+
+/** Stops the song right here in the browser. Backs up the command that goes through Spotify's servers. */
+export const stopSong = () => void player?.pause().catch(() => {});
 
 function loadSdk(): Promise<void> {
   if (window.Spotify) return Promise.resolve();

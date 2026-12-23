@@ -38,8 +38,8 @@ export async function startServer(music: MusicProvider = new FakeSpotify(), save
   await server.app.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${(server.app.server.address() as AddressInfo).port}`;
 
-function connect(): Client {
-  const c = io(url, { transports: ["websocket"], forceNew: true, reconnection: false }) as Client;
+function connect(auth: Record<string, string> = {}): Client {
+  const c = io(url, { auth, transports: ["websocket"], forceNew: true, reconnection: false }) as Client;
   c.raw = [];
   c.notices = [];
   c.on("snapshot", (v) => {

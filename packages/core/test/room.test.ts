@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   audience, canStart, initialRoom, isCleanCode, makeRoomCode, MAX_PLAYERS, nextDeadline, players,
-  reduce, SEAT_HOLD_MS, seededRng, type RoomEvent,
+  reduce, LOBBY_HOLD_MS, SEAT_HOLD_MS, seededRng, type RoomEvent,
 } from "../src/index.ts";
 
 const POOL = Array.from({ length: 12 }, (_, i) => ({ id: `q${i}`, text: `Prompt ${i}`, type: `t${i % 3}`, pack: "family" as const, final: i > 8 }));
@@ -35,7 +35,7 @@ describe("lobby rules", () => {
     expect(reduce(run(join(1)), { type: "join", id: "x", name: "NAME0" }, 0).error).toBe("name_taken");
   });
 
-  it("holds a seat for 120 seconds, then frees it and passes VIP on", () => {
+  it("passes VIP on after two minutes, and frees the seat after ten", () => {
     const s = reduce(run(join(3)), { type: "disconnect", id: "p0" }, 1000).state;
     expect(nextDeadline(s)).toBe(1000 + SEAT_HOLD_MS);
     expect(reduce(s, { type: "tick" }, 1000 + SEAT_HOLD_MS - 1).state).toBe(s);
@@ -44,7 +44,11 @@ describe("lobby rules", () => {
     expect(nextDeadline(back)).toBeNull();
     const gone = reduce(s, { type: "tick" }, 1000 + SEAT_HOLD_MS);
     expect(gone.state.vipId).toBe("p1");
-    expect(gone.effects).toEqual([{ type: "member_removed", id: "p0" }]);
+    expect(gone.effects).toEqual([]);
+    expect(nextDeadline(gone.state)).toBe(1000 + LOBBY_HOLD_MS);
+    const freed = reduce(gone.state, { type: "tick" }, 1000 + LOBBY_HOLD_MS);
+    expect(freed.effects).toEqual([{ type: "member_removed", id: "p0" }]);
+    expect(freed.state.members.map((m) => m.id)).toEqual(["p1", "p2"]);
   });
 });
 

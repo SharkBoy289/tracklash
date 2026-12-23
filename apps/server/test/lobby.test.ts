@@ -1,4 +1,4 @@
-import { SEAT_HOLD_MS } from "@tracklash/core";
+import { LOBBY_HOLD_MS, SEAT_HOLD_MS } from "@tracklash/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { names, startServer, type Client } from "./harness.ts";
 
@@ -29,7 +29,7 @@ describe("lobby over real sockets", () => {
     await vi.waitFor(() => expect(phones.filter((p) => p.phone.view?.you?.role === "audience")).toHaveLength(1));
   });
 
-  it("gives a returning phone the same seat, then frees it after 120 seconds", async () => {
+  it("gives a returning phone the same seat, then frees it after ten minutes", async () => {
     const { tv, session } = await h.openTv();
     const a = await h.joinAs(session.code, "Ana");
     await h.joinAs(session.code, "Bo");
@@ -47,8 +47,25 @@ describe("lobby over real sockets", () => {
     again.disconnect();
     await vi.waitFor(() => expect(tv.view?.players[0]?.connected).toBe(false));
     h.clock.advance(SEAT_HOLD_MS);
+    await vi.waitFor(() => expect(tv.view?.players).toMatchObject([{ name: "Ana", isVip: false }, { name: "Bo", isVip: true }]));
+    h.clock.advance(LOBBY_HOLD_MS - SEAT_HOLD_MS);
     await vi.waitFor(() => expect(tv.view?.players).toMatchObject([{ name: "Bo", isVip: true }]));
     expect(await h.connect().emitWithAck("player:resume", a.session)).toEqual({ ok: false, error: "session_expired" });
+  });
+
+  it("seats a returning phone before handling what was tapped while it was offline", async () => {
+    const { session } = await h.openTv();
+    const seats: Awaited<ReturnType<typeof h.joinAs>>[] = [];
+    for (const n of ["Ana", "Bo", "Cy"]) seats.push(await h.joinAs(session.code, n));
+    await seats[0]!.phone.emitWithAck("player:start");
+    seats[1]!.phone.disconnect();
+    h.clock.advance(5_000);
+    await vi.waitFor(() => expect(seats[2]!.phone.view?.phase).toBe("pick"));
+    const back = h.connect({ kind: "player", ...seats[1]!.session });
+    // The very first message, with no "resume" before it.
+    expect(await back.emitWithAck("player:search", { query: "toxic" })).toMatchObject({ ok: true });
+    const stranger = h.connect({ kind: "player", ...seats[1]!.session, token: "x".repeat(43) });
+    expect(await stranger.emitWithAck("player:search", { query: "toxic" })).toMatchObject({ ok: false });
   });
 
   it("moves the seat to the newest tab; the old tab closing changes nothing", async () => {

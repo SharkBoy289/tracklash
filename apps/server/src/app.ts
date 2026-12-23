@@ -3,7 +3,7 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
 import {
-  guessRequest, joinRequest, kickRequest, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
+  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -32,10 +32,16 @@ export interface AppOptions {
 }
 
 /** The address phones on the same Wi-Fi can reach. Skips VPN-style ranges. */
-export function lanAddress(): string | null {
-  const all = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal);
-  const find = (re: RegExp) => all.find((i) => re.test(i!.address))?.address;
-  return find(/^192\.168\./) ?? find(/^10\./) ?? find(/^172\.(1[6-9]|2\d|3[01])\./) ?? null;
+export function lanAddress(cards = networkInterfaces()): string | null {
+  // Virtual machines and internet sharing add networks that no phone is on, so real network cards go first.
+  const real = (name: string) => /^(en|eth|wl|wi-?fi|ethernet)/i.test(name);
+  const pick = (names: string[]) => {
+    const all = names.flatMap((name) => cards[name] ?? []).filter((i) => i.family === "IPv4" && !i.internal);
+    const find = (re: RegExp) => all.find((i) => re.test(i.address))?.address;
+    return find(/^192\.168\./) ?? find(/^10\./) ?? find(/^172\.(1[6-9]|2\d|3[01])\./) ?? null;
+  };
+  const names = Object.keys(cards);
+  return pick(names.filter(real)) ?? pick(names);
 }
 
 export async function createApp(options: AppOptions) {
@@ -104,6 +110,16 @@ export async function createApp(options: AppOptions) {
       refuse(ack as Ack<never>, "slow_down");
       return false;
     };
+
+    // The seat comes with the connection. Phones send whatever was tapped while offline before anything else,
+    // so asking for the seat in a separate message would come too late.
+    const hello = seatHello.safeParse(socket.handshake.auth);
+    if (hello.success) {
+      const { kind, code, token } = hello.data;
+      const room = rooms.get(code);
+      const id = room?.resume(token, connection, kind);
+      if (room && id) seat = { room, id };
+    }
 
     socket.on("tv:create", (ack) => {
       if (!guarded(ack, true)) return;

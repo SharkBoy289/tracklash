@@ -36,6 +36,13 @@ function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
   const [chosen, setChosen] = useState<SearchHit | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
+  /** Coming back from the Spotify app reconnects. Ask again, because the first try may have gone nowhere. */
+  const [visits, setVisits] = useState(0);
+  useEffect(() => {
+    const again = () => setVisits((n) => n + 1);
+    socket.on("connect", again);
+    return () => void socket.off("connect", again);
+  }, [socket]);
   /** Only on HTTPS. On home Wi-Fi people use the keyboard's own paste. */
   const canPaste = typeof navigator.clipboard?.readText === "function";
 
@@ -53,9 +60,9 @@ function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
         return setChosen(only);
       }
       setResult({ query: q, hits: reply.ok ? reply.data : [], problem: reply.ok ? null : errorText[reply.error] });
-    }, isLink(q) ? 0 : 300);
+    }, isLink(q) ? 0 : 400);
     return () => clearTimeout(timer);
-  }, [query, socket]);
+  }, [query, socket, visits]);
 
   if (chosen) {
     const lock = async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialRoom, nextDeadline, reduce, SEAT_HOLD_MS, wake, type RoomState } from "../src/index.ts";
+import { initialRoom, nextDeadline, reduce, LOBBY_HOLD_MS, wake, type RoomState } from "../src/index.ts";
 
 const member = (id: string, disconnectedAt: number | null = null) => ({ id, name: id, role: "player" as const, disconnectedAt });
 const running: RoomState = { ...initialRoom(), phase: "scores", phaseStartedAt: 1_000, deadline: 9_000, vipId: "a", members: [member("a"), member("b"), member("c", 500)] };
@@ -17,9 +17,9 @@ describe("waking up a saved room", () => {
   it("gives everyone a fresh seat hold", () => {
     const s = wake({ ...running, phase: "lobby", deadline: null }, 4_000, 50);
     expect(s.paused).toBeNull();
-    expect(nextDeadline(s)).toBe(50 + SEAT_HOLD_MS);
-    expect(reduce(s, { type: "tick" }, 49 + SEAT_HOLD_MS).state.members).toHaveLength(3);
-    expect(reduce(s, { type: "tick" }, 50 + SEAT_HOLD_MS).state.members).toHaveLength(0);
+    expect(nextDeadline(s)).toBe(50 + LOBBY_HOLD_MS);
+    expect(reduce(s, { type: "tick" }, 49 + LOBBY_HOLD_MS).state.members).toHaveLength(3);
+    expect(reduce(s, { type: "tick" }, 50 + LOBBY_HOLD_MS).state.members).toHaveLength(0);
   });
   it("keeps an existing pause as it was", () => {
     const paused = { reason: "music" as const, elapsedMs: 1, leftMs: 2 };

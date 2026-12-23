@@ -5,19 +5,26 @@ import { loadSession, saveSession } from "./session.ts";
 
 export type RoomSocket = Socket<ServerEvents, ClientEvents>;
 const TIMEOUT_MS = 5000;
+/** A phone that just woke up often starts on a dead connection. The default would wait 20 seconds before trying again. */
+const CONNECT_MS = 4000;
 
 /** One live connection that reclaims its seat after every drop. */
-export function useRoom(kind: "tv" | "player") {
+export function useRoom(kind: "tv" | "player", wantedCode = "") {
   const key = `tracklash:${kind}`;
-  const [socket] = useState<RoomSocket>(() => io({ autoConnect: false, transports: ["websocket", "polling"], reconnectionDelayMax: 2000 }));
+  // Scanning the code of another room means joining that one. The old seat is only forgotten once the new join works.
+  const [saved] = useState(() => {
+    const found = loadSession(key);
+    return found && wantedCode && found.code !== wantedCode ? null : found;
+  });
+  const session = useRef<Session | null>(saved);
+  const [socket] = useState<RoomSocket>(() => io({ autoConnect: false, transports: ["websocket", "polling"], reconnectionDelayMax: 2000, timeout: CONNECT_MS }));
   const [connected, setConnected] = useState(false);
   const [view, setView] = useState<RoomView | null>(null);
   /** When the current phase ends, on this device's own clock. */
   const [endsAt, setEndsAt] = useState<number | null>(null);
   /** True until we know whether a saved seat is still good. */
-  const [resuming, setResuming] = useState(() => loadSession(key) !== null);
+  const [resuming, setResuming] = useState(saved !== null);
   const [status, setStatus] = useState<"live" | "replaced" | "removed" | "ended">("live");
-  const session = useRef<Session | null>(loadSession(key));
 
   const remember = useCallback((next: Session | null) => {
     session.current = next;
@@ -40,6 +47,7 @@ export function useRoom(kind: "tv" | "player") {
         retry = setTimeout(() => socket.connected && void resume(), 1500);
       }
     };
+    socket.auth = (give) => give(session.current ? { kind, ...session.current } : {});
     const onConnect = () => {
       setConnected(true);
       void resume();

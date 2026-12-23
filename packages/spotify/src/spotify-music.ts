@@ -32,9 +32,12 @@ export interface SpotifyMusicOptions {
   /** How often and how long to look for a play or pause in the player state. */
   confirmEveryMs?: number;
   confirmForMs?: number;
+  /** How long a device that just appeared may take to show up in the device list. */
+  findForMs?: number;
 }
 
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{22}$/;
+const SAME_PLACE_MS = 2_500;
 const SEARCH_LIMIT = 10; // Spotify's maximum since February 2026.
 
 /** The real MusicProvider. Never uses Spotify's queue: the game decides what plays and when it stops. */
@@ -48,6 +51,7 @@ export class SpotifyMusic implements MusicProvider {
   private readonly timeoutMs: number;
   private readonly confirmEveryMs: number;
   private readonly confirmForMs: number;
+  private readonly findForMs: number;
   private device: { id: string; name: string | null } | null = null;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -59,6 +63,7 @@ export class SpotifyMusic implements MusicProvider {
     this.timeoutMs = options.timeoutMs ?? 5000;
     this.confirmEveryMs = options.confirmEveryMs ?? 250;
     this.confirmForMs = options.confirmForMs ?? 4000;
+    this.findForMs = options.findForMs ?? 5000;
     this.api = new SpotifyApi({
       auth: this.auth, fetch: this.fetcher, now: this.now, sleep: this.sleep,
       timeoutMs: this.timeoutMs, maxRetryWaitMs: options.maxRetryWaitMs ?? 5000,
@@ -138,9 +143,14 @@ export class SpotifyMusic implements MusicProvider {
         await this.transferTo(id);
         await start(id);
       }
-      const confirmed = await this.confirm(
-        (s) => s !== null && s.isPlaying && (s.uri === uri || s.linkedFromUri === uri) && (s.deviceId === null || s.deviceId === id),
-      );
+      const startedAt = this.now();
+      const confirmed = await this.confirm((s) => {
+        if (s === null || !s.isPlaying || (s.deviceId !== null && s.deviceId !== id)) return false;
+        if (s.uri === uri || s.linkedFromUri === uri) return true;
+        // Spotify may play the same song under another id and no longer reliably says so. Then the place in the song gives it away.
+        const expected = position + (this.now() - startedAt);
+        return s.deviceId === id && s.uri !== null && position > 0 && s.progressMs !== null && Math.abs(s.progressMs - expected) < SAME_PLACE_MS;
+      });
       if (!confirmed) throw new PlaybackNotConfirmedError("Spotify accepted the song but did not start it");
     });
   }
@@ -196,9 +206,18 @@ export class SpotifyMusic implements MusicProvider {
   }
 
   private async findAgain(device: { id: string; name: string | null }): Promise<string> {
-    const devices = await this.listDevices();
-    const sameName = devices.filter((d) => device.name !== null && d.name === device.name);
-    const found = devices.find((d) => d.id === device.id) ?? (sameName.length === 1 ? sameName[0] : undefined);
+    const look = async () => {
+      const devices = await this.listDevices();
+      const sameName = devices.filter((d) => device.name !== null && d.name === device.name);
+      return devices.find((d) => d.id === device.id) ?? (sameName.length === 1 ? sameName[0] : undefined);
+    };
+    // A browser speaker says it is ready before Spotify's servers know about it.
+    const deadline = this.now() + this.findForMs;
+    let found = await look();
+    while (!found && this.now() < deadline) {
+      await this.sleep(1000);
+      found = await look();
+    }
     if (!found) throw new NoDeviceError("The chosen device is gone. Open Spotify on it, or choose another.");
     if (this.device?.id === device.id) this.device = { id: found.id, name: found.name };
     return found.id;

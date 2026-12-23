@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { errorText } from "./messages.ts";
 import { useSounds, wakeSounds } from "./sounds.ts";
+import { stopSong } from "./speaker.ts";
 import { TvGame } from "./TvGame.tsx";
 import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
@@ -20,6 +21,10 @@ export function Tv() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
   useAwake();
   const music = useHostMusic();
+  const singing = view?.playing?.stage === "clip" && !view.paused;
+  useEffect(() => {
+    if (singing) return stopSong;
+  }, [singing]);
   const effects = useSounds(view, endsAt);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState(location.origin);

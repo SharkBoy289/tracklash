@@ -2,7 +2,7 @@ import { clipStartMs, sameSong, type Track } from "./music.ts";
 import { seededRng, shuffle } from "./rng.ts";
 import { addToTally, scoreRound, validBallot } from "./scoring.ts";
 import {
-  audience, ballotSize, canStart, connectedPlayers, currentRound, MAX_AUDIENCE, MAX_PLAYERS, players, SEAT_HOLD_MS,
+  audience, ballotSize, canStart, connectedPlayers, currentRound, MAX_AUDIENCE, MAX_PLAYERS, players, AWAY_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
   type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings,
 } from "./state.ts";
 
@@ -19,6 +19,8 @@ export type RoomEvent =
   | { type: "play_failed"; uri: string }
   | { type: "next"; id: string }
   | { type: "again"; id: string }
+  /** The song came out of the speakers this long after it was asked for. */
+  | { type: "play_started"; uri: string; lateMs: number }
   | { type: "pause"; id: string }
   | { type: "resume"; id: string }
   | { type: "kick"; id: string; targetId: string }
@@ -42,6 +44,7 @@ export interface Result {
 const GRACE_MS = 2_000;
 const SKIP_CLIP_AFTER_MS = 10_000;
 const MIN_ROUNDS = 3;
+const MAX_LATE_MS = 10_000;
 
 const TIMES = {
   write: [90_000, 150_000],
@@ -189,12 +192,30 @@ export function canHurry(s: RoomState): boolean {
   return done > 0 && done * 2 >= here.length;
 }
 
-/** Ends a phase early, with a short beat, once every connected player is done. */
-const settle = (s: RoomState, now: number): RoomState =>
-  s.deadline !== null && everyoneActed(s) ? { ...s, deadline: Math.min(s.deadline, now + GRACE_MS) } : s;
+/** How long the phases that wait for people last, or null for the others. */
+function waitMs(s: RoomState): number | null {
+  if (!s.game) return null;
+  if (s.phase === "write") return time(s, "write");
+  if (s.phase === "pick") return time(s, currentRound(s.game).final ? "finalPick" : "pick");
+  if (s.phase === "vote") return time(s, currentRound(s.game).final ? "finalVote" : "vote");
+  return null;
+}
+
+/** Ends a phase early, with a short beat, once every connected player is done and nobody is only briefly away. */
+function settle(s: RoomState, now: number): RoomState {
+  if (s.deadline === null || !everyoneActed(s)) return s;
+  const back = players(s).filter((m) => !m.removed && m.disconnectedAt !== null && !acted(s, m.id)).map((m) => m.disconnectedAt! + AWAY_MS);
+  return { ...s, deadline: Math.min(s.deadline, Math.max(now, ...back) + GRACE_MS) };
+}
+/** Somebody who still has something to do came back, so nobody rushes them. */
+function unhurry(s: RoomState, id: string): RoomState {
+  const ms = waitMs(s);
+  if (s.deadline === null || ms === null || acted(s, id) || !players(s).some((p) => p.id === id)) return s;
+  return { ...s, deadline: s.phaseStartedAt + ms };
+}
 
 const inGame = (s: RoomState) => s.phase !== "lobby";
-const expiredSeat = (m: Member, now: number) => m.disconnectedAt !== null && now - m.disconnectedAt >= SEAT_HOLD_MS;
+const awayFor = (m: Member, now: number, ms: number) => m.disconnectedAt !== null && now - m.disconnectedAt >= ms;
 const heirTo = (s: RoomState, members: Member[]) => connectedPlayers({ ...s, members }).find((m) => m.id !== s.vipId);
 
 /** When the shell must send the next `tick`, or null if nothing is pending. */
@@ -203,7 +224,8 @@ export function nextDeadline(s: RoomState): number | null {
   for (const m of s.members) {
     if (m.disconnectedAt === null) continue;
     // Mid-game nobody loses a seat; only the VIP role moves on.
-    if (!inGame(s) || (m.id === s.vipId && heirTo(s, s.members))) times.push(m.disconnectedAt + SEAT_HOLD_MS);
+    if (m.id === s.vipId && heirTo(s, s.members)) times.push(m.disconnectedAt + SEAT_HOLD_MS);
+    if (!inGame(s)) times.push(m.disconnectedAt + LOBBY_HOLD_MS);
   }
   return times.length ? Math.min(...times) : null;
 }
@@ -211,13 +233,16 @@ export function nextDeadline(s: RoomState): number | null {
 function tick(s: RoomState, now: number): Result {
   const effects: Effect[] = [];
   let state = s;
-  const gone = s.members.filter((m) => expiredSeat(m, now));
+  const gone = inGame(s) ? [] : s.members.filter((m) => awayFor(m, now, LOBBY_HOLD_MS));
+  const members = s.members.filter((m) => !gone.includes(m));
+  const vip = s.members.find((m) => m.id === s.vipId);
+  if (vip && awayFor(vip, now, SEAT_HOLD_MS)) {
+    const heir = heirTo(s, members) ?? (gone.includes(vip) ? members.find((m) => m.role === "player") : vip);
+    state = { ...s, vipId: heir?.id ?? null };
+  }
   if (gone.length) {
-    const members = inGame(s) ? s.members : s.members.filter((m) => !gone.includes(m));
-    const vipLeft = gone.some((m) => m.id === s.vipId);
-    const heir = heirTo(s, members) ?? members.find((m) => m.role === "player");
-    if (!inGame(s) || (vipLeft && heir)) state = { ...s, members, vipId: vipLeft ? (heir?.id ?? null) : s.vipId };
-    if (!inGame(s)) effects.push(...gone.map((m): Effect => ({ type: "member_removed", id: m.id })));
+    state = { ...state, members };
+    effects.push(...gone.map((m): Effect => ({ type: "member_removed", id: m.id })));
   }
   if (state.deadline === null || now < state.deadline) return { state, effects };
   const moved = advance(state, now);
@@ -227,8 +252,11 @@ function tick(s: RoomState, now: number): Result {
 /** Same room, fresh scores. Audience members move up into free seats. */
 function backToLobby(s: RoomState, now: number): RoomState {
   const staying = s.members.filter((m) => !m.removed);
-  let seats = MAX_PLAYERS - staying.filter((m) => m.role === "player").length;
-  const members = staying.map((m) => (m.role === "audience" && m.disconnectedAt === null && seats-- > 0 ? { ...m, role: "player" as const } : m));
+  const seats = MAX_PLAYERS - staying.filter((m) => m.role === "player").length;
+  // People looking at their phone go first, but a locked phone is no reason to miss the next game.
+  const watching = staying.filter((m) => m.role === "audience").sort((a, b) => Number(a.disconnectedAt !== null) - Number(b.disconnectedAt !== null));
+  const upNext = new Set(watching.slice(0, seats));
+  const members = staying.map((m) => (upNext.has(m) ? { ...m, role: "player" as const } : m));
   return { ...s, phase: "lobby", phaseStartedAt: now, deadline: null, paused: null, game: null, members };
 }
 
@@ -250,6 +278,12 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     return ok({ ...state, members: [...state.members, joined], vipId: state.vipId ?? (seated ? event.id : null) });
   }
   if (event.type === "tick") return tick(state, now);
+  if (event.type === "play_started") {
+    if (!game || !inClip(state) || state.deadline === null || game.picks[game.listen.song]!.track.uri !== event.uri) return ok(state);
+    // Spotify's delay must not eat into the clip.
+    const late = Math.min(event.lateMs, MAX_LATE_MS);
+    return ok({ ...state, phaseStartedAt: state.phaseStartedAt + late, deadline: state.deadline + late });
+  }
   if (event.type === "play_failed") {
     if (!game || !inClip(state) || state.paused || game.picks[game.listen.song]!.track.uri !== event.uri) return ok(state);
     // One dead song is bad luck and gets skipped. Two in a row means the speakers are the problem, so wait for a human.
@@ -266,7 +300,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     case "disconnect":
       return member.disconnectedAt === null ? ok(settle({ ...state, members: patch(now) }, now)) : ok(state);
     case "reconnect":
-      return ok({ ...state, members: patch(null) });
+      return ok(unhurry({ ...state, members: patch(null) }, member.id));
     case "settings":
       if (!isVip) return fail("not_vip");
       if (state.phase !== "lobby") return fail("wrong_phase");
@@ -336,7 +370,9 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (!isVip) return fail("not_vip");
       if (!state.paused) return fail("wrong_phase");
       const { elapsedMs, leftMs } = state.paused;
-      const on = settle({ ...state, paused: null, phaseStartedAt: now - elapsedMs, deadline: now + leftMs }, now);
+      // Phases that wait for people get their whole time back; somebody may have returned during the pause.
+      const full = waitMs(state);
+      const on = settle({ ...state, paused: null, phaseStartedAt: now - elapsedMs, deadline: now + (full === null ? leftMs : Math.max(0, full - elapsedMs)) }, now);
       return ok(on, inClip(state) ? [playSong(state, game!.listen.song, elapsedMs)] : []);
     }
     case "kick": {

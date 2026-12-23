@@ -71,7 +71,7 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
   }, [view, play]);
 
   const phase = view?.phase;
-  const everyoneDone = view?.players.every((p) => p.done || !p.connected) ?? false;
+  const everyoneDone = view?.players.every((p) => p.done || p.removed) ?? false;
   useEffect(() => {
     if (endsAt === null || everyoneDone || !phase || !["write", "pick", "vote"].includes(phase)) return;
     const timers = [5, 4, 3, 2, 1].flatMap((s) => {

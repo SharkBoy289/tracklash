@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  ballotSize, champions, clipStartMs, currentRound, initialRoom, MAX_PLAYERS, nextDeadline, players, reduce, sameSong,
+  AWAY_MS, ballotSize, champions, clipStartMs, currentRound, initialRoom, MAX_PLAYERS, nextDeadline, players, reduce, sameSong,
   type Effect, type PoolPrompt, type RoomEvent, type RoomState, type Settings, type Track,
 } from "../src/index.ts";
 
@@ -111,12 +111,50 @@ describe("picking", () => {
     expect(spicy.send({ type: "pick", id: "p0", track: rude })).toBeUndefined();
   });
 
-  it("moves on two seconds after the last connected player locks in", () => {
+  it("moves on two seconds after the last player locks in", () => {
+    const t = table(3);
+    pickAll(t, ["p0", "p1"]);
+    expect(t.state.deadline).toBeGreaterThan(t.now + 2000);
+    pickAll(t, ["p2"]);
+    expect(t.state.deadline).toBe(t.now + 2000);
+  });
+
+  it("waits a minute for a player who left to find a song in the Spotify app", () => {
+    const t = table(3, { extendedTimers: true });
+    t.until("pick");
+    const full = t.state.deadline;
+    t.send({ type: "disconnect", id: "p2" });
+    t.now += 5_000;
+    pickAll(t, ["p0", "p1"]);
+    expect(t.state.deadline).toBe(t.now - 5_000 + AWAY_MS + 2_000);
+    // Back again: all the time is there, and the pick counts.
+    t.now += 30_000;
+    t.send({ type: "reconnect", id: "p2" });
+    expect(t.state.deadline).toBe(full);
+    pickAll(t, ["p2"]);
+    expect(t.state.deadline).toBe(t.now + 2_000);
+  });
+
+  it("doesn't keep waiting for somebody who has been gone for longer", () => {
+    const t = table(3);
+    t.send({ type: "disconnect", id: "p2" });
+    t.until("pick");
+    t.now += AWAY_MS;
+    pickAll(t, ["p0", "p1"]);
+    expect(t.state.deadline).toBe(t.now + 2_000);
+  });
+
+  it("doesn't rush a player who came back during a pause", () => {
     const t = table(3);
     t.until("pick");
+    const full = t.state.deadline! - t.now;
     t.send({ type: "disconnect", id: "p2" });
     pickAll(t, ["p0", "p1"]);
-    expect(t.state.deadline).toBe(t.now + 2000);
+    t.send({ type: "pause", id: "p0" });
+    t.now += 500_000;
+    t.send({ type: "reconnect", id: "p2" });
+    t.send({ type: "resume", id: "p0" });
+    expect(t.state.deadline! - t.now).toBe(full);
   });
 });
 
@@ -141,6 +179,21 @@ describe("listening", () => {
     expect(t.game.listen).toEqual({ song: 1, stage: "card" });
     t.send({ type: "play_failed", uri });
     expect(t.game.listen.song).toBe(1);
+  });
+  it("plays the whole clip even when Spotify starts it late", () => {
+    const t = table(3);
+    pickAll(t, ["p0", "p1", "p2"]);
+    while (t.state.phase !== "listen" || t.game.listen.stage !== "clip") t.clock();
+    const { uri } = t.game.picks[0]!.track;
+    const end = t.state.deadline!;
+    t.now += 3_000;
+    t.send({ type: "play_started", uri: "t:another", lateMs: 3_000 });
+    expect(t.state.deadline).toBe(end);
+    t.send({ type: "play_started", uri, lateMs: 3_000 });
+    expect(t.state.deadline).toBe(end + 3_000);
+    t.send({ type: "pause", id: "p0" });
+    t.send({ type: "play_started", uri, lateMs: 3_000 });
+    expect(t.state.paused).toMatchObject({ leftMs: end - t.now + 3_000 });
   });
   it("chooses a sensible start", () => {
     expect(clipStartMs(200_000, 25_000)).toBe(60_000);
@@ -282,6 +335,17 @@ describe("people coming and going", () => {
     t.until("winner");
     t.send({ type: "again", id: "p0" });
     expect(players(t.state).map((p) => p.id)).toContain("late");
+  });
+  it("seats a locked phone for the next game too, after the people who are looking", () => {
+    const t = table(7);
+    for (const id of ["locked", "here"]) t.send({ type: "join", id, name: id });
+    t.send({ type: "disconnect", id: "locked" });
+    t.send({ type: "again", id: "p0" });
+    expect(players(t.state).map((p) => p.id)).toContain("here");
+    t.send({ type: "kick", id: "p0", targetId: "p6" });
+    t.send({ type: "start", id: "p0", seed: 5, pool: POOL });
+    t.send({ type: "again", id: "p0" });
+    expect(players(t.state).map((p) => p.id)).toContain("locked");
   });
 });
 

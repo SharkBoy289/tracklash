@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiError, empty, ID, json, OTHER, setup, URI, type Call } from "./helpers.ts";
+import { apiError, empty, ID, json, OTHER, setup, URI, type Call, START } from "./helpers.ts";
 
 const raw = (over: object = {}) => ({
   uri: URI, name: "Song", duration_ms: 200_000, explicit: true, artists: [{ name: "A" }, { name: "B" }],
@@ -174,6 +174,29 @@ describe("playback", () => {
     const { music } = await setup((c) => (c.method === "PUT" ? empty() : json({ is_playing: true, item: { uri: OTHER, linked_from: { uri: URI } }, device: { id: "tv" } })));
     music.useDevice({ id: "tv" });
     await music.play(URI, 0);
+  });
+
+  it("recognises the song by its place when Spotify swaps in another id without saying so", async () => {
+    const at = async (progress_ms: number, device = "tv") => {
+      const { music } = await setup((c) => (c.method === "PUT" ? empty() : json({ is_playing: true, progress_ms, item: { uri: OTHER }, device: { id: device } })));
+      music.useDevice({ id: "tv" });
+      return music.play(URI, 60_000).then(() => "playing", (e: Error) => e.name);
+    };
+    expect(await at(60_400)).toBe("playing");
+    expect(await at(120_000)).toBe("PlaybackNotConfirmedError");
+    expect(await at(60_400, "kitchen")).toBe("PlaybackNotConfirmedError");
+  });
+
+  it("waits for a browser speaker that Spotify's servers don't know yet", async () => {
+    const { p, handle } = player();
+    p.devices = [];
+    const { music, clock } = await setup((c) => {
+      if (clock.now - START >= 3_000) p.devices = [device("tv")];
+      return handle(c);
+    });
+    music.useDevice({ id: "tv", name: "Tracklash TV" });
+    await music.play(URI, 0);
+    expect(p).toMatchObject({ playing: true, device: "tv" });
   });
 
   it("finds a device that came back under a new id, wakes it and plays", async () => {
