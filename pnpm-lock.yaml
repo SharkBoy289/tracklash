@@ -200,6 +200,9 @@ importers:
       fast-check:
         specifier: ^5.0.1
         version: 5.0.1
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
