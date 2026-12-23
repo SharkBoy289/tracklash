@@ -56,7 +56,7 @@ export async function createApp(options: AppOptions) {
 
   io.on("connection", (socket: Socket<ClientEvents, ServerEvents>) => {
     let seat: { room: Room; id: string } | null = null;
-    const bucket = new TokenBucket(20, 5);
+    const bucket = new TokenBucket(40, 10);
     const connection: Connection = {
       snapshot: (view) => socket.emit("snapshot", view),
       replaced: () => {

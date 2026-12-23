@@ -1,155 +1,90 @@
-import type { AddressInfo } from "node:net";
-import { SEAT_HOLD_MS, seededRng } from "@tracklash/core";
-import type { ClientEvents, RoomView, ServerEvents, Session } from "@tracklash/protocol";
-import { io, type Socket } from "socket.io-client";
+import { SEAT_HOLD_MS } from "@tracklash/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app.ts";
-import type { Clock } from "../src/clock.ts";
-import { FakeSpotify } from "../src/fake-spotify.ts";
+import { names, startServer, type Client } from "./harness.ts";
 
-class FakeClock implements Clock {
-  time = 0;
-  private timers = new Set<{ at: number; fn: () => void }>();
-  now = () => this.time;
-  after(ms: number, fn: () => void) {
-    const t = { at: this.time + ms, fn };
-    this.timers.add(t);
-    return () => void this.timers.delete(t);
-  }
-  advance(ms: number) {
-    const end = this.time + ms;
-    for (;;) {
-      const next = [...this.timers].filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
-      if (!next) break;
-      this.timers.delete(next);
-      this.time = next.at;
-      next.fn();
-    }
-    this.time = end;
-  }
-}
-
-type Client = Socket<ServerEvents, ClientEvents> & { view?: RoomView; raw: string[]; notices: string[] };
-let clock: FakeClock, server: Awaited<ReturnType<typeof createApp>>, url: string, clients: Client[];
-
-beforeEach(async () => {
-  clock = new FakeClock();
-  clients = [];
-  server = await createApp({ music: new FakeSpotify(), clock, rng: seededRng(1) });
-  await server.app.listen({ port: 0, host: "127.0.0.1" });
-  url = `http://127.0.0.1:${(server.app.server.address() as AddressInfo).port}`;
-});
-afterEach(async () => {
-  clients.forEach((c) => c.disconnect());
-  await server.close();
-});
-
-function connect(): Client {
-  const c = io(url, { transports: ["websocket"], forceNew: true, reconnection: false }) as Client;
-  c.raw = [];
-  c.notices = [];
-  c.on("snapshot", (v) => {
-    c.view = v;
-    c.raw.push(JSON.stringify(v));
-  });
-  c.on("replaced", () => c.notices.push("replaced"));
-  c.on("ended", () => c.notices.push("ended"));
-  clients.push(c);
-  return c;
-}
-async function openTv() {
-  const tv = connect();
-  const reply = await tv.emitWithAck("tv:create");
-  if (!reply.ok) throw new Error(reply.error);
-  return { tv, session: reply.data };
-}
-async function joinAs(code: string, name: string) {
-  const phone = connect();
-  const reply = await phone.emitWithAck("player:join", { code, name });
-  if (!reply.ok) throw new Error(reply.error);
-  return { phone, session: reply.data as Session };
-}
-const names = (c: Client) => c.view?.players.map((p) => p.name);
+let h: Awaited<ReturnType<typeof startServer>>;
+beforeEach(async () => void (h = await startServer()));
+afterEach(() => h.close());
 
 describe("lobby over real sockets", () => {
   it("shows phones on the TV and lets only the VIP start with three players", async () => {
-    const { tv, session } = await openTv();
-    const a = await joinAs(session.code, "Ana");
-    const b = await joinAs(session.code.toLowerCase(), "Bo");
+    const { tv, session } = await h.openTv();
+    const a = await h.joinAs(session.code, "Ana");
+    const b = await h.joinAs(session.code.toLowerCase(), "Bo");
     expect(await a.phone.emitWithAck("player:start")).toEqual({ ok: false, error: "not_enough_players" });
-    await joinAs(session.code, "Cy");
+    await h.joinAs(session.code, "Cy");
     await vi.waitFor(() => expect(names(tv)).toEqual(["Ana", "Bo", "Cy"]));
     expect(await b.phone.emitWithAck("player:start")).toEqual({ ok: false, error: "not_vip" });
     expect(await a.phone.emitWithAck("player:start")).toEqual({ ok: true, data: null });
-    await vi.waitFor(() => expect(b.phone.view?.phase).toBe("started"));
-    const late = await joinAs(session.code, "Late");
+    await vi.waitFor(() => expect(b.phone.view?.phase).toBe("prompt"));
+    const late = await h.joinAs(session.code, "Late");
     await vi.waitFor(() => expect(late.phone.view?.you?.role).toBe("audience"));
   });
 
   it("puts the ninth phone in the audience", async () => {
-    const { tv, session } = await openTv();
-    const phones = await Promise.all(Array.from({ length: 9 }, (_, i) => joinAs(session.code, `P${i}`)));
+    const { tv, session } = await h.openTv();
+    const phones = await Promise.all(Array.from({ length: 9 }, (_, i) => h.joinAs(session.code, `P${i}`)));
     await vi.waitFor(() => expect(tv.view).toMatchObject({ audienceCount: 1 }));
     expect(tv.view?.players).toHaveLength(8);
     await vi.waitFor(() => expect(phones.filter((p) => p.phone.view?.you?.role === "audience")).toHaveLength(1));
   });
 
   it("gives a returning phone the same seat, then frees it after 120 seconds", async () => {
-    const { tv, session } = await openTv();
-    const a = await joinAs(session.code, "Ana");
-    await joinAs(session.code, "Bo");
+    const { tv, session } = await h.openTv();
+    const a = await h.joinAs(session.code, "Ana");
+    await h.joinAs(session.code, "Bo");
     const id = a.phone.view?.you?.id;
     a.phone.disconnect();
     await vi.waitFor(() => expect(tv.view?.players[0]?.connected).toBe(false));
-    clock.advance(SEAT_HOLD_MS - 1);
+    h.clock.advance(SEAT_HOLD_MS - 1);
 
-    const again = connect();
+    const again = h.connect();
     expect((await again.emitWithAck("player:resume", a.session)).ok).toBe(true);
     await vi.waitFor(() => expect(again.view?.you).toMatchObject({ id, name: "Ana", isVip: true }));
-    clock.advance(SEAT_HOLD_MS);
+    h.clock.advance(SEAT_HOLD_MS);
     expect(names(tv)).toEqual(["Ana", "Bo"]);
 
     again.disconnect();
     await vi.waitFor(() => expect(tv.view?.players[0]?.connected).toBe(false));
-    clock.advance(SEAT_HOLD_MS);
+    h.clock.advance(SEAT_HOLD_MS);
     await vi.waitFor(() => expect(tv.view?.players).toMatchObject([{ name: "Bo", isVip: true }]));
-    expect(await connect().emitWithAck("player:resume", a.session)).toEqual({ ok: false, error: "session_expired" });
+    expect(await h.connect().emitWithAck("player:resume", a.session)).toEqual({ ok: false, error: "session_expired" });
   });
 
   it("moves the seat to the newest tab; the old tab closing changes nothing", async () => {
-    const { tv, session } = await openTv();
-    const a = await joinAs(session.code, "Ana");
-    const second = connect();
+    const { tv, session } = await h.openTv();
+    const a = await h.joinAs(session.code, "Ana");
+    const second = h.connect();
     await second.emitWithAck("player:resume", a.session);
     await vi.waitFor(() => expect(a.phone.notices).toEqual(["replaced"]));
     a.phone.disconnect();
-    await joinAs(session.code, "Bo");
+    await h.joinAs(session.code, "Bo");
     await vi.waitFor(() => expect(names(tv)).toEqual(["Ana", "Bo"]));
     expect(tv.view?.players[0]?.connected).toBe(true);
   });
 
   it("keeps the room when the TV refreshes, and never lets a phone's token open the TV", async () => {
-    const { tv, session } = await openTv();
-    const a = await joinAs(session.code, "Ana");
+    const { tv, session } = await h.openTv();
+    const a = await h.joinAs(session.code, "Ana");
     tv.disconnect();
-    expect(await connect().emitWithAck("tv:resume", a.session)).toEqual({ ok: false, error: "session_expired" });
-    const tv2 = connect();
+    expect(await h.connect().emitWithAck("tv:resume", a.session)).toEqual({ ok: false, error: "session_expired" });
+    const tv2 = h.connect();
     expect((await tv2.emitWithAck("tv:resume", session)).ok).toBe(true);
     await vi.waitFor(() => expect(names(tv2)).toEqual(["Ana"]));
   });
 
   it("never sends a token to another screen", async () => {
-    const { tv, session } = await openTv();
-    const a = await joinAs(session.code, "Ana");
-    const b = await joinAs(session.code, "Bo");
+    const { tv, session } = await h.openTv();
+    const a = await h.joinAs(session.code, "Ana");
+    const b = await h.joinAs(session.code, "Bo");
     await vi.waitFor(() => expect(names(tv)).toHaveLength(2));
     const seen = [tv, a.phone, b.phone].flatMap((c) => c.raw).join();
     for (const s of [session, a.session, b.session]) expect(seen).not.toContain(s.token);
   });
 
   it("survives malformed messages", async () => {
-    const { session } = await openTv();
-    const bad = connect() as unknown as { emit: (...a: unknown[]) => void } & Client;
+    const { session } = await h.openTv();
+    const bad = h.connect() as unknown as { emit: (...a: unknown[]) => void } & Client;
     bad.emit("player:join");
     bad.emit("player:join", null, "not a function");
     bad.emit("tv:create", { nope: true });
@@ -160,12 +95,12 @@ describe("lobby over real sockets", () => {
   });
 
   it("closes a room ten minutes after everyone leaves", async () => {
-    const { tv, session } = await openTv();
+    const { tv, session } = await h.openTv();
     tv.disconnect();
     await vi.waitFor(async () => {
-      clock.advance(11 * 60_000);
-      expect((await (await fetch(`${url}/healthz`)).json()).rooms).toBe(0);
+      h.clock.advance(11 * 60_000);
+      expect((await (await fetch(`${h.url}/healthz`)).json()).rooms).toBe(0);
     });
-    expect(await connect().emitWithAck("tv:resume", session)).toEqual({ ok: false, error: "session_expired" });
+    expect(await h.connect().emitWithAck("tv:resume", session)).toEqual({ ok: false, error: "session_expired" });
   });
 });

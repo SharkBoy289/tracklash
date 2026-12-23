@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
+    "@tracklash/content": "workspace:*",
     "@tracklash/core": "workspace:*",
     "@tracklash/protocol": "workspace:*",
     "fastify": "^5.12.10",
