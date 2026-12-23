@@ -88,6 +88,17 @@ describe("a server that crashes or restarts", () => {
     await reach(two, now.tv, "winner");
   });
 
+  it("has already saved a pick by the time the phone hears it is locked in", async () => {
+    const h = await start();
+    const { tv, phones } = await party(h);
+    await phones[0]!.emitWithAck("player:start");
+    await reach(h, tv, "pick");
+    for (const [i, p] of phones.entries()) {
+      expect(await pick(p, `tune ${i}`)).toMatchObject({ ok: true });
+      expect((await file()).rooms[0].state.game.picks).toHaveLength(i + 1);
+    }
+  });
+
   it("stops the song that was playing, then plays it again when the VIP continues", async () => {
     const one = await start();
     const { tv, session, phones, seats } = await party(one);

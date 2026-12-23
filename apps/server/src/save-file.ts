@@ -4,8 +4,6 @@ import type { SavedRoom } from "./room.ts";
 
 /** Raise this whenever the shape of a room changes, so an old save is ignored instead of misread. */
 const VERSION = 1;
-/** Batches the burst of changes that one tap can cause. A crash loses at most this much. */
-const WAIT_MS = 100;
 
 export interface Saved {
   savedAt: number;
@@ -16,7 +14,7 @@ export interface Saved {
 
 /** Keeps the open rooms in one private file, so a crash or restart doesn't end the game. */
 export class SaveFile {
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private pending: NodeJS.Immediate | null = null;
 
   constructor(private path: string, private collect: () => Saved) {}
 
@@ -30,14 +28,15 @@ export class SaveFile {
     }
   }
 
+  /** Saves once per burst of changes, before the server handles anything else. Nobody hears "locked in" for a pick a crash could lose. */
   changed(): void {
-    this.timer ??= setTimeout(() => this.flush(), WAIT_MS);
+    this.pending ??= setImmediate(() => this.flush());
   }
 
   /** Writes a copy and swaps it in, so a crash halfway never leaves half a file. */
   flush(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
+    if (this.pending) clearImmediate(this.pending);
+    this.pending = null;
     try {
       mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 });
       writeFileSync(`${this.path}.new`, JSON.stringify({ version: VERSION, ...this.collect() }), { mode: 0o600 });
