@@ -1,0 +1,207 @@
+import type { Reply, RoomView, SearchHit } from "@tracklash/protocol";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Art, Countdown } from "./Countdown.tsx";
+import { HostControls } from "./HostControls.tsx";
+import { errorText } from "./messages.ts";
+import { ask, type RoomSocket } from "./useRoom.ts";
+
+type Run = (request: Promise<unknown>) => Promise<boolean>;
+const MEDALS = ["🥇", "🥈", "🥉"];
+
+function Write({ view, socket, run }: { view: RoomView; socket: RoomSocket; run: Run }) {
+  const wrote = view.you!.wrote;
+  const [text, setText] = useState(wrote ?? "");
+  const [editing, setEditing] = useState(wrote === null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(socket.timeout(5000).emitWithAck("player:write", { text }))) setEditing(false);
+  };
+  if (!editing) return <><h1>Got it!</h1><p className="big">"{wrote}"</p><button className="quiet" onClick={() => setEditing(true)}>Change it</button></>;
+  return (
+    <form onSubmit={submit}>
+      <label>Write a prompt your friends answer with a song
+        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={90} rows={3} required placeholder="The song for walking into the wrong classroom" />
+      </label>
+      <p>When yours comes up, your vote counts double.</p>
+      <button className="cta">Send it</button>
+    </form>
+  );
+}
+
+const isLink = (text: string) => /https?:\/\/|\bspotify:[a-z]+:/i.test(text);
+
+function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
+  const [chosen, setChosen] = useState<SearchHit | null>(null);
+  const [busy, setBusy] = useState(false);
+  const latest = useRef(0);
+  /** Coming back from the Spotify app reconnects. Ask again, because the first try may have gone nowhere. */
+  const [visits, setVisits] = useState(0);
+  useEffect(() => {
+    const again = () => setVisits((n) => n + 1);
+    socket.on("connect", again);
+    return () => void socket.off("connect", again);
+  }, [socket]);
+  /** Only on HTTPS. On home Wi-Fi people use the keyboard's own paste. */
+  const canPaste = typeof navigator.clipboard?.readText === "function";
+
+  useEffect(() => {
+    const q = query.trim();
+    const mine = ++latest.current;
+    if (q.length < 2) return;
+    const timer = setTimeout(async () => {
+      const reply = await ask<SearchHit[]>(socket.timeout(8000).emitWithAck("player:search", { query: q }));
+      if (latest.current !== mine) return;
+      const only = reply.ok ? reply.data[0] : undefined;
+      // A pasted link means exactly one song, so there is nothing to choose from.
+      if (only?.allowed && isLink(q)) {
+        setQuery("");
+        return setChosen(only);
+      }
+      setResult({ query: q, hits: reply.ok ? reply.data : [], problem: reply.ok ? null : errorText[reply.error] });
+    }, isLink(q) ? 0 : 400);
+    return () => clearTimeout(timer);
+  }, [query, socket, visits]);
+
+  if (chosen) {
+    const lock = async () => {
+      setBusy(true);
+      if (!(await run(socket.timeout(8000).emitWithAck("player:pick", { uri: chosen.uri })))) setChosen(null);
+      setBusy(false);
+    };
+    return (
+      <div className="confirm">
+        <Art url={chosen.artUrl} />
+        <h2>{chosen.title}</h2>
+        <p>{chosen.artist}</p>
+        <button className="cta" disabled={busy} onClick={lock}>Lock it in</button>
+        <button className="quiet" disabled={busy} onClick={() => setChosen(null)}>Back to search</button>
+        <p>You can't change it after this.</p>
+      </div>
+    );
+  }
+  // Never show results for an older search: they would sit right under a tapping thumb.
+  const typed = query.trim();
+  const shown = typed.length >= 2 && result?.query === typed ? result : null;
+  return (
+    <div className="search">
+      <input type="search" aria-label="Search for a song" placeholder="Song, artist or link" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
+      {canPaste && !typed && <button className="quiet" onClick={() => navigator.clipboard.readText().then(setQuery, () => {})}>Paste a Spotify link</button>}
+      {!typed && <p>Got the song open in Spotify? Tap Share, then Copy link, and paste it here.</p>}
+      {shown?.problem && <p role="alert" className="error">{shown.problem}</p>}
+      {typed.length >= 2 && !shown && <p>{isLink(typed) ? "Opening the link…" : "Searching…"}</p>}
+      {shown?.hits.length === 0 && !shown.problem && <p>No songs found. Try fewer words.</p>}
+      <ul>
+        {shown?.hits.map((t) => (
+          <li key={t.uri}>
+            <button disabled={!t.allowed} onClick={() => setChosen(t)}>
+              <Art url={t.artUrl} />
+              <span><b>{t.title}</b>{t.artist}{t.explicit && <em> Explicit{!t.allowed && ", not in family games"}</em>}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Ballot({ view, socket, run }: { view: RoomView; socket: RoomSocket; run: Run }) {
+  const you = view.you!;
+  const ranked = view.round!.final;
+  const [chosen, setChosen] = useState(you.ballot);
+  const tap = async (song: number) => {
+    const next = !ranked ? [song] : chosen.includes(song) ? chosen.filter((s) => s !== song) : [...chosen, song].slice(0, you.ballotSize);
+    setChosen(next);
+    if (next.length && !(await run(socket.timeout(5000).emitWithAck("player:vote", { songs: next })))) setChosen(you.ballot);
+  };
+  return (
+    <>
+      <h2>{ranked ? `Tap your top ${you.ballotSize}, best first` : "Which fits best?"}</h2>
+      <ul className="choices">
+        {view.songs!.map((s, i) => {
+          const at = chosen.indexOf(i);
+          const mine = i === you.mySong;
+          return (
+            <li key={i}>
+              <button aria-pressed={at >= 0} disabled={mine} onClick={() => tap(i)}>
+                <Art url={s.artUrl} />
+                <span><b>{s.title}</b>{mine ? "Your pick" : s.artist}</span>
+                {at >= 0 && <strong>{ranked ? MEDALS[at] : "✓"}</strong>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {you.canGuess && (
+        <fieldset>
+          <legend>Who wrote this prompt?</legend>
+          <div className="suspects">
+            {view.players.map((p, i) => p.id !== you.id && (
+              <button key={p.id} className={`chip c${i}`} aria-pressed={you.guess === p.id} onClick={() => run(socket.timeout(5000).emitWithAck("player:guess", { authorId: p.id }))}>
+                {you.guess === p.id && "✓ "}{p.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {!you.canGuess && view.round!.byPlayer && you.role === "player" && <p>You wrote this one, so your vote counts double. Act natural.</p>}
+    </>
+  );
+}
+
+export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: number | null; socket: RoomSocket }) {
+  const [error, setError] = useState<string | null>(null);
+  const you = view.you!;
+  const { phase, round } = view;
+  const player = you.role === "player";
+  useEffect(() => setError(null), [phase, round?.number]);
+
+  const run: Run = async (request) => {
+    setError(null);
+    const reply = await ask(request as Promise<Reply<unknown>>);
+    if (!reply.ok) setError(errorText[reply.error]);
+    return reply.ok;
+  };
+  /** Straight into a new game. If somebody left and there are too few players, it stops in the lobby. */
+  const replay = async () => {
+    if (await run(socket.timeout(5000).emitWithAck("player:again"))) await run(socket.timeout(5000).emitWithAck("player:start"));
+  };
+  const vipButton = (label: string, event: "player:next" | "player:again", cls = "quiet") =>
+    you.isVip && !view.paused && <button className={cls} onClick={() => run(socket.timeout(5000).emitWithAck(event))}>{label}</button>;
+  const myScore = view.players.find((p) => p.id === you.id)?.score ?? 0;
+  const rank = view.players.filter((p) => (p.score ?? 0) > myScore).length + 1;
+
+  return (
+    <>
+      <header>
+        <span>{you.name}{!player && " · audience"}</span>
+        {["write", "pick", "vote"].includes(phase) && <Countdown endsAt={endsAt} />}
+      </header>
+      {view.paused && (
+        <p className="paused" role="status">{view.paused === "music" ? "The music stopped working. Check the sound on the TV." : view.paused === "restart" ? "The game had a hiccup. Nothing is lost." : "Paused"}{!you.isVip && ` ${view.players.find((p) => p.isVip)?.name} can continue.`}</p>
+      )}
+      {round && ["prompt", "pick", "listen", "vote"].includes(phase) && <p className="phone-prompt">{round.text}</p>}
+      {/* Above the content: on a phone, the bottom of the page is under the keyboard. */}
+      {error && <p role="alert" className="error">{error}</p>}
+
+      {phase === "write" && (player ? <Write view={view} socket={socket} run={run} /> : <p className="big">The players are writing prompts.</p>)}
+      {phase === "prompt" && <p className="big">Get ready to pick a song…</p>}
+      {phase === "pick" && (!player ? <p className="big">The players are picking. You vote next.</p>
+        : you.locked ? <div className="confirm"><Art url={you.locked.artUrl} /><h2>Locked in ✓</h2><p>{you.locked.title}</p><p>{you.locked.artist}</p></div>
+        : <PickSong key={round!.number} socket={socket} run={run} />)}
+      {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{vipButton("Next song", "player:next")}</>}
+      {phase === "vote" && <Ballot key={round!.number} view={view} socket={socket} run={run} />}
+      {phase === "reveal" && <><h1>Look at the TV</h1>{vipButton("Next", "player:next")}</>}
+      {phase === "scores" && <>{player && <><h1>{view.players.find((p) => p.id === you.id)?.score} points</h1><p className="big">You're #{rank}</p></>}{vipButton("Next round", "player:next")}</>}
+      {you.isVip && phase !== "winner" && <HostControls view={view} socket={socket} />}
+      {phase === "winner" && (
+        <>
+          <h1>{view.champions?.includes(you.name) ? "You won!" : "Good game"}</h1>
+          {player && <p className="big">{view.players.find((p) => p.id === you.id)?.score} points</p>}
+          {you.isVip ? <><button className="cta" onClick={replay}>Same players, go again</button>{vipButton("Back to the lobby", "player:again")}</> : <p>The VIP can start another game.</p>}
+        </>
+      )}
+    </>
+  );
+}

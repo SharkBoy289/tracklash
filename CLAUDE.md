@@ -3,6 +3,7 @@
 Tracklash is a Jackbox-style party game where players pick songs that play through one host Spotify Premium account.
 
 ## Orientation, in order
+0. Run `pnpm install`, then `pnpm status`: branch, PRs, issues, what waits on the owner, and what is stale.
 1. `.planning/STATE.md`: where the project is right now (GSD state).
 2. `.planning/ROADMAP.md`: phases and what each delivers.
 3. `.planning/research/SUMMARY.md`: the key decisions and why; the full research files sit next to it.
@@ -13,6 +14,7 @@ Tracklash is a Jackbox-style party game where players pick songs that play throu
 ## Process
 - GSD workflow: discuss → plan → execute → verify (UAT) per phase. Use the `/gsd-*` skills if available; otherwise follow the same steps by hand.
 - The owner tests every testable step. Each user-facing PR includes UAT steps.
+- Use the scripts for repeated steps: `pnpm claim <issue>`, `pnpm check`, `pnpm ship "<message>"`, `pnpm stale` (SOP §9).
 - TDD: write the failing test first, especially for bug fixes.
 
 ## Hard rules
