@@ -1,6 +1,8 @@
 # 001: Fork matah, build fresh, or switch to Elixir
 
-**Status: Proposed, awaiting owner approval**
+**Status: Accepted 2026-12-23: option (b), build fresh and copy matah parts.** Claude made this call after the owner said they want to be hands-on only for testing and critiquing. The owner has not read this document and can reverse it.
+
+Also settled: Fastify; Node 22 for now (24 is not installed on the dev machine); `THIRD_PARTY_NOTICES.md` carries the matah notice. Resume tokens are **not** rotated as matah does, because a lost reply would lock a phone out of its seat. TypeScript stays on 6.0 until typescript-eslint supports 7.
 **Date:** 2026-12-19 · **Issue:** #13 (part of #1, Phase 1) · **Decides:** the code base Phase 2 (#1 criterion 3) starts from
 
 **Honesty labels:**
