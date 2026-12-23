@@ -92,4 +92,5 @@ Phase 1 tickets: #11 owner creates the Spotify dev app (blocks #12) · #12 playb
 **2026-12-23:** The owner wants to be hands-on only for testing. Claude makes technical decisions and records them. Target: playable by December 25.
 Waiting on the owner: Spotify Client ID (#11, app created), sending the approval request (#14), lobby UAT (#15).
 Built, in open PRs stacked on #16: prompt packs (#21), scripts (#22), Spotify adapter (#23), full game (#20).
-Next: wire real Spotify into the server and the TV. No real Spotify account has been used yet.
+Real Spotify is wired into the server and the TV page (#25). No real Spotify account has been used yet.
+Next: the owner connects Spotify and plays; then deploy (Phase 5) or, for a game night at home, polish.

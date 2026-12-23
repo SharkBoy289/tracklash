@@ -4,15 +4,23 @@ import { prompts } from "@tracklash/content";
 import { createApp, lanAddress } from "./app.ts";
 import { realClock, SkippableClock } from "./clock.ts";
 import { FakeSpotify } from "./fake-spotify.ts";
+import { HostMusic } from "./host-music.ts";
 
-const provider = process.env.SPOTIFY ?? "fake";
-if (provider !== "fake") throw new Error(`SPOTIFY=${provider} is not wired in yet (Phase 4). Use SPOTIFY=fake.`);
+// SPOTIFY=fake never reads the saved login, so tests can't touch the host's account.
+const fakeOnly = process.env.SPOTIFY === "fake";
+if (!fakeOnly && process.env.NODE_ENV === "production") throw new Error("The host login only works on the host's own computer for now (Phase 5). Use SPOTIFY=fake.");
+const music = fakeOnly
+  ? new FakeSpotify()
+  : await HostMusic.open({
+      dataDir: process.env.TRACKLASH_DATA ?? fileURLToPath(new URL("../../../.data", import.meta.url)),
+      redirectUri: process.env.SPOTIFY_REDIRECT_URI,
+    });
 const testClock = process.env.TRACKLASH_TEST_CLOCK === "1" ? new SkippableClock() : null;
 if (testClock && process.env.NODE_ENV === "production") throw new Error("The test clock can't run in production.");
 
 const port = Number(process.env.PORT ?? 3100);
 const { app, close } = await createApp({
-  music: new FakeSpotify(),
+  music,
   prompts,
   clock: testClock ?? realClock,
   webRoot: fileURLToPath(new URL("../../web/dist", import.meta.url)),
@@ -27,6 +35,7 @@ if (testClock) {
 await app.listen({ port, host: testClock ? "127.0.0.1" : "0.0.0.0" });
 const bound = (app.server.address() as AddressInfo).port;
 console.log(`TV:     http://127.0.0.1:${bound}/tv`);
+console.log(`Music:  ${music.name === "spotify" ? "Spotify" : "made-up songs (connect Spotify on the TV page)"}`);
 console.log(`Phones: http://${lanAddress() ?? "127.0.0.1"}:${bound}`);
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void close().then(() => process.exit(0)));
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void Promise.resolve(music instanceof HostMusic && music.close()).then(close).then(() => process.exit(0)));

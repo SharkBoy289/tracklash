@@ -1,6 +1,7 @@
 import type { Session } from "@tracklash/protocol";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
+import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { errorText } from "./messages.ts";
 import { TvGame } from "./TvGame.tsx";
 import { ask, useRoom } from "./useRoom.ts";
@@ -15,6 +16,7 @@ async function joinOrigin(): Promise<string> {
 
 export function Tv() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
+  const music = useHostMusic();
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState(location.origin);
   const [qr, setQr] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export function Tv() {
   if (view.phase !== "lobby") {
     return (
       <>
-        {!connected && <p className="banner">Reconnecting…</p>}
+        {connected ? <MusicBanner {...music} /> : <p className="banner">Reconnecting…</p>}
         <TvGame view={view} endsAt={endsAt} />
       </>
     );
@@ -94,7 +96,7 @@ export function Tv() {
         <p className="big" data-testid="hint">
           {missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
-        <p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.extendedTimers && " · longer timers"}</p>
+        <div className="options"><p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.extendedTimers && " · longer timers"}</p><MusicButton {...music} /></div>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>
     </main>

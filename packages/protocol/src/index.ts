@@ -21,7 +21,7 @@ export const MAX_NAME_LENGTH = 12;
 export const MAX_PROMPT_LENGTH = 90;
 
 export type ErrorCode =
-  | RoomError | "bad_request" | "room_not_found" | "session_expired" | "slow_down" | "server_full" | "song_not_found" | "music_down";
+  | RoomError | "bad_request" | "room_not_found" | "session_expired" | "slow_down" | "server_full" | "song_not_found" | "music_down" | "music_busy";
 export type Reply<T> = { ok: true; data: T } | { ok: false; error: ErrorCode };
 export type Ack<T> = (reply: Reply<T>) => void;
 
@@ -108,4 +108,15 @@ export interface ServerEvents {
   replaced: () => void;
   /** The seat or the room is gone. */
   ended: () => void;
+}
+
+/** What the TV page on the host's own computer sees about the music. */
+export interface HostMusicStatus {
+  mode: "fake" | "spotify";
+  hasClientId: boolean;
+  connected: boolean;
+  /** Spotify logins stop working at this time at the latest. */
+  reconnectBy: number | null;
+  output: { id: string; name: string } | null;
+  redirectUri: string;
 }

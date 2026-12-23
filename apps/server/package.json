@@ -12,6 +12,7 @@
     "@tracklash/content": "workspace:*",
     "@tracklash/core": "workspace:*",
     "@tracklash/protocol": "workspace:*",
+    "@tracklash/spotify": "workspace:*",
     "fastify": "^5.12.10",
     "socket.io": "^4.8.4",
     "tsx": "^4.23.16",

@@ -28,9 +28,9 @@ body, h1, p, ul { margin: 0; padding: 0; }
 .qr svg { display: block; width: 100%; height: 100%; }
 .address { white-space: nowrap; color: var(--sun); }
 .code { font-size: 4.4em; font-weight: 900; letter-spacing: 0.12em; margin-right: -0.12em; line-height: 1; }
-.crowd { display: grid; gap: 1.4em; }
+.crowd { display: grid; gap: 1em; }
 .seats { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
-.seat { min-height: 13vh; display: grid; align-content: center; padding: 0 0.8em; border-radius: 0.5em; background: var(--me); color: var(--ink); animation: slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.seat { min-height: 11.5vh; display: grid; align-content: center; padding: 0 0.8em; border-radius: 0.5em; background: var(--me); color: var(--ink); animation: slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
 .seat span { font-size: 1.7em; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat.empty { background: #ffffff0f; animation: none; }
 .seat.away { opacity: 0.5; }
@@ -118,3 +118,20 @@ fieldset { border: 0; margin: 0; padding: 0; } legend { margin-bottom: 0.6rem; f
 .suspects .chip { min-height: 2.9rem; border: 0.2rem solid transparent; color: var(--ink); }
 .suspects .chip[aria-pressed="true"] { border-color: var(--paper); }
 @media (prefers-reduced-motion: reduce) { .spin, .stage, .sweep { animation: none; } }
+
+.banner a, .banner button { color: inherit; font: inherit; font-weight: 900; text-decoration: underline; background: none; border: 0; cursor: pointer; }
+.music { display: grid; gap: 0.5em; justify-items: start; }
+.music label { display: grid; gap: 0.3em; width: 100%; }
+.music input { font: inherit; font-family: ui-monospace, monospace; width: 100%; padding: 0.4em 0.6em; border: 0; border-radius: 0.4em; background: var(--paper); color: var(--ink); }
+.music button, .music .button { font: inherit; font-weight: 800; padding: 0.35em 0.9em; border: 0.12em solid var(--sun); border-radius: 0.5em; background: none; color: inherit; text-decoration: none; cursor: pointer; }
+.music button[aria-pressed="true"] { background: var(--sun); color: var(--ink); }
+.music button.link { border-color: transparent; text-decoration: underline; padding-inline: 0.2em; }
+.music a { color: inherit; }
+.music .row { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.music .fine { font-size: 0.85em; opacity: 0.8; overflow-wrap: anywhere; }
+.options { display: flex; flex-wrap: wrap; gap: 0.4em 1.2em; align-items: center; justify-content: space-between; }
+.music-button { font: inherit; font-size: 0.85em; font-weight: 800; padding: 0.35em 0.9em; border: 0; border-radius: 2em; background: #ffffff1f; color: inherit; cursor: pointer; }
+dialog { width: min(34em, 90vw); padding: 1.6em; border: 0; border-radius: 0.8em; background: #2c1d4d; color: inherit; font-size: 1em; }
+dialog::backdrop { background: #0d0719cc; }
+dialog form[method] { margin-top: 1.2em; text-align: right; }
+.music .primary { background: var(--sun); color: var(--ink); }

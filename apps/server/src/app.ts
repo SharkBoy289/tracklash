@@ -10,6 +10,8 @@ import Fastify from "fastify";
 import { Server, type Socket } from "socket.io";
 import type { z } from "zod";
 import { realClock, type Clock } from "./clock.ts";
+import { HostMusic } from "./host-music.ts";
+import { hostRoutes } from "./host-routes.ts";
 import { Jukebox } from "./jukebox.ts";
 import { TV, type Connection, type Room } from "./room.ts";
 import { Rooms } from "./rooms.ts";
@@ -40,7 +42,8 @@ export async function createApp(options: AppOptions) {
   const app = Fastify({ logger: false });
 
   app.get("/healthz", async () => ({ ok: true, rooms: rooms.size, music: options.music.name }));
-  app.get("/api/config", async () => ({ publicUrl: options.publicUrl ?? null, lanAddress: lanAddress() }));
+  app.get("/api/config", async () => ({ publicUrl: options.publicUrl ?? null, lanAddress: lanAddress(), music: options.music.name }));
+  if (options.music instanceof HostMusic) hostRoutes(app, options.music, jukebox);
   if (options.webRoot && existsSync(options.webRoot)) {
     await app.register(fastifyStatic, { root: options.webRoot });
     app.setNotFoundHandler((req, reply) =>
@@ -132,7 +135,11 @@ export async function createApp(options: AppOptions) {
     };
 
     const seed = () => Math.floor(rng() * 2 ** 32);
-    socket.on("player:start", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "start", id, seed: seed(), pool: [...options.prompts] })));
+    socket.on("player:start", (ack) => {
+      if (!guarded(ack, false)) return;
+      if (seat && !jukebox.claim(seat.room)) return refuse(ack, "music_busy");
+      act(ack, (id) => ({ type: "start", id, seed: seed(), pool: [...options.prompts] }));
+    });
     socket.on("player:next", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "next", id })));
     socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
     socket.on("player:settings", parsed(settingsRequest, (settings, ack: Ack<null>) => act(ack, (id) => ({ type: "settings", id, settings }))));

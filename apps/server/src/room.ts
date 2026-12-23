@@ -67,6 +67,11 @@ export class Room {
     return error;
   }
 
+  /** True while a game with somebody watching needs the speakers. */
+  get playing(): boolean {
+    return !["lobby", "winner"].includes(this.state.phase) && this.emptySince === null && !this.closed;
+  }
+
   get allowsExplicit(): boolean {
     return this.state.settings.pack === "spicy";
   }

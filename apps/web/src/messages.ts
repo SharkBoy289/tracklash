@@ -16,6 +16,7 @@ export const errorText: Record<ErrorCode | "offline", string> = {
   bad_guess: "Pick another player.",
   too_soon: "Give it a few more seconds.",
   song_not_found: "That song can't be played. Pick another.",
+  music_busy: "Another room is using the music right now.",
   music_down: "Music search isn't answering. Try again.",
   not_found: "Your seat is gone. Join again.",
   bad_request: "Check the 4-letter code on the TV.",

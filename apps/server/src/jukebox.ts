@@ -3,16 +3,33 @@ import type { MusicProvider, Track } from "@tracklash/core";
 const CACHE_LIMIT = 2_000;
 const SEARCH_TTL_MS = 10 * 60_000;
 
+/** Something that uses the speakers for a while, in practice a room. */
+export interface Listener {
+  readonly playing: boolean;
+}
+
 /** One place that talks to the music provider: caches lookups and runs playback commands strictly in order. */
 export class Jukebox {
+  private listener: Listener | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private tracks = new Map<string, Track>();
   private searches = new Map<string, { at: number; hits: Promise<Track[]> }>();
 
   constructor(readonly provider: MusicProvider, private now: () => number) {}
 
+  /** One Spotify account is one pair of speakers, so only one game at a time gets them. Made-up songs have no such limit. */
+  claim(listener: Listener): boolean {
+    if (this.provider.name === "spotify" && this.busy && this.listener !== listener) return false;
+    this.listener = listener;
+    return true;
+  }
+  get busy(): boolean {
+    return this.listener?.playing ?? false;
+  }
+
   search(query: string): Promise<Track[]> {
-    const key = query.toLowerCase();
+    // The provider changes once, when the host connects Spotify. Links are case-sensitive.
+    const key = `${this.provider.name} ${/^(https?:|spotify:)/i.test(query) ? query : query.toLowerCase()}`;
     const cached = this.searches.get(key);
     if (cached && this.now() - cached.at < SEARCH_TTL_MS) return cached.hits;
     const hits = this.provider.search(query).then((found) => {
@@ -30,7 +47,15 @@ export class Jukebox {
   }
 
   play(uri: string, positionMs: number): Promise<void> {
-    return this.enqueue(() => this.provider.play(uri, positionMs));
+    return this.enqueue(async () => {
+      try {
+        await this.provider.play(uri, positionMs);
+      } catch (e) {
+        // A song that failed can still start late, over the next one.
+        await this.provider.pause().catch(() => {});
+        throw e;
+      }
+    });
   }
   pause(): Promise<void> {
     return this.enqueue(() => this.provider.pause());

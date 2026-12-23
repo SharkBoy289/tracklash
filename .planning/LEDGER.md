@@ -53,3 +53,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | TV and phone screens, 3 and 8 players, long titles | **Verified** in Playwright, and Claude looked at the screenshots | Emulated phones, one TV size per test |
 | Bots play a game | **Verified** once against a running server | |
 | Spotify adapter: login, search, play, pause | Reported by an agent; 55 tests against a fake Spotify | **Never run against the real Spotify** |
+| Real Spotify in the game (#25): login, search, clips, host-only access | **Verified** against a pretend Spotify only | Real login, real sound, start delay and the browser speaker are all untested until the owner connects |
+| Spotify accepts the redirect on port 8888 | Assumed | Issue #11 told the owner to register it; not seen in the dashboard since |

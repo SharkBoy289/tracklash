@@ -65,7 +65,7 @@ async function joinAs(code: string, name: string) {
 }
 
   return {
-    clock, url, connect, openTv, joinAs,
+    clock, url, connect, openTv, joinAs, inject: server.app.inject.bind(server.app),
     async close() {
       clients.forEach((c) => c.disconnect());
       await server.close();
