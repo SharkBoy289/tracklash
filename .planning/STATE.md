@@ -1,6 +1,6 @@
 ---
 gsd_state_version: '1.0'
-status: planning
+status: executing
 progress:
   total_phases: 10
   completed_phases: 0
@@ -16,14 +16,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** A full game night with 4–8 friends runs start to finish without breaking, and every player's pick actually plays on the host's speakers.
-**Current focus:** Phase 1: Risk Spikes & Spotify Ask
+**Current focus:** Phase 4: real Spotify in the game, target December 25
 
 ## Current Position
 
-Phase: 1 of 10 (Risk Spikes & Spotify Ask)
+Phase: 3 of 10 (full game on fake music), with Phase 2 built and the Phase 1 owner items open
 Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped)
+Status: The owner played the first whole game with real Spotify on 2026-12-23 (one phone, three bots). Next: a game with several real people, on the TV
+Last activity: 2026-12-23. Earlier: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped; 2026-12-20 GAME-08 added → 46)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -87,4 +87,16 @@ Resume file: None
 ## GitHub issue map (2026-12-19)
 Epics: P1 #1 · P2 #2 · P3 #3 · P4 #4 · P5 #5 · P6 #6 · P7 #10 · P8 #7 · P9 #8 · P10 #9 (P7 was created later after an API error, so numbers are out of order).
 Phase 1 tickets: #11 owner creates the Spotify dev app (blocks #12) · #12 playback spike · #13 matah fork-or-fresh · #14 owner sends the approval request.
-Next: owner does #11 → `/gsd-discuss-phase 1`.
+#15 lobby on phones.
+
+**2026-12-23:** The owner wants to be hands-on only for testing. Claude makes technical decisions and records them. Target: playable by December 25.
+Waiting on the owner: Spotify Client ID (#11, app created), sending the approval request (#14), lobby UAT (#15).
+Built, in open PRs stacked on #16: prompt packs (#21), scripts (#22), Spotify adapter (#23), full game (#20).
+Real Spotify is wired into the server and the TV page (#25). No real Spotify account has been used yet.
+Host controls from Phase 8 are built (#27): pause, don't wait, remove a player, end the game, and stop when the sound breaks.
+Party feel from Phase 9 is built (#29): host captions, sound effects, reveal and winner moments, play again with the same players.
+Picking by pasted Spotify link from Phase 6 is built (#31). The rest of the bake-off (Android share, Connect for regulars) needs a public HTTPS address first.
+A game survives a server crash or restart (#33): rooms are saved in `.data/rooms-<port>.json`, and `pnpm play` starts itself again after a crash. This also covers part of Phase 5 (a deploy never wipes a game).
+Hardening (#35): a fresh review found nine problems, all fixed. `CHAOS=1000 pnpm test chaos` plays that many games where phones drop, players get removed, music fails and the server crashes.
+First-timers (#37): phones explain the game in the lobby, round one's captions teach the rules, and `docs/game-night.md` is the host's one-page guide.
+Next: the owner connects Spotify and plays; then deploy (Phase 5) or, for a game night at home, polish.
