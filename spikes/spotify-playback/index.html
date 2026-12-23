@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Spotify playback test</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem 4rem; }
+  section { border-top: 1px solid #8886; padding: 1rem 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  button, input, select { font: inherit; padding: .4rem .7rem; }
+  input[type=text] { width: 60%; }
+  ul { list-style: none; padding: 0; }
+  li button { width: 100%; text-align: left; margin: .15rem 0; }
+  #heard { font-size: 1.3rem; padding: 1rem 2rem; }
+  pre { white-space: pre-wrap; background: #8882; padding: 1rem; }
+  .bad { color: #c33; }
+  [hidden] { display: none !important; }
+</style>
+<h1>Spotify playback test</h1>
+<p id="message" role="status"></p>
+
+<section id="login" hidden>
+  <h2>Log in</h2>
+  <p><a href="/login">Log in with Spotify</a> using the Premium account.</p>
+  <p><small>If Spotify refuses because of the permissions asked for, try <a href="/login?basic">logging in without the profile permissions</a> and mention it in the results.</small></p>
+</section>
+
+<main id="app" hidden>
+  <section>
+    <h2>1. Where should it play?</h2>
+    <p><button id="laptop">Use this laptop</button> <button id="reload">Refresh devices</button></p>
+    <p><label>Device <select id="device"></select></label> <button id="transfer">Move Spotify here</button></p>
+  </section>
+  <section>
+    <h2>2. Which song?</h2>
+    <form id="find"><input type="text" id="query" aria-label="Song name or Spotify link" placeholder="Song name, or paste a Spotify share link"> <button>Find</button></form>
+    <ul id="results"></ul>
+    <p id="chosen">No song chosen.</p>
+  </section>
+  <section>
+    <h2>3. Play it</h2>
+    <p>Starts at 30% of the song, stops after <input type="number" id="seconds" min="3" max="60" value="10" aria-label="Seconds"> seconds, then watches 30 seconds for surprise music.</p>
+    <p><button id="play">Play the clip</button> <button id="stop">Stop</button></p>
+    <p><button id="heard" disabled>I hear it! (space bar)</button></p>
+    <p id="progress"></p>
+  </section>
+  <section>
+    <h2>4. Extra checks</h2>
+    <p><button id="burst">Eight searches at once</button> <button id="watch">Watch this device for 35 minutes</button> <button id="refresh">Test the login</button></p>
+    <p><small>For the last one: first remove the app at spotify.com/account/apps, then press it. It should say a reconnect is needed.</small></p>
+    <p id="watching"></p>
+  </section>
+  <section>
+    <h2>5. Results</h2>
+    <button id="copy">Copy results</button>
+    <pre id="output">Nothing measured yet.</pre>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const say = (text, bad = false) => { $("message").textContent = text; $("message").className = bad ? "bad" : ""; };
+async function api(name, body = {}) {
+  const reply = await fetch(`/api/${name}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const data = await reply.json();
+  if (!reply.ok) throw new Error(data.error);
+  return data;
+}
+/** Runs a button's work and shows what went wrong instead of failing silently. */
+const on = (id, event, work) => $(id).addEventListener(event, async (e) => { e.preventDefault(); try { await work(); } catch (error) { say(error.message, true); } });
+
+const lines = [`Browser: ${navigator.userAgent}`, `Date: ${new Date().toISOString()}`];
+const record = (text) => { lines.push(text); $("output").textContent = lines.join("\n"); };
+
+let player, laptopId, track, sdkSamples = [], heardAt = null, running = false;
+
+async function loadDevices(select = $("device").value) {
+  const devices = await api("devices");
+  $("device").replaceChildren(...devices.map((d) => new Option(`${d.name} (${d.type})${d.isActive ? ", active" : ""}`, d.id)));
+  devices.forEach((d, i) => { $("device").options[i].dataset.name = d.name; });
+  if (devices.some((d) => d.id === select)) $("device").value = select;
+  say(devices.length ? `${devices.length} device(s) found.` : "No devices. Press “Use this laptop”, or open Spotify on a phone, TV or speaker and refresh.");
+}
+const device = () => {
+  const option = $("device").selectedOptions[0];
+  if (!option) throw new Error("Choose a device first.");
+  return { deviceId: option.value, deviceName: option.dataset.name ?? "Tracklash test page" };
+};
+
+on("laptop", "click", async () => {
+  if (laptopId) return loadDevices(laptopId);
+  say("Starting the player in this tab…");
+  await new Promise((resolve, reject) => {
+    const fail = (kind) => (e) => { record(`SDK ${kind}: ${e?.message ?? "no details"}`); say(`${kind}: ${e?.message ?? ""}`, true); reject(new Error(`This browser cannot play (${kind}).`)); };
+    window.onSpotifyWebPlaybackSDKReady = () => {
+      player = new Spotify.Player({ name: "Tracklash test page", volume: 0.7, getOAuthToken: (give) => api("token").then((t) => give(t.token), (e) => say(e.message, true)) });
+      player.addListener("ready", ({ device_id }) => { laptopId = device_id; resolve(); });
+      player.addListener("not_ready", () => record("SDK went offline (not_ready)"));
+      player.addListener("autoplay_failed", () => record("SDK: the browser blocked autoplay"));
+      for (const kind of ["initialization_error", "authentication_error", "account_error", "playback_error"]) player.addListener(kind, fail(kind));
+      player.activateElement();
+      player.connect();
+    };
+    const script = document.createElement("script");
+    script.src = "https://sdk.scdn.co/spotify-player.js";
+    script.onerror = fail("SDK did not load");
+    document.head.append(script);
+    setTimeout(() => reject(new Error("The player did not get ready in 20 seconds.")), 20000);
+  });
+  record("SDK ready: this tab is a Spotify device");
+  await new Promise((r) => setTimeout(r, 1000));
+  await loadDevices(laptopId);
+  // Spotify sometimes lists a new tab late. It can still be used by its id.
+  if (![...$("device").options].some((o) => o.value === laptopId)) $("device").add(new Option("Tracklash test page (not listed yet)", laptopId));
+  $("device").value = laptopId;
+});
+on("reload", "click", () => loadDevices());
+on("transfer", "click", async () => { const d = device(); await api("transfer", d); record(`Moved Spotify to: ${d.deviceName}`); say("Moved."); });
+
+on("find", "submit", async () => {
+  const text = $("query").value.trim();
+  const isLink = /^(https?:|spotify:)/i.test(text);
+  let songs;
+  try {
+    songs = isLink ? [await api("link", { link: text })] : await api("search", { q: text });
+  } catch (error) {
+    if (isLink) record(`Link (${text.split("?")[0].replace(/[^/:]+$/, "…")}): ${error.message}`);
+    throw error;
+  }
+  if (isLink) record(`Link (${new URL(text).hostname || "spotify: URI"}): worked`);
+  $("results").replaceChildren(...songs.map((t) => {
+    const button = document.createElement("button");
+    button.textContent = `${t.title}, ${t.artist}${t.explicit ? " [explicit]" : ""}`;
+    button.onclick = () => { track = t; $("chosen").textContent = `Chosen: ${t.title}, ${t.artist}`; };
+    const li = document.createElement("li"); li.append(button); return li;
+  }));
+  say(`${songs.length} song(s).`);
+});
+
+on("play", "click", async () => {
+  if (!track) throw new Error("Choose a song first.");
+  if (running) throw new Error("A test is already running.");
+  const d = device();
+  player?.activateElement();
+  sdkSamples = []; heardAt = null; running = true;
+  $("heard").disabled = false; $("heard").focus();
+  try {
+    const usesLaptop = d.deviceId === laptopId;
+    await api("run", { ...d, uri: track.uri, title: `${track.title}, ${track.artist}`, durationMs: track.durationMs, seconds: Number($("seconds").value) });
+    let run, nextStatus = 0;
+    for (;;) {
+      if (usesLaptop && sdkSamples.length < 3) {
+        const s = await player.getCurrentState();
+        const at = Date.now();
+        if (s && !s.paused && s.position > 0 && sdkSamples.at(-1)?.position !== s.position) sdkSamples.push({ at, position: s.position });
+      }
+      if (Date.now() >= nextStatus) {
+        ({ run } = await api("status"));
+        nextStatus = Date.now() + 500;
+        $("progress").textContent = { starting: "Starting…", playing: "Playing. Press the button the moment you hear it.", pausing: "Stopping…", watching: "Stopped. Watching for surprise music…", done: "Done. Results are below.", failed: "Failed. Details are below." }[run.phase];
+        if (run.phase === "done" || run.phase === "failed") break;
+      }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    report(run, usesLaptop);
+  } finally { running = false; $("heard").disabled = true; }
+});
+on("heard", "click", async () => { if (running && !heardAt) { heardAt = Date.now(); say("Got it."); } });
+on("stop", "click", async () => { await api("stop"); say("Stopped."); });
+
+const ms = (n) => (n === null || !Number.isFinite(n) ? "not measured" : `${Math.round(n)} ms`);
+const signed = (n) => (n === null || !Number.isFinite(n) ? "not measured" : `${n >= 0 ? "+" : ""}${Math.round(n)} ms`);
+const median = (list) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null);
+
+function report(run, usesLaptop) {
+  const good = run.playSamples.filter((s) => s.playing && s.progressMs !== null);
+  // The song position that `at` implies for another moment, assuming it played without a break.
+  const positionAt = (sample, position, when) => position - (sample.at - when);
+  const sdkFirst = sdkSamples[0];
+  const heardPosition = heardAt === null ? null : median([...sdkSamples.map((s) => positionAt(s, s.position, heardAt)), ...(sdkSamples.length ? [] : good.map((s) => positionAt(s, s.progressMs, heardAt)))]);
+  record([
+    "", `--- Clip: ${run.title}`, `Device: ${run.device}${usesLaptop ? " (this tab, Web Playback SDK)" : " (Connect)"}`, `Asked for: start at ${run.targetMs} ms, stop after ${run.seconds} s`,
+    `Spotify confirmed playing after: ${ms(run.confirmedAt === null ? null : run.confirmedAt - run.commandAt)}`,
+    `Start latency from Spotify's clock (assumes an exact start position): ${ms(median(good.map((s) => s.at - (s.progressMs - run.targetMs) - run.commandAt)))}`,
+    ...(sdkFirst ? [`Start latency in this tab (first moving position): ${ms(sdkFirst.at - run.commandAt)}`, `Offset error in this tab at that moment: ${signed(sdkFirst.position - run.targetMs)}`] : []),
+    `Start latency by ear (includes about 200 ms reaction time): ${ms(heardAt === null ? null : heardAt - run.commandAt)}`,
+    `Offset error by ear (song position when heard, minus asked; same reaction time): ${signed(heardPosition === null ? null : heardPosition - run.targetMs)}`,
+    `Pause took: ${ms(run.pausedAt === null ? null : run.pausedAt - run.pauseAskedAt)}`,
+    `Auto-play afterwards: ${run.autoplay ?? (run.watchedMs ? `none seen in ${Math.round(run.watchedMs / 1000)} s` : "not measured")}`,
+    ...(run.error ? [`Error: ${run.error}`] : []),
+  ].join("\n"));
+}
+
+on("burst", "click", async () => { const b = await api("burst"); record(`Search burst: ${b.ok}/${b.total} worked in ${b.tookMs} ms, at most ${b.most} results each${b.failed.length ? `; failures: ${b.failed.join(" | ")}` : ""}`); });
+on("refresh", "click", async () => { const r = await api("refresh"); record(`Login test: ${r.result}`); });
+on("watch", "click", async () => {
+  const d = device();
+  await api("watch", d);
+  record(`Watching for 35 minutes: ${d.deviceName}`);
+  const timer = setInterval(async () => {
+    const { watch: w } = await api("status").catch(() => ({}));
+    if (!w) return;
+    const minutes = Math.round((Date.now() - w.startedAt) / 60000);
+    $("watching").textContent = `${minutes} min: checked ${w.checks} times, missing ${w.missing} times${w.error ? `, ${w.error}` : ""}`;
+    if (w.ended) { clearInterval(timer); record(`Device watch, ${w.name}: checked ${w.checks} times over ${minutes} min, missing ${w.missing} times`); }
+  }, 10000);
+});
+on("copy", "click", async () => { await navigator.clipboard.writeText(lines.join("\n")); say("Copied."); });
+
+(async () => {
+  const problem = new URLSearchParams(location.search).get("login");
+  history.replaceState(null, "", "/");
+  const { connected } = await api("status");
+  $("login").hidden = connected;
+  $("app").hidden = !connected;
+  if (problem) say(problem, true);
+  else if (connected) await loadDevices();
+})().catch((e) => say(e.message, true));
+</script>
+</html>

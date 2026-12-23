@@ -1,0 +1,325 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import {
+  ballotSize, champions, clipStartMs, currentRound, initialRoom, MAX_PLAYERS, nextDeadline, players, reduce, sameSong,
+  type Effect, type PoolPrompt, type RoomEvent, type RoomState, type Settings, type Track,
+} from "../src/index.ts";
+
+const POOL: PoolPrompt[] = Array.from({ length: 40 }, (_, i) => ({
+  id: `q${i}`, text: `Prompt ${i}`, type: ["scenario", "mood", "constraint", "personal"][i % 4]!, pack: i < 30 ? "family" : "spicy", final: i % 5 === 0,
+}));
+const track = (title: string, over: Partial<Track> = {}): Track => ({
+  uri: `t:${title}`, title, artist: "Someone", durationMs: 200_000, explicit: false, artUrl: null, isrc: null, ...over,
+});
+
+/** Drives the pure rules the way the server does. */
+class Table {
+  state: RoomState = initialRoom();
+  now = 1000;
+  effects: Effect[] = [];
+  send(event: RoomEvent) {
+    const r = reduce(this.state, event, this.now);
+    this.state = r.state;
+    this.effects.push(...r.effects);
+    return r.error;
+  }
+  clock() {
+    const at = nextDeadline(this.state);
+    if (at === null) throw new Error(`nothing pending in ${this.state.phase}`);
+    this.now = Math.max(this.now, at);
+    this.send({ type: "tick" });
+  }
+  until(phase: RoomState["phase"]) {
+    for (let i = 0; this.state.phase !== phase; i++) {
+      if (i > 500) throw new Error(`never reached ${phase}`);
+      this.clock();
+    }
+  }
+  get game() {
+    return this.state.game!;
+  }
+  songOf(id: string) {
+    return this.game.picks.findIndex((p) => p.playerId === id);
+  }
+  score(id: string) {
+    return this.game.tally[id]!.score;
+  }
+}
+function table(n: number, settings: Partial<Settings> = {}) {
+  const t = new Table();
+  for (let i = 0; i < n; i++) t.send({ type: "join", id: `p${i}`, name: `P${i}` });
+  t.send({ type: "settings", id: "p0", settings: { ...t.state.settings, ...settings } });
+  t.send({ type: "start", id: "p0", seed: 5, pool: POOL });
+  return t;
+}
+const pickAll = (t: Table, ids: string[]) => {
+  t.until("pick");
+  ids.forEach((id) => expect(t.send({ type: "pick", id, track: track(`song-${id}-${t.game.round}`) })).toBeUndefined());
+};
+
+describe("round structure", () => {
+  it.each([[3, 4], [5, 4], [6, 3], [8, 3]])("%i players play %i rounds, ending in a final", (n, rounds) => {
+    const { rounds: r } = table(n).game;
+    expect(r).toHaveLength(rounds);
+    expect(r.map((x) => x.final)).toEqual([...Array(rounds - 1).fill(false), true]);
+    expect(new Set(r.map((x) => x.promptId)).size).toBe(rounds);
+  });
+
+  it("doesn't repeat prompts when the same room plays again", () => {
+    const t = table(3);
+    const first = t.game.rounds.map((r) => r.promptId);
+    t.until("winner");
+    t.send({ type: "again", id: "p0" });
+    t.send({ type: "start", id: "p0", seed: 5, pool: POOL });
+    expect(t.game.rounds.map((r) => r.promptId).filter((id) => first.includes(id))).toEqual([]);
+  });
+
+  it("extended timers lengthen picking and voting", () => {
+    const wait = (extendedTimers: boolean, phase: "pick" | "vote") => {
+      const t = table(3, { extendedTimers });
+      if (phase === "vote") pickAll(t, ["p0", "p1", "p2"]);
+      t.until(phase);
+      return t.state.deadline! - t.now;
+    };
+    for (const p of ["pick", "vote"] as const) expect(wait(true, p)).toBeGreaterThan(wait(false, p));
+  });
+});
+
+describe("picking", () => {
+  it("counts only the first lock-in", () => {
+    const t = table(3);
+    pickAll(t, ["p0"]);
+    expect(t.send({ type: "pick", id: "p0", track: track("other") })).toBe("already_picked");
+    expect(t.game.picks).toHaveLength(1);
+  });
+
+  it("calls JINX on the same song without using up the pick", () => {
+    const t = table(3);
+    t.until("pick");
+    t.send({ type: "pick", id: "p0", track: track("Toxic", { isrc: "A" }) });
+    expect(t.send({ type: "pick", id: "p1", track: track("Toxic - 2009 Remaster", { uri: "x" }) })).toBe("jinx");
+    expect(t.send({ type: "pick", id: "p1", track: track("Something else", { isrc: "A" }) })).toBe("jinx");
+    expect(t.send({ type: "pick", id: "p1", track: track("Fresh") })).toBeUndefined();
+  });
+
+  it("blocks explicit songs in the family pack only", () => {
+    const rude = track("Rude", { explicit: true });
+    const family = table(3), spicy = table(3, { pack: "spicy" });
+    family.until("pick");
+    spicy.until("pick");
+    expect(family.send({ type: "pick", id: "p0", track: rude })).toBe("explicit");
+    expect(spicy.send({ type: "pick", id: "p0", track: rude })).toBeUndefined();
+  });
+
+  it("moves on two seconds after the last connected player locks in", () => {
+    const t = table(3);
+    t.until("pick");
+    t.send({ type: "disconnect", id: "p2" });
+    pickAll(t, ["p0", "p1"]);
+    expect(t.state.deadline).toBe(t.now + 2000);
+  });
+});
+
+describe("listening", () => {
+  it("plays every song once from inside the track, pausing between them", () => {
+    const t = table(3);
+    pickAll(t, ["p0", "p1", "p2"]);
+    t.until("vote");
+    expect(t.effects.map((e) => e.type)).toEqual(["play", "pause", "play", "pause", "play", "pause"]);
+    const plays = t.effects.filter((e) => e.type === "play");
+    expect(new Set(plays.map((p) => p.uri)).size).toBe(3);
+    expect(plays.every((p) => p.positionMs === 60_000)).toBe(true);
+  });
+  it("keeps a song that won't play in the vote", () => {
+    const t = table(3);
+    pickAll(t, ["p0", "p1", "p2"]);
+    t.until("listen");
+    t.clock();
+    const uri = t.game.picks[0]!.track.uri;
+    t.send({ type: "play_failed", uri });
+    expect(t.game.picks[0]!.failed).toBe(true);
+    expect(t.game.listen).toEqual({ song: 1, stage: "card" });
+    t.send({ type: "play_failed", uri });
+    expect(t.game.listen.song).toBe(1);
+  });
+  it("chooses a sensible start", () => {
+    expect(clipStartMs(200_000, 25_000)).toBe(60_000);
+    expect(clipStartMs(600_000, 25_000)).toBe(75_000);
+    expect(clipStartMs(80_000, 25_000)).toBe(30_000);
+    expect(clipStartMs(40_000, 25_000)).toBe(0);
+  });
+  it("matches releases, not different songs", () => {
+    expect(sameSong(track("Hello (feat. X)"), track("Hello", { uri: "z" }))).toBe(true);
+    expect(sameSong(track("Hello"), track("Hello Again"))).toBe(false);
+    expect(sameSong(track("Hello"), track("Hello", { uri: "z", artist: "Else" }))).toBe(false);
+  });
+});
+
+describe("voting and scores", () => {
+  const voting = (n = 4, settings: Partial<Settings> = {}) => {
+    const t = table(n, settings);
+    pickAll(t, players(t.state).map((p) => p.id));
+    t.until("vote");
+    return t;
+  };
+  it("refuses a vote for your own song", () => {
+    const t = voting();
+    expect(t.send({ type: "vote", id: "p1", songs: [t.songOf("p1")] })).toBe("bad_vote");
+    expect(t.send({ type: "vote", id: "p1", songs: [99] })).toBe("bad_vote");
+    expect(t.send({ type: "vote", id: "p1", songs: [t.songOf("p0")] })).toBeUndefined();
+  });
+
+  it("pays 100 a vote and a sweep bonus, and lets people change their mind", () => {
+    const t = voting();
+    t.send({ type: "vote", id: "p1", songs: [t.songOf("p2")] });
+    for (const id of ["p1", "p2", "p3"]) t.send({ type: "vote", id, songs: [t.songOf("p0")] });
+    t.send({ type: "vote", id: "p0", songs: [t.songOf("p1")] });
+    t.until("scores");
+    expect(t.score("p0")).toBe(300 + 250);
+    expect(t.score("p1")).toBe(100);
+    expect(t.game.result!.entries.at(-1)).toMatchObject({ playerId: "p0", sweep: true });
+  });
+
+  it("lets a player without a pick vote, and counts the audience as one voter", () => {
+    const t = table(3);
+    for (const id of ["a1", "a2", "a3"]) t.send({ type: "join", id, name: id });
+    pickAll(t, ["p0", "p1"]);
+    t.until("vote");
+    t.send({ type: "vote", id: "p2", songs: [t.songOf("p0")] });
+    for (const id of ["a1", "a2"]) t.send({ type: "vote", id, songs: [t.songOf("p1")] });
+    t.send({ type: "vote", id: "a3", songs: [t.songOf("p0")] });
+    t.until("scores");
+    expect([t.score("p0"), t.score("p1")]).toEqual([100, 100]);
+  });
+
+  it("ranks three songs in the final at triple value", () => {
+    const t = table(4);
+    while (!currentRound(t.game).final) {
+      t.until("scores");
+      t.clock();
+    }
+    const before = t.score("p1");
+    pickAll(t, ["p0", "p1", "p2", "p3"]);
+    t.until("vote");
+    expect(ballotSize(t.game, "p0")).toBe(3);
+    t.send({ type: "vote", id: "p0", songs: [t.songOf("p1"), t.songOf("p2"), t.songOf("p3")] });
+    t.until("scores");
+    expect([t.score("p1") - before, t.score("p2"), t.score("p3")]).toEqual([900, 600, 300]);
+  });
+
+  it("handles a lone song and a round nobody picks in", () => {
+    const t = table(3);
+    pickAll(t, ["p1"]);
+    t.until("reveal");
+    expect(t.game.result!.kind).toBe("walkover");
+    expect(t.score("p1")).toBe(100);
+    t.until("scores");
+    t.clock();
+    t.until("reveal");
+    expect(t.game.result).toMatchObject({ kind: "no_picks", entries: [] });
+    t.until("winner");
+    expect(champions(t.game)).toEqual(["p1"]);
+  });
+
+  it("shares the win on a dead heat and names nobody when nobody scored", () => {
+    const row = { score: 5, finalPoints: 1, votes: 1, sweeps: 0 };
+    const game = table(3).game;
+    expect(champions({ ...game, tally: { a: row, b: row, c: { ...row, finalPoints: 0 } } })).toEqual(["a", "b"]);
+    expect(champions(game)).toEqual([]);
+  });
+});
+
+describe("player prompts", () => {
+  const written = () => {
+    const t = table(4, { mode: "player_prompts" });
+    expect(t.state.phase).toBe("write");
+    for (let i = 0; i < 4; i++) t.send({ type: "write", id: `p${i}`, text: `Mine ${i}` });
+    return t;
+  };
+  it("gives every written prompt a round", () => {
+    const t = written();
+    t.until("prompt");
+    expect(t.game.rounds.map((r) => r.text).sort()).toEqual(["Mine 0", "Mine 1", "Mine 2", "Mine 3"]);
+  });
+  it("fills in with house prompts when few are written", () => {
+    const t = table(3, { mode: "player_prompts" });
+    t.send({ type: "write", id: "p1", text: "Only one" });
+    t.until("prompt");
+    expect(t.game.rounds).toHaveLength(3);
+    expect(t.game.rounds.filter((r) => r.authorId)).toHaveLength(1);
+  });
+  it("doubles the author's vote, pays correct guesses, and stops the author voting for themselves", () => {
+    const t = written();
+    pickAll(t, ["p0", "p1", "p2", "p3"]);
+    t.until("vote");
+    const author = currentRound(t.game).authorId!;
+    const [a, b, c] = players(t.state).map((p) => p.id).filter((id) => id !== author) as [string, string, string];
+    expect(t.send({ type: "vote", id: author, songs: [t.songOf(author)] })).toBe("bad_vote");
+    expect(t.send({ type: "guess", id: author, authorId: a })).toBe("bad_guess");
+    t.send({ type: "vote", id: author, songs: [t.songOf(a)] });
+    t.send({ type: "vote", id: a, songs: [t.songOf(b)] });
+    t.send({ type: "guess", id: c, authorId: author });
+    t.send({ type: "guess", id: b, authorId: a });
+    t.until("scores");
+    expect([t.score(a), t.score(b), t.score(c)]).toEqual([200, 100, 50]);
+  });
+});
+
+describe("people coming and going", () => {
+  it("keeps a seat all game, but hands on VIP after two minutes", () => {
+    const t = table(3);
+    t.send({ type: "disconnect", id: "p0" });
+    t.until("winner");
+    expect(players(t.state)).toHaveLength(3);
+    expect(t.state.vipId).toBe("p1");
+    t.send({ type: "again", id: "p1" });
+    t.clock();
+    expect(t.state.members.map((m) => m.id)).toEqual(["p1", "p2"]);
+  });
+  it("seats the audience for the next game", () => {
+    const t = table(3);
+    t.send({ type: "join", id: "late", name: "Late" });
+    t.until("winner");
+    t.send({ type: "again", id: "p0" });
+    expect(players(t.state).map((p) => p.id)).toContain("late");
+  });
+});
+
+it("never breaks under random play, and always reaches a winner", () => {
+  const step = fc.tuple(fc.integer({ min: 0, max: 11 }), fc.integer({ min: 0, max: 9 }), fc.integer({ min: 0, max: 30_000 }), fc.integer({ min: 0, max: 9 }));
+  fc.assert(
+    fc.property(fc.constantFrom<Settings["mode"]>("classic", "player_prompts"), fc.integer({ min: 3, max: 8 }), fc.array(step, { maxLength: 150 }), (mode, n, steps) => {
+      const t = table(n, { mode });
+      let last = 0;
+      const check = () => {
+        const s = t.state;
+        expect(players(s).length).toBeLessThanOrEqual(MAX_PLAYERS);
+        expect(players(s).some((p) => p.id === s.vipId)).toBe(true);
+        if (!s.game) return;
+        expect(new Set(s.game.picks.map((p) => p.playerId)).size).toBe(s.game.picks.length);
+        for (const [id, songs] of Object.entries(s.game.ballots)) for (const i of songs) expect(s.game.picks[i]!.playerId).not.toBe(id);
+        const total = Object.values(s.game.tally).reduce((a, r) => a + r.score, 0);
+        expect(total).toBeGreaterThanOrEqual(last);
+        last = total;
+      };
+      for (const [who, what, dt, x] of steps) {
+        if (t.state.phase === "winner") break;
+        t.now += dt;
+        const id = `p${who}`;
+        const events: RoomEvent[] = [
+          { type: "join", id, name: id }, { type: "disconnect", id }, { type: "reconnect", id }, { type: "write", id, text: `w${x}` },
+          { type: "pick", id, track: track(`s${x}`) }, { type: "vote", id, songs: [x] }, { type: "vote", id, songs: [x, (x + 1) % 4, (x + 2) % 4] },
+          { type: "guess", id, authorId: `p${x}` }, { type: "next", id }, { type: "tick" },
+        ];
+        if (!(what === 0 && t.state.members.some((m) => m.id === id))) t.send(events[what]!);
+        check();
+      }
+      t.until("winner");
+      check();
+      const kinds = t.effects.filter((e) => e.type !== "member_removed").map((e) => e.type);
+      kinds.forEach((k, i) => expect(k).toBe(i % 2 ? "pause" : "play"));
+      expect(kinds.length % 2).toBe(0);
+    }),
+    { numRuns: 400 },
+  );
+});
