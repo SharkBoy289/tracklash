@@ -59,6 +59,22 @@ test("clear messages for a wrong code and a taken name", async ({ browser, serve
   await expect(phone.getByRole("alert")).toContainText("already has that name");
 });
 
+test("phones explain the game while people wait, in the mode the VIP chose", async ({ browser, serverUrl }, info) => {
+  const { tv, code } = await openRoom(browser, serverUrl);
+  const ana = await join(browser, serverUrl, code, "Ana");
+  const bo = await join(browser, serverUrl, code, "Bo");
+  await join(browser, serverUrl, code, "Cy");
+  await expect(bo.getByText("the last round counts triple")).toBeVisible();
+  // The VIP must see the start button without scrolling.
+  await expect(ana.getByRole("button", { name: "Everybody's in" })).toBeInViewport({ ratio: 1 });
+  await ana.screenshot({ path: info.outputPath("11-vip-phone.png") });
+  await bo.screenshot({ path: info.outputPath("11-waiting-phone.png") });
+  await ana.getByLabel("Prompts").selectOption("ours");
+  await expect(bo.getByText("guess who wrote the prompt")).toBeVisible();
+  await ana.getByRole("button", { name: "Everybody's in" }).click();
+  await expect(tv.locator(".game")).toBeVisible();
+});
+
 test("the TV asks the computer to keep the screen on", async ({ browser, serverUrl }) => {
   const tv = await (await browser.newContext()).newPage();
   await tv.addInitScript(() => {

@@ -6,6 +6,7 @@ A Jackbox-style party game powered by Spotify. A host screen sits on the TV, eve
 
 - Research: `.planning/research/`
 - Roadmap and current state (GSD): `.planning/ROADMAP.md`, `.planning/STATE.md`
+- Hosting a party: `docs/game-night.md`
 - How we work tickets: `docs/SOP-tickets.md`
 - For AI agents: `CLAUDE.md`
 

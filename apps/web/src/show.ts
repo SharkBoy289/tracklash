@@ -1,10 +1,28 @@
 import { lineFor } from "@tracklash/content/lines";
 import type { RoomView } from "@tracklash/protocol";
 
+/** What a phone shows while people wait in the lobby. */
+export function rules({ mode }: RoomView["settings"]): string[] {
+  return mode === "player_prompts"
+    ? ["Everyone writes a prompt. The TV shows one each round.", "Secretly pick the song that fits it best. The TV plays them all.", "Vote for your favorite and guess who wrote the prompt. The writer's vote counts double."]
+    : ["The TV shows a prompt, like \"a song for a breakup\".", "Secretly pick the song that fits it best. The TV plays them all.", "Vote for your favorite. Every vote is worth points, and the last round counts triple."];
+}
+
+/** Round one teaches the game at the moment each rule matters. The jokes start after that. */
+function lesson({ phase, round, playing, reveal }: RoomView): string | null {
+  if (round?.number !== 1) return null;
+  if (phase === "prompt") return "Pick a song that fits. Keep it secret.";
+  if (phase === "listen" && playing!.number === 1) return "Listen to them all. Don't say which one is yours.";
+  if (phase === "reveal" && reveal?.cards.length === 1 && reveal.kind === "votes") return "Every vote is worth points. Get them all for a bonus.";
+  return null;
+}
+
 /** The host's caption for this moment. The same view always gives the same line, so a reload changes nothing. */
 export function captionFor(view: RoomView): string | null {
   const { code, phase, round, playing, reveal } = view;
   const n = round?.number ?? 0;
+  const taught = lesson(view);
+  if (taught) return taught;
   if (phase === "prompt") return lineFor(round!.final ? "final" : "prompt", code, n);
   if (phase === "listen") return lineFor("listen", code, n * 3 + playing!.number);
   if (phase === "scores") return lineFor("scores", code, n);

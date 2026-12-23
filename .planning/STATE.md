@@ -98,4 +98,5 @@ Party feel from Phase 9 is built (#29): host captions, sound effects, reveal and
 Picking by pasted Spotify link from Phase 6 is built (#31). The rest of the bake-off (Android share, Connect for regulars) needs a public HTTPS address first.
 A game survives a server crash or restart (#33): rooms are saved in `.data/rooms-<port>.json`, and `pnpm play` starts itself again after a crash. This also covers part of Phase 5 (a deploy never wipes a game).
 Hardening (#35): a fresh review found nine problems, all fixed. `CHAOS=1000 pnpm test chaos` plays that many games where phones drop, players get removed, music fails and the server crashes.
+First-timers (#37): phones explain the game in the lobby, round one's captions teach the rules, and `docs/game-night.md` is the host's one-page guide.
 Next: the owner connects Spotify and plays; then deploy (Phase 5) or, for a game night at home, polish.

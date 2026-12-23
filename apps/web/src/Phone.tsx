@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
+import { rules } from "./show.ts";
 import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
 
@@ -114,6 +115,10 @@ export function Phone() {
         <p className="big">You're in! Waiting for {view.players.find((p) => p.isVip)?.name} to start.</p>
       )}
       {error && <p role="alert" className="error">{error}</p>}
+      <section className="rules">
+        <h2>How it works</h2>
+        <ol>{rules(view.settings).map((r) => <li key={r}>{r}</li>)}</ol>
+      </section>
     </main>
   );
 }

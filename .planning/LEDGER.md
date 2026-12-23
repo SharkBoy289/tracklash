@@ -68,3 +68,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Leaving for the Spotify app no longer costs a player their round (#35) | **Verified** in a browser test that cuts the phone's connection | How fast a real iPhone drops the connection is **assumed** (reviewer's and Claude's knowledge) |
 | Spotify fixes (#35): retry a failed stop, wait for a new speaker, accept a swapped song id, give clips their full length | **Verified** against a pretend Spotify only | Real delays and swaps are unmeasured |
 | Spotify no longer reliably reports swapped songs (`linked_from`) | Reported by the review agent from Spotify's changelog; the docs disagree with each other | Not checked by Claude |
+| First-timers understand the game (#37) | The texts show up and fit: **verified** in browser tests. Whether they are clear: **unknown** until somebody new plays | Claude wrote them; owner has not read them |
+| Game length of about 15 minutes, 20 at most | **Worked out** from the timers | Never timed with people |

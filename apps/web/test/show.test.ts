@@ -1,6 +1,6 @@
 import type { RevealCard, RoomView } from "@tracklash/protocol";
 import { describe, expect, it } from "vitest";
-import { captionFor, soundFor } from "../src/show.ts";
+import { captionFor, rules, soundFor } from "../src/show.ts";
 
 const player = (id: string, done = false): RoomView["players"][number] => ({ id, name: id, isVip: false, connected: true, removed: false, done, score: null });
 const view = (over: Partial<RoomView>): RoomView => ({
@@ -29,10 +29,25 @@ describe("sounds", () => {
 });
 
 describe("captions", () => {
-  it("fit the moment and never give away an unplayed detail", () => {
+  it("teach the rules in round one, then switch to jokes", () => {
+    const prompt = view({ phase: "prompt" });
+    expect(captionFor(prompt)).toContain("Keep it secret");
+    expect(captionFor(view({ ...prompt, round: { ...prompt.round!, number: 2 } }))).not.toContain("Keep it secret");
+    // The ballot needs the whole screen, and the phones explain voting.
     expect(captionFor(view({ phase: "vote" }))).toBeNull();
+    expect(captionFor(listen(1))).toContain("Don't say");
+    expect(captionFor(listen(2))).not.toContain("Don't say");
+    // A lone song wins without votes, so the voting lesson would be wrong.
+    expect(captionFor(view({ phase: "reveal", reveal: { kind: "walkover", cards: [card()], hidden: 0, author: null } }))).not.toContain("Every vote");
+  });
+  it("explain the mode the VIP chose", () => {
+    const { settings } = view({});
+    expect(rules(settings).join(" ")).toContain("counts triple");
+    expect(rules({ ...settings, mode: "player_prompts" }).join(" ")).toContain("guess who wrote");
+  });
+  it("fit the moment and never give away an unplayed detail", () => {
     expect(captionFor(listen(1))).not.toBe(captionFor(listen(2)));
-    expect(captionFor(reveal(card({ points: 0 })))).not.toBe(captionFor(reveal(card())));
+    expect(captionFor(reveal(card(), card({ points: 0 })))).not.toBe(captionFor(reveal(card(), card())));
     expect(captionFor(view({ phase: "winner", champions: [] }))).toBeNull();
   });
 });
