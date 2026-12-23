@@ -6,6 +6,9 @@ const skip = async (page: Page, ms: number) => void (await page.request.post(`/t
 /** Three players: a 3 s title card and a clip for each song. Stops just inside the vote. */
 const listenMs = (final: boolean) => 3 * (3_000 + (final ? 15_000 : 35_000));
 
+/** Wide words at the 90-character limit, so a long prompt is tested every run and not only when one is drawn. */
+const LONGEST = [0, 1, 2].map((i) => `WHENEVER GRANDMOTHER WINS ANOTHER ENORMOUS ARM WRESTLING CHAMPIONSHIP DOWNTOWN MIDSUMMER ${i}`.slice(0, 90));
+
 /** Every phase must fit its screen: no sideways scrolling on phones, nothing cut off on the TV. */
 async function look(info: TestInfo, name: string, tv: Page, phone: Page) {
   await tv.waitForTimeout(450);
@@ -88,12 +91,13 @@ test("friends write the prompts, then guess who wrote each one", async ({ browse
   await ana.getByRole("button", { name: "Everybody's in" }).click();
   for (const [i, p] of phones.entries()) {
     if (i === 1) await look(info, "1-write", tv, p);
-    await p.getByRole("textbox").fill(`The song for walking into the wrong classroom ${i}`);
+    await p.getByRole("textbox").fill(LONGEST[i]!);
     await p.getByRole("button", { name: "Send it" }).click();
     await expect(p.getByText("Got it!")).toBeVisible();
   }
   await skip(tv, 2_000);
   await expect(tv.getByText("One of you wrote this")).toBeVisible();
+  await look(info, "2-longest", tv, phones[0]!);
   await skip(tv, 5_000);
   for (const [i, p] of phones.entries()) {
     await pick(p, `tune ${i}`);

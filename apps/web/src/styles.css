@@ -66,6 +66,8 @@ body, h1, p, ul { margin: 0; padding: 0; }
 @keyframes arrive { from { transform: translateY(1em); opacity: 0; } }
 .headline.small { font-size: 3em; }
 .prompt { font-size: 3.9em; line-height: 1.08; max-width: 19em; text-wrap: balance; font-weight: 900; }
+.prompt.long { font-size: 3.1em; max-width: 24em; }
+.prompt.longest { font-size: 2.6em; max-width: 28em; }
 .small-prompt { font-size: 1.3em; color: var(--sun); max-width: 45em; text-wrap: balance; }
 .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5em; }
 .tv .chip { opacity: 0.4; } .tv .chip.done { opacity: 1; } .tv .chip.away { text-decoration: line-through; }

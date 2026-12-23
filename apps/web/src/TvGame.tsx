@@ -85,7 +85,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
       {(phase === "prompt" || phase === "pick") && (
         <div className="stage">
           {round!.byPlayer && <p className="big">One of you wrote this…</p>}
-          <h1 className="prompt" data-testid="prompt">{round!.text}</h1>
+          <h1 className={`prompt ${round!.text.length > 64 ? "longest" : round!.text.length > 36 ? "long" : ""}`} data-testid="prompt">{round!.text}</h1>
           {phase === "pick" && <p className="big">Find a song on your phone</p>}
         </div>
       )}
