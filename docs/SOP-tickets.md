@@ -66,4 +66,18 @@ needs-triage → ready → in-progress → needs-uat → closed
 
 - State lives in git, not in anyone's chat history: `.planning/STATE.md` (GSD) plus open issues.
 - Before stopping work: push your branch, comment on the issue with what's done, what's next and any gotchas, then update `.planning/STATE.md`.
-- When starting: read `CLAUDE.md` → `.planning/STATE.md` → the issues labelled `status:in-progress`, then `status:ready` sorted by priority.
+- When starting: run `pnpm status`, then read `CLAUDE.md` → `.planning/STATE.md` → the issues labelled `status:in-progress`, then `status:ready` sorted by priority.
+
+## 9. Scripts for repeated steps
+
+**Anything done by hand three times becomes a script** in `scripts/`, with a pnpm alias, `--help`, and unit tests for its rules.
+
+| Command | Use it to |
+|---|---|
+| `pnpm status` | Start every session: see the branch, PRs, issues, what waits on the owner, and what is stale |
+| `pnpm stale` | Check for stale work. Exits 1 if there is any, 2 if the check itself failed. It only suggests commands |
+| `pnpm claim <issue>` | Claim a `ready` issue (§3) and create its branch. Add `--from <ref>` to stack on unmerged work |
+| `pnpm check` | Run lint, types, unit tests, secret scan and e2e together before pushing |
+| `pnpm ship "<message>"` | Check, commit what is staged, push, and open the PR if there is none. Never merges |
+
+Read a suggested command before you run it: another session may still be using that branch or worktree.
