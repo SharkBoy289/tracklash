@@ -15,6 +15,7 @@ export const searchRequest = z.object({ query: z.string().trim().min(1).max(100)
 export const pickRequest = z.object({ uri: z.string().min(1).max(300) });
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
 export const guessRequest = z.object({ authorId: z.string().max(60) });
+export const kickRequest = z.object({ id: z.string().max(60) });
 export const writeRequest = z.object({ text: z.string().max(500) });
 
 export const MAX_NAME_LENGTH = 12;
@@ -56,8 +57,10 @@ export interface RoomView {
   /** Time left when this was sent. Sent as a duration so phone clocks don't matter. */
   endsInMs: number | null;
   phaseMs: number | null;
+  /** "music" means songs stopped playing, so the show waits for the host to fix the sound. */
+  paused: "vip" | "music" | null;
   settings: Settings;
-  players: { id: string; name: string; isVip: boolean; connected: boolean; done: boolean; score: number | null }[];
+  players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; done: boolean; score: number | null }[];
   audienceCount: number;
   minPlayers: number;
   maxPlayers: number;
@@ -83,6 +86,10 @@ export interface You {
   ballotSize: number;
   canGuess: boolean;
   guess: string | null;
+  /** VIP only: enough players are done to stop waiting for the rest. */
+  canHurry: boolean;
+  /** VIP only: who is watching, so they can be removed. */
+  audience: { id: string; name: string }[];
 }
 
 type Request<S extends z.ZodType, T> = (req: z.input<S>, ack: Ack<T>) => void;
@@ -94,6 +101,9 @@ export interface ClientEvents {
   "player:start": (ack: Ack<null>) => void;
   "player:next": (ack: Ack<null>) => void;
   "player:again": (ack: Ack<null>) => void;
+  "player:pause": (ack: Ack<null>) => void;
+  "player:resume_show": (ack: Ack<null>) => void;
+  "player:kick": Request<typeof kickRequest, null>;
   "player:settings": Request<typeof settingsRequest, null>;
   "player:search": Request<typeof searchRequest, SearchHit[]>;
   "player:pick": Request<typeof pickRequest, null>;
@@ -106,6 +116,8 @@ export interface ServerEvents {
   snapshot: (view: RoomView) => void;
   /** Another tab or phone took over this seat. */
   replaced: () => void;
+  /** The VIP took this phone out of the room. */
+  removed: () => void;
   /** The seat or the room is gone. */
   ended: () => void;
 }

@@ -19,6 +19,9 @@ export type RoomEvent =
   | { type: "play_failed"; uri: string }
   | { type: "next"; id: string }
   | { type: "again"; id: string }
+  | { type: "pause"; id: string }
+  | { type: "resume"; id: string }
+  | { type: "kick"; id: string; targetId: string }
   | { type: "tick" };
 
 export type RoomError =
@@ -63,6 +66,7 @@ const phase = (s: RoomState, now: number, name: RoomState["phase"], ms: number |
   phase: name,
   phaseStartedAt: now,
   deadline: ms === null ? null : now + ms,
+  paused: null,
   game: s.game && { ...s.game, ...game },
 });
 const time = (s: RoomState, key: keyof typeof TIMES) => TIMES[key][s.settings.extendedTimers ? 1 : 0];
@@ -110,6 +114,16 @@ function enterReveal(s: RoomState, now: number): RoomState {
   return { ...next, deadline: now + time(s, result.entries.length > 1 ? "reveal" : "lastReveal") };
 }
 
+const clipLength = (s: RoomState, song: number) =>
+  Math.min(clipMs(players(s).length, currentRound(s.game!).final), s.game!.picks[song]!.track.durationMs);
+
+function playSong(s: RoomState, song: number, elapsedMs: number): Effect {
+  const { track } = s.game!.picks[song]!;
+  return { type: "play", uri: track.uri, positionMs: clipStartMs(track.durationMs, clipLength(s, song)) + elapsedMs };
+}
+
+const inClip = (s: RoomState) => s.phase === "listen" && s.game!.listen.stage === "clip";
+
 /** Moves the show on by one step. Used by the clock and by the VIP's "next". */
 function advance(s: RoomState, now: number): Result {
   const ok = (state: RoomState, effects: Effect[] = []): Result => ({ state, effects });
@@ -128,11 +142,7 @@ function advance(s: RoomState, now: number): Result {
     case "listen": {
       const { song, stage } = game.listen;
       if (stage === "card") {
-        const { track } = game.picks[song]!;
-        const length = Math.min(clipMs(players(s).length, currentRound(game).final), track.durationMs);
-        return ok(phase(s, now, "listen", length, { listen: { song, stage: "clip" } }), [
-          { type: "play", uri: track.uri, positionMs: clipStartMs(track.durationMs, length) },
-        ]);
+        return ok(phase(s, now, "listen", clipLength(s, song), { listen: { song, stage: "clip" } }), [playSong(s, song, 0)]);
       }
       const pause: Effect[] = [{ type: "pause" }];
       if (song + 1 < game.picks.length) return ok(phase(s, now, "listen", time(s, "card"), { listen: { song: song + 1, stage: "card" } }), pause);
@@ -156,21 +166,27 @@ function advance(s: RoomState, now: number): Result {
   }
 }
 
+/** Has this player finished what the phase asks of them? */
+function acted(s: RoomState, id: string): boolean {
+  const game = s.game!;
+  if (s.phase === "write") return game.written[id] !== undefined;
+  if (s.phase === "pick") return game.picks.some((x) => x.playerId === id);
+  if (s.phase !== "vote") return false;
+  const { authorId } = currentRound(game);
+  return (game.ballots[id]?.length ?? 0) >= ballotSize(game, id) && (authorId === null || authorId === id || game.guesses[id] !== undefined);
+}
+
 function everyoneActed(s: RoomState): boolean {
   const here = connectedPlayers(s);
-  const game = s.game;
-  if (!game || !here.length) return false;
-  if (s.phase === "write") return here.every((p) => game.written[p.id] !== undefined);
-  if (s.phase === "pick") return here.every((p) => game.picks.some((x) => x.playerId === p.id));
-  if (s.phase === "vote") {
-    const { authorId } = currentRound(game);
-    return here.every(
-      (p) =>
-        (game.ballots[p.id]?.length ?? 0) >= ballotSize(game, p.id) &&
-        (authorId === null || authorId === p.id || game.guesses[p.id] !== undefined),
-    );
-  }
-  return false;
+  return s.game !== null && here.length > 0 && here.every((p) => acted(s, p.id));
+}
+
+/** The VIP may stop waiting once at least half the connected players are done. */
+export function canHurry(s: RoomState): boolean {
+  if (!s.game || s.paused) return false;
+  const here = connectedPlayers(s);
+  const done = here.filter((p) => acted(s, p.id)).length;
+  return done > 0 && done * 2 >= here.length;
 }
 
 /** Ends a phase early, with a short beat, once every connected player is done. */
@@ -210,9 +226,10 @@ function tick(s: RoomState, now: number): Result {
 
 /** Same room, fresh scores. Audience members move up into free seats. */
 function backToLobby(s: RoomState, now: number): RoomState {
-  let seats = MAX_PLAYERS - players(s).length;
-  const members = s.members.map((m) => (m.role === "audience" && m.disconnectedAt === null && seats-- > 0 ? { ...m, role: "player" as const } : m));
-  return { ...s, phase: "lobby", phaseStartedAt: now, deadline: null, game: null, members };
+  const staying = s.members.filter((m) => !m.removed);
+  let seats = MAX_PLAYERS - staying.filter((m) => m.role === "player").length;
+  const members = staying.map((m) => (m.role === "audience" && m.disconnectedAt === null && seats-- > 0 ? { ...m, role: "player" as const } : m));
+  return { ...s, phase: "lobby", phaseStartedAt: now, deadline: null, paused: null, game: null, members };
 }
 
 /** All game rules live here. Pure: no clock, no randomness, no I/O. */
@@ -234,7 +251,11 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
   }
   if (event.type === "tick") return tick(state, now);
   if (event.type === "play_failed") {
-    if (!game || state.phase !== "listen" || game.listen.stage !== "clip" || game.picks[game.listen.song]!.track.uri !== event.uri) return ok(state);
+    if (!game || !inClip(state) || state.paused || game.picks[game.listen.song]!.track.uri !== event.uri) return ok(state);
+    // One dead song is bad luck and gets skipped. Two in a row means the speakers are the problem, so wait for a human.
+    if (game.picks[game.listen.song - 1]?.failed) {
+      return ok({ ...state, deadline: null, paused: { reason: "music", elapsedMs: 0, leftMs: clipLength(state, game.listen.song) } });
+    }
     const picks = game.picks.map((p, i) => (i === game.listen.song ? { ...p, failed: true } : p));
     return advance({ ...state, game: { ...game, picks } }, now);
   }
@@ -291,12 +312,45 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     }
     case "next":
       if (!isVip) return fail("not_vip");
+      if (state.paused) {
+        if (!inClip(state)) return fail("wrong_phase");
+        const picks = game!.picks.map((p, i) => (i === game!.listen.song && state.paused!.reason === "music" ? { ...p, failed: true } : p));
+        return advance({ ...state, game: { ...game!, picks } }, now);
+      }
+      if (["write", "pick", "vote"].includes(state.phase)) return canHurry(state) ? advance(state, now) : fail("too_soon");
       if (!["prompt", "listen", "reveal", "scores"].includes(state.phase)) return fail("wrong_phase");
       if (state.phase === "listen" && (game!.listen.stage === "card" || now - state.phaseStartedAt < SKIP_CLIP_AFTER_MS)) return fail("too_soon");
       return advance(state, now);
     case "again":
       if (!isVip) return fail("not_vip");
-      if (state.phase !== "winner") return fail("wrong_phase");
-      return ok(backToLobby(state, now));
+      if (state.phase === "lobby") return fail("wrong_phase");
+      return ok(backToLobby(state, now), inClip(state) && !state.paused ? [{ type: "pause" }] : []);
+    case "pause":
+      if (!isVip) return fail("not_vip");
+      if (state.deadline === null) return fail("wrong_phase");
+      return ok(
+        { ...state, deadline: null, paused: { reason: "vip", elapsedMs: now - state.phaseStartedAt, leftMs: Math.max(0, state.deadline - now) } },
+        inClip(state) ? [{ type: "pause" }] : [],
+      );
+    case "resume": {
+      if (!isVip) return fail("not_vip");
+      if (!state.paused) return fail("wrong_phase");
+      const { elapsedMs, leftMs } = state.paused;
+      const on = settle({ ...state, paused: null, phaseStartedAt: now - elapsedMs, deadline: now + leftMs }, now);
+      return ok(on, inClip(state) ? [playSong(state, game!.listen.song, elapsedMs)] : []);
+    }
+    case "kick": {
+      if (!isVip) return fail("not_vip");
+      const target = state.members.find((m) => m.id === event.targetId);
+      if (!target || target === member || target.removed) return fail("not_found");
+      const effects: Effect[] = [{ type: "member_removed", id: target.id }];
+      // Mid-game their song and votes still count, so nobody else's round changes under them.
+      if (inGame(state) && target.role === "player") {
+        const members = state.members.map((m) => (m === target ? { ...m, disconnectedAt: m.disconnectedAt ?? now, removed: true as const } : m));
+        return ok(settle({ ...state, members }, now), effects);
+      }
+      const ballots = Object.fromEntries(Object.entries(game?.ballots ?? {}).filter(([id]) => id !== target.id));
+      return ok({ ...state, members: state.members.filter((m) => m !== target), game: game && { ...game, ballots } }, effects);
+    }
   }
 }

@@ -1,6 +1,7 @@
 import type { RoomView, Session } from "@tracklash/protocol";
 import { useEffect, useState, type FormEvent } from "react";
 import { errorText } from "./messages.ts";
+import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
 import { ask, useRoom } from "./useRoom.ts";
 
@@ -77,7 +78,7 @@ export function Phone() {
   if (status !== "live") {
     return (
       <main className="phone">
-        <h1>{status === "replaced" ? "You're playing in another tab" : "This room has closed"}</h1>
+        <h1>{status === "replaced" ? "You're playing in another tab" : status === "removed" ? "The VIP removed you from the room" : "This room has closed"}</h1>
         <button className="cta" onClick={() => location.reload()}>{status === "replaced" ? "Play here instead" : "Join another room"}</button>
       </main>
     );
@@ -125,6 +126,7 @@ export function Phone() {
           <p className="big">You're the VIP. {view.canStart ? "Start when everyone has joined." : `You need ${view.minPlayers} players to start.`}</p>
           <VipSettings view={view} onChange={(settings) => ask(socket.timeout(5000).emitWithAck("player:settings", settings))} />
           <button className="cta" disabled={!view.canStart || !connected} onClick={start}>Everybody's in</button>
+          <HostControls view={view} socket={socket} />
         </>
       ) : (
         <p className="big">You're in! Waiting for {view.players.find((p) => p.isVip)?.name} to start.</p>

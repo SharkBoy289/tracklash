@@ -6,7 +6,7 @@ const MEDALS = ["", "🥇", "🥈", "🥉"];
 function Seats({ view }: { view: RoomView }) {
   return (
     <ul className="chips">
-      {view.players.map((p, i) => (
+      {view.players.map((p, i) => !p.removed && (
         <li key={p.id} className={`chip c${i} ${p.done ? "done" : ""} ${p.connected ? "" : "away"}`}>{p.done && "✓ "}{p.name}</li>
       ))}
     </ul>
@@ -58,6 +58,7 @@ function Board({ view }: { view: RoomView }) {
 
 export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null }) {
   const { round, phase, playing } = view;
+  const vip = view.players.find((p) => p.isVip)?.name ?? "the VIP";
   const waiting = view.players.filter((p) => p.connected && !p.done);
   const callout = waiting.length > 0 && waiting.length <= 2 ? `Waiting for ${waiting.map((p) => p.name).join(" and ")}` : "";
 
@@ -93,7 +94,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
         <div className="stage">
           <p className="small-prompt">{round!.text}</p>
           <div className="now" key={playing.number}>
-            <Art url={playing.artUrl} spin={playing.stage === "clip"} />
+            <Art url={playing.artUrl} spin={playing.stage === "clip" && !view.paused} />
             <div>
               <p>Song {playing.number} of {playing.total}</p>
               <h1>{playing.title}</h1>
@@ -113,6 +114,12 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
       {phase === "reveal" && <Reveal view={view} />}
       {phase === "scores" && <div className="stage"><h1 className="headline small">Scores</h1><Board view={view} /></div>}
 
+      {view.paused && (
+        <div className="hold" role="status">
+          <p className="headline">{view.paused === "music" ? "No sound" : "Paused"}</p>
+          <p className="big">{view.paused === "music" ? `Songs aren't playing. Check the speaker, then ${vip} taps Continue.` : `${vip} can continue from their phone`}</p>
+        </div>
+      )}
       <footer>
         {["write", "pick", "vote"].includes(phase) && <><Seats view={view} /><span>{callout}</span></>}
       </footer>

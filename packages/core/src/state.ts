@@ -31,6 +31,8 @@ export interface Member {
   role: Role;
   /** null while connected; otherwise when the phone dropped. */
   disconnectedAt: number | null;
+  /** The VIP removed them mid-game. They keep their score until it ends, but never get the seat back. */
+  removed?: true;
 }
 
 export interface Round {
@@ -101,6 +103,8 @@ export interface RoomState {
   phaseStartedAt: number;
   /** When this phase ends by itself, or null if it waits for people. */
   deadline: number | null;
+  /** Set while the show is on hold. `deadline` is null meanwhile. */
+  paused: { reason: "vip" | "music"; elapsedMs: number; leftMs: number } | null;
   /** Join order. */
   members: Member[];
   vipId: string | null;
@@ -114,6 +118,7 @@ export const initialRoom = (): RoomState => ({
   phase: "lobby",
   phaseStartedAt: 0,
   deadline: null,
+  paused: null,
   members: [],
   vipId: null,
   settings: { mode: "classic", pack: "family", extendedTimers: false },

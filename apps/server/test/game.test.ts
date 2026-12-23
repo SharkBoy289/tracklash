@@ -88,20 +88,47 @@ describe("a whole game over real sockets", () => {
     });
   });
 
-  it("skips a song that fails to play and carries on", async () => {
+  it("waits for the host when the speakers are broken, then carries on once they're fixed", async () => {
     class Broken extends FakeSpotify {
-      override async play() {
-        throw new Error("no active device");
+      broken = true;
+      override async play(uri: string, positionMs: number) {
+        if (this.broken) throw new Error("no active device");
+        return super.play(uri, positionMs);
       }
     }
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const { tv, phones } = await party(["Ana", "Bo", "Cy"], new Broken());
+    const speakers = new Broken();
+    const { tv, phones } = await party(["Ana", "Bo", "Cy"], speakers);
     await phones[0]!.emitWithAck("player:start");
     await reach("pick", [tv]);
     for (const [i, p] of phones.entries()) await lockIn(p, `tune ${i}`);
+    await vi.waitFor(() => {
+      if (tv.view!.paused) return;
+      h.clock.advance(1000);
+      throw new Error("not paused yet");
+    }, { timeout: 3000, interval: 2 });
+    expect(tv.view).toMatchObject({ paused: "music", endsInMs: null, playing: { number: 2 } });
+    speakers.broken = false;
+    expect(await phones[0]!.emitWithAck("player:resume_show")).toEqual(done);
     await reach("vote", [tv]);
-    expect(tv.view!.songs).toHaveLength(3);
+    expect(speakers.calls.filter((c) => c.startsWith("play"))).toHaveLength(2);
     vi.restoreAllMocks();
+  });
+
+  it("removes a player: their phone is told, and the old seat can't be reclaimed", async () => {
+    h = await startServer(new FakeSpotify());
+    const { tv, session } = await h.openTv();
+    const ana = await h.joinAs(session.code, "Ana");
+    const bo = await h.joinAs(session.code, "Bo");
+    await vi.waitFor(() => expect(tv.view!.players).toHaveLength(2));
+    const told = new Promise<void>((r) => bo.phone.once("removed", r));
+    const target = bo.phone.view!.you!.id;
+    expect(await bo.phone.emitWithAck("player:kick", { id: ana.phone.view!.you!.id })).toEqual({ ok: false, error: "not_vip" });
+    expect(await ana.phone.emitWithAck("player:kick", { id: target })).toEqual(done);
+    await told;
+    await vi.waitFor(() => expect(tv.view!.players.map((p) => p.name)).toEqual(["Ana"]));
+    expect(await bo.phone.emitWithAck("player:resume", bo.session)).toEqual({ ok: false, error: "session_expired" });
+    expect(await bo.phone.emitWithAck("player:start")).toEqual({ ok: false, error: "session_expired" });
   });
 
   it("refuses made-up songs, searching outside the pick phase, and audience picks", async () => {

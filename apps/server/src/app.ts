@@ -3,7 +3,7 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
 import {
-  guessRequest, joinRequest, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
+  guessRequest, joinRequest, kickRequest, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -65,6 +65,10 @@ export async function createApp(options: AppOptions) {
       replaced: () => {
         seat = null;
         socket.emit("replaced");
+      },
+      removed: () => {
+        seat = null;
+        socket.emit("removed");
       },
       ended: () => {
         seat = null;
@@ -142,6 +146,9 @@ export async function createApp(options: AppOptions) {
     });
     socket.on("player:next", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "next", id })));
     socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
+    socket.on("player:pause", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "pause", id })));
+    socket.on("player:resume_show", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "resume", id })));
+    socket.on("player:kick", parsed(kickRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "kick", id, targetId: req.id }))));
     socket.on("player:settings", parsed(settingsRequest, (settings, ack: Ack<null>) => act(ack, (id) => ({ type: "settings", id, settings }))));
     socket.on("player:vote", parsed(voteRequest, ({ songs }, ack: Ack<null>) => act(ack, (id) => ({ type: "vote", id, songs }))));
     socket.on("player:guess", parsed(guessRequest, ({ authorId }, ack: Ack<null>) => act(ack, (id) => ({ type: "guess", id, authorId }))));

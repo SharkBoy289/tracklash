@@ -16,7 +16,7 @@ export function useRoom(kind: "tv" | "player") {
   const [endsAt, setEndsAt] = useState<number | null>(null);
   /** True until we know whether a saved seat is still good. */
   const [resuming, setResuming] = useState(() => loadSession(key) !== null);
-  const [status, setStatus] = useState<"live" | "replaced" | "ended">("live");
+  const [status, setStatus] = useState<"live" | "replaced" | "removed" | "ended">("live");
   const session = useRef<Session | null>(loadSession(key));
 
   const remember = useCallback((next: Session | null) => {
@@ -57,6 +57,10 @@ export function useRoom(kind: "tv" | "player") {
       remember(null);
       setStatus("ended");
     };
+    const onRemoved = () => {
+      remember(null);
+      setStatus("removed");
+    };
     // Phones freeze sockets while locked. Reconnect the moment the screen is back.
     const onVisible = () => {
       if (document.visibilityState === "visible" && !socket.connected && socket.active) socket.connect();
@@ -65,6 +69,7 @@ export function useRoom(kind: "tv" | "player") {
     socket.on("disconnect", onDisconnect);
     socket.on("snapshot", onSnapshot);
     socket.on("replaced", onReplaced);
+    socket.on("removed", onRemoved);
     socket.on("ended", onEnded);
     document.addEventListener("visibilitychange", onVisible);
     socket.connect();
@@ -75,6 +80,7 @@ export function useRoom(kind: "tv" | "player") {
       socket.off("disconnect", onDisconnect);
       socket.off("snapshot", onSnapshot);
       socket.off("replaced", onReplaced);
+      socket.off("removed", onRemoved);
       socket.off("ended", onEnded);
       socket.disconnect();
     };

@@ -93,4 +93,5 @@ Phase 1 tickets: #11 owner creates the Spotify dev app (blocks #12) · #12 playb
 Waiting on the owner: Spotify Client ID (#11, app created), sending the approval request (#14), lobby UAT (#15).
 Built, in open PRs stacked on #16: prompt packs (#21), scripts (#22), Spotify adapter (#23), full game (#20).
 Real Spotify is wired into the server and the TV page (#25). No real Spotify account has been used yet.
+Host controls from Phase 8 are built (#27): pause, don't wait, remove a player, end the game, and stop when the sound breaks.
 Next: the owner connects Spotify and plays; then deploy (Phase 5) or, for a game night at home, polish.

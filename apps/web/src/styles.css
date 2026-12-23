@@ -12,7 +12,7 @@ body, h1, p, ul { margin: 0; padding: 0; }
 .cta:disabled { background: #6c6284; box-shadow: none; color: #d8d0e8; cursor: default; }
 .cta:focus-visible, input:focus-visible { outline: 0.2em solid var(--paper); outline-offset: 0.15em; }
 .error { color: #ffb3ba; }
-.banner { position: fixed; inset: 0 0 auto; padding: 0.5em; background: var(--hot); color: var(--ink); text-align: center; z-index: 1; }
+.banner { position: fixed; inset: 0 0 auto; padding: 0.5em; background: var(--hot); color: var(--ink); text-align: center; z-index: 2; }
 
 .c0 { --me: #ff7a59; } .c1 { --me: #ffc93c; } .c2 { --me: #7be495; } .c3 { --me: #56cfe1; }
 .c4 { --me: #9d8df1; } .c5 { --me: #ff8fc7; } .c6 { --me: #c5e063; } .c7 { --me: #f4a261; }
@@ -137,3 +137,11 @@ dialog { width: min(34em, 90vw); padding: 1.6em; border: 0; border-radius: 0.8em
 dialog::backdrop { background: #0d0719cc; }
 dialog form[method] { margin-top: 1.2em; text-align: right; }
 .music .primary { background: var(--sun); color: var(--ink); }
+
+.hold { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 1em; text-align: center; padding: 3vw; background: var(--ink); }
+.paused { padding: 0.8rem 1rem; border-radius: 0.6rem; background: var(--sun); color: var(--ink); font-weight: 800; }
+.controls { margin-top: auto; border-top: 0.1rem solid #fff6e033; padding-top: 0.6rem; }
+.controls summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
+.controls summary::before { content: "▸"; margin-right: 0.6rem; } .controls[open] summary::before { content: "▾"; }
+.controls > div { display: grid; gap: 0.6rem; }
+.controls .danger { border-color: var(--hot); background: var(--hot); color: var(--ink); }

@@ -1,5 +1,5 @@
 import {
-  audience, ballotSize, canStart, champions, currentRound, MAX_PLAYERS, MIN_PLAYERS, players, type Game, type RoomState, type Track,
+  audience, ballotSize, canHurry, canStart, champions, currentRound, MAX_PLAYERS, MIN_PLAYERS, players, type Game, type RoomState, type Track,
 } from "@tracklash/core";
 import type { RevealCard, RoomView, SongCard, You } from "@tracklash/protocol";
 
@@ -30,6 +30,8 @@ function you(s: RoomState, id: string): You | null {
     ballotSize: voting ? ballotSize(g, id) : 0,
     canGuess: voting && me.role === "player" && authorId !== null && authorId !== id,
     guess: g?.guesses[id] ?? null,
+    canHurry: id === s.vipId && canHurry(s),
+    audience: id === s.vipId ? audience(s).map((m) => ({ id: m.id, name: m.name })) : [],
   };
 }
 
@@ -68,9 +70,10 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     phase: s.phase,
     endsInMs: s.deadline === null ? null : Math.max(0, s.deadline - now),
     phaseMs: s.deadline === null ? null : s.deadline - s.phaseStartedAt,
+    paused: s.paused?.reason ?? null,
     settings: s.settings,
     players: players(s).map((m) => ({
-      id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, done: isDone(s, m.id),
+      id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, done: isDone(s, m.id),
       score: showScores ? (g?.tally[m.id]?.score ?? 0) : null,
     })),
     audienceCount: audience(s).length,

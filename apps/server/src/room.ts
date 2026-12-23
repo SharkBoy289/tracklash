@@ -12,6 +12,7 @@ export const TV = "tv";
 export interface Connection {
   snapshot(view: RoomView): void;
   replaced(): void;
+  removed(): void;
   ended(): void;
 }
 
@@ -114,7 +115,12 @@ export class Room {
     if (this.closed) return undefined;
     this.state = state;
     for (const effect of effects) {
-      if (effect.type === "member_removed") this.tokens.delete(effect.id);
+      if (effect.type === "member_removed") {
+        this.tokens.delete(effect.id);
+        const connection = this.connections.get(effect.id);
+        this.connections.delete(effect.id);
+        connection?.removed();
+      }
       else if (effect.type === "pause") this.jukebox.pause().catch((e) => console.error("pause failed", e));
       else {
         this.jukebox.play(effect.uri, effect.positionMs).catch((e) => {

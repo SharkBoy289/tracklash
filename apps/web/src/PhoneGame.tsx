@@ -1,6 +1,7 @@
 import type { Reply, RoomView, SearchHit } from "@tracklash/protocol";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Art, Countdown } from "./Countdown.tsx";
+import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
@@ -144,7 +145,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
     return reply.ok;
   };
   const vipButton = (label: string, event: "player:next" | "player:again", cls = "quiet") =>
-    you.isVip && <button className={cls} onClick={() => run(socket.timeout(5000).emitWithAck(event))}>{label}</button>;
+    you.isVip && !view.paused && <button className={cls} onClick={() => run(socket.timeout(5000).emitWithAck(event))}>{label}</button>;
   const myScore = view.players.find((p) => p.id === you.id)?.score ?? 0;
   const rank = view.players.filter((p) => (p.score ?? 0) > myScore).length + 1;
 
@@ -154,6 +155,9 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
         <span>{you.name}{!player && " · audience"}</span>
         {["write", "pick", "vote"].includes(phase) && <Countdown endsAt={endsAt} />}
       </header>
+      {view.paused && (
+        <p className="paused" role="status">{view.paused === "music" ? "The music stopped working. Check the sound on the TV." : "Paused"}{!you.isVip && ` ${view.players.find((p) => p.isVip)?.name} can continue.`}</p>
+      )}
       {round && ["prompt", "pick", "listen", "vote"].includes(phase) && <p className="phone-prompt">{round.text}</p>}
       {/* Above the content: on a phone, the bottom of the page is under the keyboard. */}
       {error && <p role="alert" className="error">{error}</p>}
@@ -167,6 +171,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
       {phase === "vote" && <Ballot key={round!.number} view={view} socket={socket} run={run} />}
       {phase === "reveal" && <><h1>Look at the TV</h1>{vipButton("Next", "player:next")}</>}
       {phase === "scores" && <>{player && <><h1>{view.players.find((p) => p.id === you.id)?.score} points</h1><p className="big">You're #{rank}</p></>}{vipButton("Next round", "player:next")}</>}
+      {you.isVip && phase !== "winner" && <HostControls view={view} socket={socket} />}
       {phase === "winner" && (
         <>
           <h1>{view.champions?.includes(you.name) ? "You won!" : "Good game"}</h1>

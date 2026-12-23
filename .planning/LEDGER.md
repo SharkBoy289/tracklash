@@ -55,3 +55,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Spotify adapter: login, search, play, pause | Reported by an agent; 55 tests against a fake Spotify | **Never run against the real Spotify** |
 | Real Spotify in the game (#25): login, search, clips, host-only access | **Verified** against a pretend Spotify only | Real login, real sound, start delay and the browser speaker are all untested until the owner connects |
 | Spotify accepts the redirect on port 8888 | Assumed | Issue #11 told the owner to register it; not seen in the dashboard since |
+| Host controls (#27) | **Verified** by unit, socket and browser tests | **Not tested by owner.** Claude chose the rules: "don't wait" needs half the players done; two failed songs in a row pause the show |
+| Long prompts fit the TV | **Verified** at 90 characters. The first version overflowed; CI caught it, Claude's local run had not | |
