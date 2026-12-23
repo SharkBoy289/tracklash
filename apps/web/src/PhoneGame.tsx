@@ -28,12 +28,16 @@ function Write({ view, socket, run }: { view: RoomView; socket: RoomSocket; run:
   );
 }
 
+const isLink = (text: string) => /https?:\/\/|\bspotify:[a-z]+:/i.test(text);
+
 function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
   const [chosen, setChosen] = useState<SearchHit | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
+  /** Only on HTTPS. On home Wi-Fi people use the keyboard's own paste. */
+  const canPaste = typeof navigator.clipboard?.readText === "function";
 
   useEffect(() => {
     const q = query.trim();
@@ -42,8 +46,14 @@ function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
     const timer = setTimeout(async () => {
       const reply = await ask<SearchHit[]>(socket.timeout(8000).emitWithAck("player:search", { query: q }));
       if (latest.current !== mine) return;
+      const only = reply.ok ? reply.data[0] : undefined;
+      // A pasted link means exactly one song, so there is nothing to choose from.
+      if (only?.allowed && isLink(q)) {
+        setQuery("");
+        return setChosen(only);
+      }
       setResult({ query: q, hits: reply.ok ? reply.data : [], problem: reply.ok ? null : errorText[reply.error] });
-    }, 300);
+    }, isLink(q) ? 0 : 300);
     return () => clearTimeout(timer);
   }, [query, socket]);
 
@@ -69,9 +79,11 @@ function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
   const shown = typed.length >= 2 && result?.query === typed ? result : null;
   return (
     <div className="search">
-      <input type="search" aria-label="Search for a song" placeholder="Song or artist" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
+      <input type="search" aria-label="Search for a song" placeholder="Song, artist or link" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
+      {canPaste && !typed && <button className="quiet" onClick={() => navigator.clipboard.readText().then(setQuery, () => {})}>Paste a Spotify link</button>}
+      {!typed && <p>Got the song open in Spotify? Tap Share, then Copy link, and paste it here.</p>}
       {shown?.problem && <p role="alert" className="error">{shown.problem}</p>}
-      {typed.length >= 2 && !shown && <p>Searching…</p>}
+      {typed.length >= 2 && !shown && <p>{isLink(typed) ? "Opening the link…" : "Searching…"}</p>}
       {shown?.hits.length === 0 && !shown.problem && <p>No songs found. Try fewer words.</p>}
       <ul>
         {shown?.hits.map((t) => (

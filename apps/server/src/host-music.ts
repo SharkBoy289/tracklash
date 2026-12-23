@@ -3,8 +3,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import type { MusicProvider, Track } from "@tracklash/core";
-import { BROWSER_PLAYER_SCOPES, EncryptedFileTokenStore, parseEncryptionKey, SpotifyAuth, SpotifyMusic, TrackLinkError } from "@tracklash/spotify";
+import { BROWSER_PLAYER_SCOPES, EncryptedFileTokenStore, parseEncryptionKey, SpotifyAuth, SpotifyMusic } from "@tracklash/spotify";
 import type { HostMusicStatus } from "@tracklash/protocol";
+import { findLink, LinkProblem, linkProblem } from "./links.ts";
 import { FakeSpotify } from "./fake-spotify.ts";
 
 export interface HostMusicOptions {
@@ -55,14 +56,14 @@ export class HostMusic implements MusicProvider {
 
   /** A pasted Spotify link finds exactly that song. */
   async search(query: string): Promise<Track[]> {
-    if (this.live && this.spotify && /^(https?:\/\/|spotify:)/i.test(query)) {
-      try {
-        const track = await this.spotify.getTrack((await this.spotify.parseTrackLink(query)).uri);
-        return track ? [track] : [];
-      } catch (e) {
-        if (e instanceof TrackLinkError) return [];
-        throw e;
-      }
+    const link = findLink(query);
+    if (this.live && this.spotify && link) {
+      const { uri } = await this.spotify.parseTrackLink(link).catch((e) => {
+        throw linkProblem(e);
+      });
+      const track = await this.spotify.getTrack(uri);
+      if (!track) throw new LinkProblem("song_not_found");
+      return [track];
     }
     return this.active.search(query);
   }

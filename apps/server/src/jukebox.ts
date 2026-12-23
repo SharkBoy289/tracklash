@@ -1,3 +1,4 @@
+import { findLink } from "./links.ts";
 import type { MusicProvider, Track } from "@tracklash/core";
 
 const CACHE_LIMIT = 2_000;
@@ -28,11 +29,12 @@ export class Jukebox {
   }
 
   search(query: string): Promise<Track[]> {
+    const link = findLink(query);
     // The provider changes once, when the host connects Spotify. Links are case-sensitive.
-    const key = `${this.provider.name} ${/^(https?:|spotify:)/i.test(query) ? query : query.toLowerCase()}`;
+    const key = `${this.provider.name} ${link ?? query.toLowerCase()}`;
     const cached = this.searches.get(key);
     if (cached && this.now() - cached.at < SEARCH_TTL_MS) return cached.hits;
-    const hits = this.provider.search(query).then((found) => {
+    const hits = this.provider.search(link ?? query).then((found) => {
       for (const t of found) this.keep(this.tracks, t.uri, t);
       return found;
     });

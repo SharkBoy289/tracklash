@@ -13,6 +13,7 @@ import { realClock, type Clock } from "./clock.ts";
 import { HostMusic } from "./host-music.ts";
 import { hostRoutes } from "./host-routes.ts";
 import { Jukebox } from "./jukebox.ts";
+import { LinkProblem } from "./links.ts";
 import { TV, type Connection, type Room } from "./room.ts";
 import { Rooms } from "./rooms.ts";
 import { BoundedRateLimiter, sanitizeUserText, TokenBucket } from "./vendor/matah.ts";
@@ -161,6 +162,7 @@ export async function createApp(options: AppOptions) {
         const hits = await jukebox.search(query);
         ack({ ok: true, data: hits.map((t) => ({ uri: t.uri, title: t.title, artist: t.artist, artUrl: t.artUrl, explicit: t.explicit, allowed: !t.explicit || room.allowsExplicit })) });
       } catch (e) {
+        if (e instanceof LinkProblem) return refuse(ack, e.code);
         console.error("search failed", e);
         refuse(ack, "music_down");
       }

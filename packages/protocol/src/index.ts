@@ -11,7 +11,7 @@ export const settingsRequest = z.strictObject({
   pack: z.enum(["family", "spicy"]),
   extendedTimers: z.boolean(),
 }) satisfies z.ZodType<Settings>;
-export const searchRequest = z.object({ query: z.string().trim().min(1).max(100) });
+export const searchRequest = z.object({ /** Long enough for a whole pasted share message. */ query: z.string().trim().min(1).max(500) });
 export const pickRequest = z.object({ uri: z.string().min(1).max(300) });
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
 export const guessRequest = z.object({ authorId: z.string().max(60) });
@@ -22,7 +22,8 @@ export const MAX_NAME_LENGTH = 12;
 export const MAX_PROMPT_LENGTH = 90;
 
 export type ErrorCode =
-  | RoomError | "bad_request" | "room_not_found" | "session_expired" | "slow_down" | "server_full" | "song_not_found" | "music_down" | "music_busy";
+  | RoomError | "bad_request" | "room_not_found" | "session_expired" | "slow_down" | "server_full" | "song_not_found" | "music_down" | "music_busy"
+  | "not_a_song" | "not_spotify_link" | "link_failed";
 export type Reply<T> = { ok: true; data: T } | { ok: false; error: ErrorCode };
 export type Ack<T> = (reply: Reply<T>) => void;
 

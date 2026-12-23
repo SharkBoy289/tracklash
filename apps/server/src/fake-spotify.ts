@@ -1,4 +1,6 @@
 import type { MusicProvider, Track } from "@tracklash/core";
+import { parseTrackLink } from "@tracklash/spotify";
+import { findLink, linkProblem } from "./links.ts";
 
 const ARTISTS = ["The Pretend Band", "DJ Placeholder", "Nobody & The Nothings", "Fake Orchestra"];
 
@@ -8,6 +10,15 @@ export class FakeSpotify implements MusicProvider {
   readonly calls: string[] = [];
 
   async search(query: string): Promise<Track[]> {
+    const link = findLink(query);
+    if (link) {
+      // Never opens anything: a short link just counts as a song here.
+      if (/^https?:\/\/spotify\.link\//i.test(link)) return [this.make("Song From A Short Link", 0)];
+      const { id } = await parseTrackLink(link).catch((e) => {
+        throw linkProblem(e);
+      });
+      return [this.make(`Song From Link ${id.slice(-4)}`, 0)];
+    }
     const title = query.trim().replace(/\s+/g, " ").replace(/(^|\s)\S/g, (c) => c.toUpperCase());
     if (!title) return [];
     return [title, `${title} (Live)`, `${title} All Night`, `Return of ${title}`].map((t, i) => this.make(t, i));

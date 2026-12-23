@@ -37,6 +37,9 @@ function pretendSpotify() {
         return new Response(null, { status: 204 });
       case "GET /v1/me/player": return json({ is_playing: state.playing !== null, progress_ms: state.position, item: state.playing && { uri: state.playing }, device: { id: state.device } });
     }
+    if (url.pathname === `/v1/tracks/${id(7)}`) return json(track(7, "Linked"));
+    if (url.pathname === `/v1/tracks/${id(8)}`) return json({ ...track(8, "Blocked here"), is_playable: false });
+    if (url.pathname.startsWith("/v1/tracks/")) return json({ error: { status: 404, message: "no" } }, 404);
     throw new Error(`unexpected call to ${init.method} ${url}`);
   }) as typeof fetch;
   return { state, fetcher };
@@ -156,6 +159,27 @@ describe("a game on Spotify", () => {
     await vi.waitFor(() => expect(spotify.state.played.toSorted()).toEqual(picked.toSorted()));
     expect(spotify.state.device).toBe("tv");
     await vi.waitFor(() => expect(spotify.state.playing).toBeNull());
+  });
+
+  it("picks from a pasted link, and says what's wrong with the ones it can't use", async () => {
+    await connect();
+    const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
+    await phones[0]!.emitWithAck("player:start");
+    await reach("pick", tv);
+    const search = (query: string) => phones[0]!.emitWithAck("player:search", { query });
+    const share = `Here's a song for you… Linked by Artist 7\nhttps://open.spotify.com/track/${id(7)}?si=abc123&context=spotify%3Aplaylist%3A${id(1)}`;
+    const found = await search(share);
+    expect(found).toMatchObject({ ok: true, data: [{ title: "Linked", uri: `spotify:track:${id(7)}` }] });
+    for (const [link, error] of [
+      [`https://open.spotify.com/episode/${id(7)}`, "not_a_song"],
+      [`https://open.spotify.com/playlist/${id(7)}`, "not_a_song"],
+      ["https://music.apple.com/us/song/1", "not_spotify_link"],
+      [`https://open.spotify.com/track/${id(8)}`, "song_not_found"],
+      [`https://open.spotify.com/track/${id(9)}`, "song_not_found"],
+    ] as const) {
+      expect(await search(link), link).toEqual({ ok: false, error });
+    }
+    expect(await phones[0]!.emitWithAck("player:pick", { uri: `spotify:track:${id(7)}` })).toMatchObject({ ok: true });
   });
 
   it("says the music is down when the login dies, instead of faking it", async () => {

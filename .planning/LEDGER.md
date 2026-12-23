@@ -59,3 +59,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Long prompts fit the TV | **Verified** at 90 characters. The first version overflowed; CI caught it, Claude's local run had not | |
 | Sound effects never play over a song (#29) | **Verified** in a browser test that listens for every note, and that fails when the quiet time is removed | Assumes Spotify stops within 3 s of being told to; real speakers not tried |
 | Host captions (45 lines) and the effects themselves | Claude wrote them; **owner has not seen or heard them** | Taste call |
+| Pick by pasted link (#31): songs, share messages, podcasts, playlists, other services, unplayable songs | **Verified** against a pretend Spotify and in a browser test | **Not tried on a real phone.** Real `spotify.link` short links are untested |
+| The Paste button shows only on HTTPS | **Claude's knowledge of browser rules**; seen working on 127.0.0.1 only | On home Wi-Fi people paste with the phone keyboard |

@@ -95,4 +95,5 @@ Built, in open PRs stacked on #16: prompt packs (#21), scripts (#22), Spotify ad
 Real Spotify is wired into the server and the TV page (#25). No real Spotify account has been used yet.
 Host controls from Phase 8 are built (#27): pause, don't wait, remove a player, end the game, and stop when the sound breaks.
 Party feel from Phase 9 is built (#29): host captions, sound effects, reveal and winner moments, play again with the same players.
+Picking by pasted Spotify link from Phase 6 is built (#31). The rest of the bake-off (Android share, Connect for regulars) needs a public HTTPS address first.
 Next: the owner connects Spotify and plays; then deploy (Phase 5) or, for a game night at home, polish.
