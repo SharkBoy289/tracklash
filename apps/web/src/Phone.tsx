@@ -26,6 +26,7 @@ function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: RoomVie
       {s.mode === "player_prompts" && (
         <label className="check"><input type="checkbox" checked={s.pack === "spicy"} onChange={(e) => onChange({ ...s, pack: e.target.checked ? "spicy" : "family" })} /> Allow explicit songs</label>
       )}
+      <label className="check"><input type="checkbox" checked={s.shortClips} onChange={(e) => onChange({ ...s, shortClips: e.target.checked })} /> Short song clips (15 seconds)</label>
       <label className="check"><input type="checkbox" checked={s.extendedTimers} onChange={(e) => onChange({ ...s, extendedTimers: e.target.checked })} /> Longer timers</label>
     </div>
   );

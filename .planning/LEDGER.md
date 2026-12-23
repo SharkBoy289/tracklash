@@ -2,7 +2,7 @@
 
 Purpose: keep apart what the owner has **reviewed or tested**, what the owner has only **agreed to in principle**, and what Claude **verified** vs **took from an agent report**. Update it at every checkpoint. Bottom line first.
 
-**Bottom line (2026-12-23):** A full game runs on made-up music and passes Claude's automated tests. The owner has not played it, no real phone has joined, and no sound has come out of Spotify yet. Most decisions are still agreements in principle based on Claude's summaries. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
+**Bottom line (2026-12-23, after the first real game):** The owner played one whole game with real Spotify on the laptop: one person on a phone and three bots. The sound worked, no song failed in rounds 2 to 4 (round 1 was not watched), and nothing crashed. No game with several real people, no TV and no iPhone trip to the Spotify app has been confirmed yet. The owner has not said what was fun. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
 
 ## Owner: decided, reviewed, tested
 
@@ -15,7 +15,10 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | D4 player-prompts mode: heavy vote for the prompt's author, no self-votes | Decided, in v1 (GAME-08, Phase 7) | Author's vote weight TBD (start 2×); whether author picks for own prompt still open |
 | Hands-on only for testing and critiquing; Claude makes technical calls | Decided (2026-12-23) | Target date December 25 |
 | Decision 001: build fresh, copy matah parts | **Claude decided, owner has not read it** | Reversible |
-| Lobby on phones (#15) | **Not tested by owner** | Claude ran automated tests only; no real phone yet |
+| Lobby on phones (#15) | **Used by owner** in a real game | One phone; model and browser not recorded |
+| Real Spotify sound in Chrome on the laptop (#25) | **Tested by owner**: "sound works!" | Login, search, clips and the browser speaker |
+| Whole game in "We write our own" mode | **Played by owner** with 3 bots, to the winner | No feedback on fun yet |
+| Clip length of 35 s | **Owner skipped every clip timed**, after 11 to 16 s | All 9 clips timed from start to end. Worked out from the code: only the VIP or a failure ends a clip early, and none failed. Playing with bots, so real people may differ |
 | Try all pick methods in a bake-off | Decided | Wants to feel which "vibe" is best |
 | GSD settings (interactive, fine, all agents, adaptive) | Decided | |
 | REQUIREMENTS.md ("looks right") | **Agreed, not read thoroughly** | 45 v1 items (Claude earlier said 49 by mistake); revisit at phase-1 discussion |
@@ -23,7 +26,7 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | PROJECT.md, SOP, CLAUDE.md, RISKS.md | **Not reviewed** | |
 | Spotify approval email draft | **Not reviewed** | Owner sends it; must read first |
 | Research files 01–06 | **Not reviewed** | Claude summarized them in chat |
-| Full game on fake music (#20) | **Not tested by owner** | |
+| Full game on fake music (#20) | Replaced by the real game above | |
 | House rules Claude chose: 3 rounds + final (2 + final for 6 or more), +250 sweep, +50 for guessing the author, author's vote counts 2, author also picks a song | **Claude decided** | Easy to change after a play test |
 | 225 house prompts (150 family, 75 spicy) | **Not reviewed** | Written by an agent; samples in PR #21 |
 
@@ -52,9 +55,9 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Full game rules, both modes | **Verified** by unit tests, including 400 random games, and by whole games over real sockets | Fun and pacing are unknown until people play |
 | TV and phone screens, 3 and 8 players, long titles | **Verified** in Playwright, and Claude looked at the screenshots | Emulated phones, one TV size per test |
 | Bots play a game | **Verified** once against a running server | |
-| Spotify adapter: login, search, play, pause | Reported by an agent; 55 tests against a fake Spotify | **Never run against the real Spotify** |
-| Real Spotify in the game (#25): login, search, clips, host-only access | **Verified** against a pretend Spotify only | Real login, real sound, start delay and the browser speaker are all untested until the owner connects |
-| Spotify accepts the redirect on port 8888 | Assumed | Issue #11 told the owner to register it; not seen in the dashboard since |
+| Spotify adapter: login, search, play, pause | Reported by an agent; 55 tests against a fake Spotify | Ran a real game on 2026-12-23 |
+| Real Spotify in the game (#25): login, search, clips, host-only access | **Verified** against a pretend Spotify only | Then **confirmed in a real game** |
+| Spotify accepts the redirect on port 8888 | **Confirmed**: the owner logged in | Issue #11 told the owner to register it; not seen in the dashboard since |
 | Host controls (#27) | **Verified** by unit, socket and browser tests | **Not tested by owner.** Claude chose the rules: "don't wait" needs half the players done; two failed songs in a row pause the show |
 | Long prompts fit the TV | **Verified** at 90 characters. The first version overflowed; CI caught it, Claude's local run had not | |
 | Sound effects never play over a song (#29) | **Verified** in a browser test that listens for every note, and that fails when the quiet time is removed | Assumes Spotify stops within 3 s of being told to; real speakers not tried |
@@ -70,3 +73,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Spotify no longer reliably reports swapped songs (`linked_from`) | Reported by the review agent from Spotify's changelog; the docs disagree with each other | Not checked by Claude |
 | First-timers understand the game (#37) | The texts show up and fit: **verified** in browser tests. Whether they are clear: **unknown** until somebody new plays | Claude wrote them; owner has not read them |
 | Game length of about 15 minutes, 20 at most | **Worked out** from the timers | Never timed with people |
+| Real start delay: 0.6 to 1.0 s | **Measured** on 9 clips of the real game (laptop, Chrome), including the game's own check that the song plays | One game, one network |
+| Clips keep their length despite the delay | **Seen**: the clip timer moved by the delay on all 9 clips | Every clip was skipped, so no clip was seen running to its end |

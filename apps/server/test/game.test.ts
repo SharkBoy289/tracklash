@@ -61,7 +61,7 @@ describe("a whole game over real sockets", () => {
   it("keeps pickers, authors and running scores secret until the reveal", async () => {
     const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
     const all = [tv, ...phones];
-    await phones[0]!.emitWithAck("player:settings", { mode: "player_prompts", pack: "family", extendedTimers: false });
+    await phones[0]!.emitWithAck("player:settings", { mode: "player_prompts", pack: "family", extendedTimers: false, shortClips: false });
     await phones[0]!.emitWithAck("player:start");
     await vi.waitFor(() => expect(phones[2]!.view?.phase).toBe("write"));
     for (const [i, p] of phones.entries()) expect(await p.emitWithAck("player:write", { text: `Secret prompt ${i}` })).toEqual(done);
@@ -134,7 +134,7 @@ describe("a whole game over real sockets", () => {
   it("refuses made-up songs, searching outside the pick phase, and audience picks", async () => {
     const { tv, phones, code } = await party(["Ana", "Bo", "Cy"]);
     expect(await phones[1]!.emitWithAck("player:search", { query: "x" })).toEqual({ ok: false, error: "wrong_phase" });
-    expect(await phones[1]!.emitWithAck("player:settings", { mode: "classic", pack: "spicy", extendedTimers: false })).toEqual({ ok: false, error: "not_vip" });
+    expect(await phones[1]!.emitWithAck("player:settings", { mode: "classic", pack: "spicy", extendedTimers: false, shortClips: false })).toEqual({ ok: false, error: "not_vip" });
     await phones[0]!.emitWithAck("player:start");
     await reach("pick", [tv]);
     expect(await phones[1]!.emitWithAck("player:pick", { uri: "spotify:episode:1" })).toEqual({ ok: false, error: "song_not_found" });

@@ -180,6 +180,20 @@ describe("listening", () => {
     t.send({ type: "play_failed", uri });
     expect(t.game.listen.song).toBe(1);
   });
+  it("plays 15 seconds of each song, 10 in the final, when the VIP wants short clips", () => {
+    const lengths = (shortClips: boolean) => {
+      const t = table(3, { shortClips });
+      const seen = new Set<string>();
+      while (t.state.phase !== "winner") {
+        if (t.state.phase === "pick" && !t.game.picks.length) pickAll(t, ["p0", "p1", "p2"]);
+        if (t.state.phase === "listen" && t.game.listen.stage === "clip") seen.add(`${currentRound(t.game).final ? "final" : "normal"} ${(t.state.deadline! - t.state.phaseStartedAt) / 1000}`);
+        t.clock();
+      }
+      return [...seen];
+    };
+    expect(lengths(true)).toEqual(["normal 15", "final 10"]);
+    expect(lengths(false)).toEqual(["normal 35", "final 15"]);
+  });
   it("plays the whole clip even when Spotify starts it late", () => {
     const t = table(3);
     pickAll(t, ["p0", "p1", "p2"]);

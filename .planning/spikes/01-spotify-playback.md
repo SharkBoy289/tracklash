@@ -1,6 +1,6 @@
 # Spike 01: play a clip mid-song on the TV speakers
 
-Issue #12. Test page: `spikes/spotify-playback` (built in #17). **Status: the page is built; nothing has been measured on a real Spotify account yet.**
+Issue #12. Test page: `spikes/spotify-playback` (built in #17). **Status: this page was never run. The first real game on 2026-12-23 answered questions 1 and 2 in part for the laptop: clips play, starting 0.6 to 1.0 s after the command.**
 
 ## How to run it (owner, about 15 minutes)
 

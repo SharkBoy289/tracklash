@@ -69,6 +69,10 @@ test("phones explain the game while people wait, in the mode the VIP chose", asy
   await expect(ana.getByRole("button", { name: "Everybody's in" })).toBeInViewport({ ratio: 1 });
   await ana.screenshot({ path: info.outputPath("11-vip-phone.png") });
   await bo.screenshot({ path: info.outputPath("11-waiting-phone.png") });
+  // The box ticks once the server has said yes, so click and wait instead of check().
+  await ana.getByLabel("Short song clips").click();
+  await expect(ana.getByLabel("Short song clips")).toBeChecked();
+  await expect(tv.getByText("short clips")).toBeVisible();
   await ana.getByLabel("Prompts").selectOption("ours");
   await expect(bo.getByText("guess who wrote the prompt")).toBeVisible();
   await ana.getByRole("button", { name: "Everybody's in" }).click();

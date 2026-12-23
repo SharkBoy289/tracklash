@@ -106,7 +106,7 @@ export function Tv() {
         <p className="big" data-testid="hint">
           {missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
-        <div className="options"><p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
+        <div className="options"><p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.shortClips && " · short clips"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>
     </main>

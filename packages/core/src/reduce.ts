@@ -59,7 +59,8 @@ const TIMES = {
   scores: [8_000, 12_000],
 } as const;
 
-export function clipMs(playerCount: number, final: boolean): number {
+export function clipMs(playerCount: number, final: boolean, short = false): number {
+  if (short) return final ? 10_000 : 15_000;
   if (final) return 15_000;
   return playerCount <= 4 ? 35_000 : playerCount <= 6 ? 25_000 : 20_000;
 }
@@ -118,7 +119,7 @@ function enterReveal(s: RoomState, now: number): RoomState {
 }
 
 const clipLength = (s: RoomState, song: number) =>
-  Math.min(clipMs(players(s).length, currentRound(s.game!).final), s.game!.picks[song]!.track.durationMs);
+  Math.min(clipMs(players(s).length, currentRound(s.game!).final, s.settings.shortClips), s.game!.picks[song]!.track.durationMs);
 
 function playSong(s: RoomState, song: number, elapsedMs: number): Effect {
   const { track } = s.game!.picks[song]!;

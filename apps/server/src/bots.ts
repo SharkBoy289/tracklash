@@ -2,7 +2,8 @@ import type { ClientEvents, Reply, RoomView, ServerEvents, Session } from "@trac
 import { io, type Socket } from "socket.io-client";
 
 const NAMES = ["Biscuit", "Moxie", "Turbo", "Pickle", "Gizmo", "Waffles", "Nacho", "Disco"];
-const TUNES = ["midnight fries", "dance", "thunder", "slow goodbye", "summer", "robot heart", "grandma", "revenge", "banana", "highway"];
+const TUNES = ["midnight fries", "dance", "thunder", "slow goodbye", "summer", "robot heart", "grandma", "revenge", "banana", "highway", "midnight train", "sugar", "rain", "monster", "hometown", "elevator", "karate", "moonlight", "disaster", "champion",
+  "lonely", "pirate", "coffee", "volcano", "tiny", "wedding", "dinosaur", "traffic", "sunrise", "wolf", "vacation", "broken", "party", "space"];
 const LINES = ["The elevator stops between floors", "Your boss finds the group chat", "A pigeon steals your lunch", "The last slice of cake", "You wave back at the wrong person"];
 const any = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]!;
 

@@ -22,7 +22,7 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 Phase: 3 of 10 (full game on fake music), with Phase 2 built and the Phase 1 owner items open
 Plan: 0 of TBD in current phase
-Status: Lobby (#15) and full game (#20) built, awaiting owner UAT
+Status: The owner played the first whole game with real Spotify on 2026-12-23 (one phone, three bots). Next: a game with several real people, on the TV
 Last activity: 2026-12-23. Earlier: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped; 2026-12-20 GAME-08 added → 46)
 
 Progress: [░░░░░░░░░░] 0%

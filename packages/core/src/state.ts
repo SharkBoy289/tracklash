@@ -20,6 +20,7 @@ export interface Settings {
   mode: "classic" | "player_prompts";
   pack: Pack;
   extendedTimers: boolean;
+  shortClips: boolean;
 }
 
 export interface PoolPrompt {
@@ -126,7 +127,7 @@ export const initialRoom = (): RoomState => ({
   paused: null,
   members: [],
   vipId: null,
-  settings: { mode: "classic", pack: "family", extendedTimers: false },
+  settings: { mode: "classic", pack: "family", extendedTimers: false, shortClips: false },
   game: null,
   usedPrompts: [],
 });

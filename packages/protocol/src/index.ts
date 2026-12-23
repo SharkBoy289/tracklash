@@ -10,6 +10,7 @@ export const settingsRequest = z.strictObject({
   mode: z.enum(["classic", "player_prompts"]),
   pack: z.enum(["family", "spicy"]),
   extendedTimers: z.boolean(),
+  shortClips: z.boolean(),
 }) satisfies z.ZodType<Settings>;
 /** Sent while connecting, so a returning screen has its seat before its first message. */
 export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });
