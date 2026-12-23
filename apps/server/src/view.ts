@@ -1,18 +1,9 @@
 import {
-  audience, ballotSize, canHurry, canStart, champions, currentRound, MAX_PLAYERS, MIN_PLAYERS, players, type Game, type RoomState, type Track,
+  acted, audience, ballotSize, canHurry, canStart, champions, currentRound, MAX_PLAYERS, MIN_PLAYERS, players, type Game, type RoomState, type Track,
 } from "@tracklash/core";
 import type { RevealCard, RoomView, SongCard, You } from "@tracklash/protocol";
 
 const card = ({ title, artist, artUrl }: Track): SongCard => ({ title, artist, artUrl });
-
-function isDone(s: RoomState, id: string): boolean {
-  const g = s.game;
-  if (!g) return false;
-  if (s.phase === "write") return g.written[id] !== undefined;
-  if (s.phase === "pick") return g.picks.some((p) => p.playerId === id);
-  if (s.phase === "vote") return g.ballots[id] !== undefined;
-  return false;
-}
 
 function you(s: RoomState, id: string): You | null {
   const me = s.members.find((m) => m.id === id);
@@ -73,7 +64,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     paused: s.paused?.reason ?? null,
     settings: s.settings,
     players: players(s).map((m) => ({
-      id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, done: isDone(s, m.id),
+      id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, done: g !== null && acted(s, m.id),
       score: showScores ? (g?.tally[m.id]?.score ?? 0) : null,
     })),
     audienceCount: audience(s).length,

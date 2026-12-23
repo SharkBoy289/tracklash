@@ -11,7 +11,8 @@ const LONGEST = [0, 1, 2].map((i) => `WHENEVER GRANDMOTHER WINS ANOTHER ENORMOUS
 
 /** Every phase must fit its screen: no sideways scrolling on phones, nothing cut off on the TV. */
 async function look(info: TestInfo, name: string, tv: Page, phone: Page) {
-  await tv.waitForTimeout(name.includes("reveal") ? 1_900 : 900);
+  await tv.waitForTimeout(name.includes("author") ? 4_200 : /reveal|longest|scores/.test(name) ? 2_600 : 900);
+  if (name.includes("scores")) await expect(tv.getByTestId("scores"), "looked too late").toBeVisible();
   await tv.screenshot({ path: info.outputPath(`${name}-tv.png`) });
   await phone.screenshot({ path: info.outputPath(`${name}-phone.png`) });
   const tall = await tv.evaluate(() => {
@@ -69,7 +70,7 @@ test("one TV and three phones play a whole game", async ({ browser, serverUrl },
     await skip(tv, 6_000);
     if (round === 1) await look(info, "5-reveal", tv, ana);
     await expect(tv.getByTestId("reveal-card")).toContainText("picked by");
-    await skip(tv, 5_000);
+    await skip(tv, round === 1 ? 2_400 : 5_000);
     await expect(tv.getByTestId("scores")).toBeVisible();
     if (round === 1) await look(info, "6-scores", tv, ana);
     await skip(tv, 5_000);
@@ -151,7 +152,7 @@ test("eight players with long names and titles still fit", async ({ browser, ser
   await skip(tv, 1_000);
   await skip(tv, 7 * 3_000);
   await look(info, "8-reveal", tv, phones[0]!);
-  await skip(tv, 5_000);
+  await skip(tv, 2_400);
   await look(info, "8-scores", tv, phones[0]!);
   await skip(tv, 10 * 60_000);
   await expect(tv.getByTestId("champion")).toBeVisible();

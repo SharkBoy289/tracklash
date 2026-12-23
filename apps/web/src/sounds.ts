@@ -35,18 +35,29 @@ function note(freq: number, at: number, length: number, volume = 0.12, type: Osc
 /** Seconds into the reveal when the points land. The page's animation uses the same number. */
 export const pointsAt = (votes: number) => 0.3 + votes * 0.15 + 0.2;
 
-const effects: Record<Sound | "tick", (votes: number) => void> = {
+export const nameAt = (votes: number) => pointsAt(votes) + 0.35;
+export const takeoverAt = (votes: number) => pointsAt(votes) + 0.9;
+
+const LADDER = [0, 2, 4, 7, 9, 12, 14, 16];
+const thump = (at: number) => note(131, at, 0.18, 0.2, "sine");
+
+/** `n` is the number of votes on the card, of players done, or of seconds left. */
+const effects: Record<Sound | "tick", (n: number) => void> = {
   join: () => [NOTE.E4, NOTE.C5].forEach((f, i) => note(f, i * 0.08, 0.2)),
-  lock: () => note(NOTE.G5, 0, 0.12, 0.08),
-  tick: () => note(NOTE.C6, 0, 0.05, 0.06, "square"),
+  lock: (done) => note(NOTE.C5 * 2 ** (LADDER[Math.max(0, done - 1) % 8]! / 12), 0, 0.2, 0.1),
+  allin: () => [NOTE.C5, NOTE.E5, NOTE.G5].forEach((f) => note(f, 0, 0.4, 0.08)),
+  tick: (left) => note(NOTE.C5 * 2 ** ((5 - left) / 12), 0, 0.06, 0.07, "square"),
   prompt: () => [NOTE.C4, NOTE.G4, NOTE.C5].forEach((f, i) => note(f, i * 0.11, 0.35)),
+  race: () => Array.from({ length: 8 }, (_, i) => note(NOTE.C4 * 2 ** (i / 6), 0.9 + i * 0.1, 0.1, 0.07)),
   reveal: (votes) => {
     for (let i = 0; i < votes; i++) note(NOTE.C4 * 2 ** (i / 12), 0.3 + i * 0.15, 0.12);
     [NOTE.C5, NOTE.E5].forEach((f) => note(f, pointsAt(votes), 0.5, 0.08));
+    thump(nameAt(votes));
   },
   sweep: (votes) => {
     for (let i = 0; i < votes; i++) note(NOTE.C4 * 2 ** (i / 6), 0.3 + i * 0.15, 0.12);
-    [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f) => note(f, pointsAt(votes), 0.9, 0.08, "sawtooth"));
+    [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f) => note(f, takeoverAt(votes), 0.9, 0.09, "sawtooth"));
+    thump(nameAt(votes));
   },
   win: () => [NOTE.C4, NOTE.E4, NOTE.G4, NOTE.C5, NOTE.G4, NOTE.C5].forEach((f, i) => note(f, i * 0.14, i === 5 ? 1.2 : 0.2, 0.12)),
 };
@@ -57,9 +68,9 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
   const before = useRef<RoomView | null>(null);
   const live = useRef(on);
 
-  const play = useCallback((sound: Sound | "tick", votes = 0) => {
+  const play = useCallback((sound: Sound | "tick", n = 0) => {
     if (!live.current || context?.state !== "running" || performance.now() < quietUntil) return;
-    effects[sound](votes);
+    effects[sound](n);
   }, []);
 
   useEffect(() => {
@@ -67,7 +78,7 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
     if (before.current?.phase === "listen" || view.phase === "listen") hush(TAIL_MS);
     const sound = soundFor(before.current, view);
     before.current = view;
-    if (sound) play(sound, view.reveal?.cards.at(-1)?.votes.length ?? 0);
+    if (sound) play(sound, sound === "lock" ? view.players.filter((p) => p.done).length : view.reveal?.cards.at(-1)?.votes.length ?? 0);
   }, [view, play]);
 
   const phase = view?.phase;
@@ -76,7 +87,7 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
     if (endsAt === null || everyoneDone || !phase || !["write", "pick", "vote"].includes(phase)) return;
     const timers = [5, 4, 3, 2, 1].flatMap((s) => {
       const wait = endsAt - s * 1000 - performance.now();
-      return wait > 0 ? [setTimeout(() => play("tick"), wait)] : [];
+      return wait > 0 ? [setTimeout(() => play("tick", s), wait)] : [];
     });
     return () => timers.forEach(clearTimeout);
   }, [endsAt, phase, everyoneDone, play]);

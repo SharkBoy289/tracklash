@@ -15,7 +15,9 @@ const listen = (n: number) => view({ phase: "listen", playing: { title: "t", art
 describe("sounds", () => {
   it("marks arrivals, locked picks, reveals and the win", () => {
     expect(soundFor(view({}), view({ players: [player("a"), player("b")] }))).toBe("join");
-    expect(soundFor(view({ phase: "pick" }), view({ phase: "pick", players: [player("a", true)] }))).toBe("lock");
+    expect(soundFor(view({ phase: "pick" }), view({ phase: "pick", players: [player("a", true), player("b")] }))).toBe("lock");
+    expect(soundFor(view({ phase: "pick" }), view({ phase: "pick", players: [player("a", true)] }))).toBe("allin");
+    expect(soundFor(reveal(card()), view({ phase: "scores" }))).toBe("race");
     expect(soundFor(view({ phase: "vote" }), reveal(card()))).toBe("reveal");
     expect(soundFor(reveal(card()), reveal(card(), card({ sweep: true })))).toBe("sweep");
     expect(soundFor(view({ phase: "scores" }), view({ phase: "winner" }))).toBe("win");
@@ -44,6 +46,13 @@ describe("captions", () => {
     const { settings } = view({});
     expect(rules(settings).join(" ")).toContain("counts triple");
     expect(rules({ ...settings, mode: "player_prompts" }).join(" ")).toContain("guess who wrote");
+  });
+  it("notice a tie and a lone vote", () => {
+    const second = { number: 2, total: 4, text: "x", multiplier: 1, final: false, byPlayer: false };
+    const vote = { name: "b", rank: 1, double: false };
+    const last = (...cards: RevealCard[]) => captionFor(view({ round: second, phase: "reveal", reveal: { kind: "votes", cards, hidden: 0, author: null } }));
+    expect(last(card(), card())).toContain("A tie");
+    expect(last(card({ points: 0 }), card({ votes: [vote] }))).toContain("One vote");
   });
   it("fit the moment and never give away an unplayed detail", () => {
     expect(captionFor(listen(1))).not.toBe(captionFor(listen(2)));

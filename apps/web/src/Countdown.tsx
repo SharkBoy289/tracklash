@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export function Countdown({ endsAt }: { endsAt: number | null }) {
+export function useSecondsLeft(endsAt: number | null): number | null {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (endsAt === null) return;
@@ -8,8 +8,12 @@ export function Countdown({ endsAt }: { endsAt: number | null }) {
     return () => clearInterval(timer);
   }, [endsAt]);
   if (endsAt === null) return null;
-  const left = Math.max(0, Math.ceil((endsAt - Math.max(now, performance.now())) / 1000));
-  return <span className={`countdown ${left <= 10 ? "hurry" : ""}`} role="timer" aria-label={`${left} seconds left`}>{left}</span>;
+  return Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+export function Countdown({ endsAt }: { endsAt: number | null }) {
+  const left = useSecondsLeft(endsAt);
+  if (left === null) return null;
+  return <span className={`countdown ${left <= 10 ? "hurry" : ""}`} role="timer" aria-label={`${left} seconds left`}><span key={left} className={left <= 5 ? "beat-pop" : ""}>{left}</span></span>;
 }
 
 /** Drains over the phase. The key restarts it for every new song or step. */

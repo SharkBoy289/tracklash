@@ -1,6 +1,7 @@
 import type { Reply, RoomView, SearchHit } from "@tracklash/protocol";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Art, Countdown } from "./Countdown.tsx";
+import { nameAt } from "./sounds.ts";
 import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
@@ -150,6 +151,29 @@ function Ballot({ view, socket, run }: { view: RoomView; socket: RoomSocket; run
   );
 }
 
+/** Your own card gets a moment on your phone, just after your name lands on the TV. */
+function MyReveal({ view }: { view: RoomView }) {
+  const { reveal, players, you } = view;
+  const card = reveal?.cards.at(-1);
+  const mine = card !== undefined && you!.role === "player" && card.pickedBy === you!.name;
+  const at = card ? nameAt(card.votes.length) : 0;
+  useEffect(() => {
+    if (!mine) return;
+    const timer = setTimeout(() => navigator.vibrate?.(60), at * 1000);
+    return () => clearTimeout(timer);
+  }, [mine, at]);
+  if (!mine) return null;
+  const voters = card.votes.map((v) => v.name);
+  const line = reveal!.kind === "walkover" ? "The only song in. That counts." : card.sweep ? "Everyone. Literally everyone." : card.points === 0 ? "The TV loved it." : voters.length ? `Thank ${voters.join(", ")}.` : "The audience is with you.";
+  return (
+    <div className={`yours c${players.findIndex((p) => p.id === you!.id)}`} data-testid="yours" style={{ animationDelay: `${at}s` }}>
+      <p className="big">That was you.</p>
+      <p className="score">+{card.points}</p>
+      <p>{line}</p>
+    </div>
+  );
+}
+
 export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: number | null; socket: RoomSocket }) {
   const [error, setError] = useState<string | null>(null);
   const you = view.you!;
@@ -192,7 +216,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
         : <PickSong key={round!.number} socket={socket} run={run} />)}
       {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{vipButton("Next song", "player:next")}</>}
       {phase === "vote" && <Ballot key={round!.number} view={view} socket={socket} run={run} />}
-      {phase === "reveal" && <><h1>Look at the TV</h1>{vipButton("Next", "player:next")}</>}
+      {phase === "reveal" && <><h1>Look at the TV</h1><MyReveal key={view.reveal?.cards.length} view={view} />{vipButton("Next", "player:next")}</>}
       {phase === "scores" && <>{player && <><h1>{view.players.find((p) => p.id === you.id)?.score} points</h1><p className="big">You're #{rank}</p></>}{vipButton("Next round", "player:next")}</>}
       {you.isVip && phase !== "winner" && <HostControls view={view} socket={socket} />}
       {phase === "winner" && (

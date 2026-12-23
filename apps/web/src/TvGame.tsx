@@ -1,16 +1,19 @@
 import type { RevealCard, RoomView } from "@tracklash/protocol";
 import { Confetti } from "./Confetti.tsx";
-import { captionFor } from "./show.ts";
-import { pointsAt } from "./sounds.ts";
-import { Art, Countdown, Progress } from "./Countdown.tsx";
+import { useEffect, useState } from "react";
+import { Board } from "./Board.tsx";
+import { Art, Countdown, Progress, useSecondsLeft } from "./Countdown.tsx";
+import { AllIn, RoundCard, Takeover, Words } from "./Moments.tsx";
+import { captionFor, everyoneIn } from "./show.ts";
+import { nameAt, pointsAt } from "./sounds.ts";
 
 const MEDALS = ["", "🥇", "🥈", "🥉"];
 
-function Seats({ view }: { view: RoomView }) {
+function Seats({ view, hurry }: { view: RoomView; hurry: boolean }) {
   return (
     <ul className="chips">
       {view.players.map((p, i) => !p.removed && (
-        <li key={p.id} className={`chip c${i} ${p.done ? "done" : ""} ${p.connected ? "" : "away"}`}>{p.done && "✓ "}{p.name}</li>
+        <li key={p.id} className={`chip c${i} ${p.done ? "done" : ""} ${p.connected ? "" : "away"} ${hurry && !p.done ? "nervous" : ""}`}>{p.done && "✓ "}{p.name}</li>
       ))}
     </ul>
   );
@@ -29,6 +32,7 @@ function Reveal({ view }: { view: RoomView }) {
   const reveal = view.reveal!;
   if (reveal.kind === "no_picks") return <div className="stage"><h1 className="headline">Nobody? Really?</h1><p className="big">No songs, no points. On we go.</p></div>;
   const card = reveal.cards.at(-1)!;
+  const seat = view.players.findIndex((p) => p.name === card.pickedBy);
   return (
     <div className="stage" key={reveal.cards.length}>
       <div className="reveal-card" data-testid="reveal-card">
@@ -36,33 +40,35 @@ function Reveal({ view }: { view: RoomView }) {
         <div>
           <h1>{card.title}</h1>
           <p className="big">{card.artist}</p>
-          <p className="picker">picked by <b>{card.pickedBy}</b></p>
+          <p className="picker">picked by <b className={`c${seat}`}><span style={{ animationDelay: `${nameAt(card.votes.length)}s` }}>{card.pickedBy}</span><i style={{ animationDelay: `${nameAt(card.votes.length)}s` }} /></b></p>
           {reveal.kind === "walkover" ? <p>The only song in. Wins by default.</p> : <Votes card={card} />}
           <p className="points" style={{ animationDelay: `${pointsAt(card.votes.length)}s` }}>+{card.points}{card.sweep && <span className="sweep">TRACKLASH!</span>}</p>
         </div>
       </div>
       {reveal.author && (
-        <p className="big">{reveal.author.name} wrote that prompt. {reveal.author.guessedBy.length ? `${reveal.author.guessedBy.join(", ")} knew it (+50)` : "Nobody guessed it."}</p>
+        <p className="big author" style={{ animationDelay: `${pointsAt(card.votes.length) + (card.sweep ? 2.7 : 1.6)}s` }}>{reveal.author.name} wrote that prompt. {reveal.author.guessedBy.length ? `${reveal.author.guessedBy.join(", ")} knew it (+50)` : "Nobody guessed it."}</p>
       )}
     </div>
   );
 }
 
-function Board({ view }: { view: RoomView }) {
-  const rows = view.players.map((p, i) => ({ ...p, seat: i })).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  return (
-    <ol className={`board ${rows.length > 4 ? "wide" : ""}`} data-testid="scores">
-      {rows.map((p) => <li key={p.id} className={`c${p.seat}`}><span>{p.name}</span><b>{p.score}</b></li>)}
-    </ol>
-  );
-}
-
 export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null }) {
-  const { round, phase, playing } = view;
+  const { round, phase, playing, players } = view;
+  const left = useSecondsLeft(["write", "pick", "vote"].includes(phase) ? endsAt : null);
+  const hurry = left !== null && left <= 10;
+  // Remembers the last scoreboard, so the next one can show who overtook whom.
+  const [lastBoard, setLastBoard] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (phase !== "scores") return;
+    return () => setLastBoard(Object.fromEntries(players.map((p) => [p.id, p.score ?? 0])));
+  }, [phase, players]);
   const vip = view.players.find((p) => p.isVip)?.name ?? "the VIP";
   const caption = captionFor(view);
   const waiting = view.players.filter((p) => !p.removed && !p.done);
-  const callout = waiting.length > 0 && waiting.length <= 2 ? `Waiting for ${waiting.map((p) => p.name).join(" and ")}` : "";
+  const callout = waiting.length === 0 || waiting.length > 2 ? ""
+    : waiting.every((p) => !p.connected) ? `Waiting for ${waiting.map((p) => `${p.name}'s phone`).join(" and ")}`
+    : hurry ? `${waiting.map((p) => p.name).join(" and ")}, no pressure. Some pressure.`
+    : `Waiting for ${waiting.map((p) => p.name).join(" and ")}`;
 
   if (phase === "winner") {
     const names = view.champions ?? [];
@@ -90,7 +96,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
       {(phase === "prompt" || phase === "pick") && (
         <div className="stage">
           {round!.byPlayer && <p className="big">One of you wrote this…</p>}
-          <h1 className={`prompt ${round!.text.length > 64 ? "longest" : round!.text.length > 36 ? "long" : ""}`} data-testid="prompt">{round!.text}</h1>
+          <h1 className={`prompt ${round!.text.length > 64 ? "longest" : round!.text.length > 36 ? "long" : ""}`} data-testid="prompt">{phase === "prompt" ? <Words text={round!.text} /> : round!.text}</h1>
           {phase === "pick" && <p className="big">Find a song on your phone</p>}
         </div>
       )}
@@ -116,7 +122,10 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
         </div>
       )}
       {phase === "reveal" && <Reveal view={view} />}
-      {phase === "scores" && <div className="stage"><h1 className="headline small">Scores</h1><Board view={view} /></div>}
+      {phase === "scores" && <div className="stage"><h1 className="headline small">Scores</h1><Board view={view} before={round!.number === 1 ? {} : lastBoard} /></div>}
+      {phase === "prompt" && <RoundCard key={round!.number} round={round!} />}
+      {everyoneIn(view) && !view.paused && <AllIn voting={phase === "vote"} />}
+      {phase === "reveal" && view.reveal!.cards.at(-1)?.sweep && <Takeover card={view.reveal!.cards.at(-1)!} />}
 
       {view.paused && (
         <div className="hold" role="status">
@@ -125,8 +134,8 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
         </div>
       )}
       <footer>
-        {["write", "pick", "vote"].includes(phase) && <><Seats view={view} /><span>{callout}</span></>}
-        {caption && <p className="caption" key={caption}>{caption}</p>}
+        {["write", "pick", "vote"].includes(phase) && <><Seats view={view} hurry={hurry} /><span>{callout}</span></>}
+        {caption && <p className="caption" key={caption} style={phase === "reveal" && view.reveal?.cards.length ? { animationDelay: `${nameAt(view.reveal.cards.at(-1)!.votes.length) + 0.35}s` } : undefined}>{caption}</p>}
       </footer>
     </main>
   );

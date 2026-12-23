@@ -43,6 +43,7 @@ export interface Result {
 
 const GRACE_MS = 1_000;
 const SKIP_CLIP_AFTER_MS = 3_000;
+const AUTHOR_MS = 2_000;
 const MIN_ROUNDS = 3;
 const MAX_LATE_MS = 10_000;
 
@@ -111,11 +112,14 @@ function enterRound(s: RoomState, now: number, round: number): RoomState {
   return { ...next, usedPrompts: [...s.usedPrompts, promptId] };
 }
 
+/** The last card also shows who wrote the prompt, which needs a moment of its own. */
+const lastRevealMs = (s: RoomState) => time(s, "lastReveal") + (currentRound(s.game!).authorId === null ? 0 : AUTHOR_MS);
+
 function enterReveal(s: RoomState, now: number): RoomState {
   const result = scoreRound(s);
   const tally = addToTally(s.game!.tally, result, currentRound(s.game!).final);
   const next = phase(s, now, "reveal", null, { result, tally, shown: Math.min(1, result.entries.length) });
-  return { ...next, deadline: now + time(s, result.entries.length > 1 ? "reveal" : "lastReveal") };
+  return { ...next, deadline: now + (result.entries.length > 1 ? time(s, "reveal") : lastRevealMs(s)) };
 }
 
 const clipLength = (s: RoomState, song: number) =>
@@ -159,7 +163,7 @@ function advance(s: RoomState, now: number): Result {
       const total = game.result!.entries.length;
       if (game.shown < total) {
         const shown = game.shown + 1;
-        return ok(phase(s, now, "reveal", time(s, shown === total ? "lastReveal" : "reveal"), { shown }));
+        return ok(phase(s, now, "reveal", shown === total ? lastRevealMs(s) : time(s, "reveal"), { shown }));
       }
       return ok(phase(s, now, "scores", time(s, "scores")));
     }
@@ -171,7 +175,7 @@ function advance(s: RoomState, now: number): Result {
 }
 
 /** Has this player finished what the phase asks of them? */
-function acted(s: RoomState, id: string): boolean {
+export function acted(s: RoomState, id: string): boolean {
   const game = s.game!;
   if (s.phase === "write") return game.written[id] !== undefined;
   if (s.phase === "pick") return game.picks.some((x) => x.playerId === id);

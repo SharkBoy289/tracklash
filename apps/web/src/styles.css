@@ -161,3 +161,40 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .rules { border-top: 1px solid #ffffff2e; padding-top: 1.25rem; }
 .rules h2 { margin: 0 0 0.6rem; font-size: 1.15rem; color: var(--sun); }
 .rules ol { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; font-size: 1.05rem; }
+
+/* Big moments. Each one rests in its final state, so turning motion off never hides anything but decoration. */
+.shout { font-size: 6.5em; font-weight: 900; font-style: italic; letter-spacing: -0.04em; line-height: 0.95; text-transform: uppercase; }
+.under { font-size: 1.8em; font-weight: 900; margin-top: 0.4em; }
+.beat { position: fixed; inset: 0; z-index: 1; overflow: hidden; display: grid; place-items: center; text-align: center; pointer-events: none; animation: beat 1.15s linear both; }
+.beat > div:last-child { position: relative; transform: rotate(-4deg); }
+@keyframes beat { 0% { opacity: 0; } 1%, 80% { opacity: 1; clip-path: inset(0); } 100% { opacity: 1; clip-path: inset(0 100% 0 0); } }
+.round-card { background: var(--me); color: var(--ink); }
+.round-card .shout { font-size: 8.5em; animation: slam 0.3s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.round-card.last { background: radial-gradient(circle at center, #4a2f80 0 22%, #0d0719 60%); color: var(--sun); }
+.word { display: inline-block; animation: word 0.18s ease-out both; }
+@keyframes word { from { transform: scale(1.3); opacity: 0; } }
+.takeover { background: var(--hot); animation-duration: 1.6s; }
+.takeover .shout { font-size: 15vw; white-space: nowrap; text-shadow: 0.05em 0.05em 0 var(--ink); animation: smash 0.55s both; }
+.takeover .under { color: var(--ink); }
+.takeover .confetti { position: absolute; }
+@keyframes smash { 0% { transform: scale(2.2); } 40% { transform: scale(1); } 50% { transform: translate(-12px, 8px); } 60% { transform: translate(12px, -8px); } 72% { transform: translate(-8px, -6px); } 85% { transform: translate(6px, 4px); } 100% { transform: none; } }
+.all-in { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; }
+.all-in .shout { padding: 0.15em 0.4em; background: var(--sun); color: var(--ink); transform: rotate(-5deg); animation: stamp 0.2s ease-out; }
+@keyframes stamp { from { transform: rotate(-5deg) scale(2); opacity: 0; } }
+.tv .chip.done { animation: hop 0.3s ease-out; } @keyframes hop { 40% { transform: translateY(-16px) scale(1.1); } }
+.tv .chip.nervous { opacity: 0.75; animation: wobble 0.6s ease-in-out infinite; } @keyframes wobble { 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+.countdown, .countdown span { display: inline-block; } .countdown { transition: transform 0.3s; transform-origin: right center; } .countdown.hurry { transform: scale(1.25); }
+.beat-pop { animation: tick 0.22s ease-out; } @keyframes tick { 50% { transform: scale(1.35); } }
+.picker b { position: relative; display: inline-block; min-width: 5em; color: var(--me); }
+.picker b span { display: inline-block; transform-origin: left; animation: name 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) both; } @keyframes name { from { transform: scale(1.6); opacity: 0; } }
+.picker b i { position: absolute; inset: 0.1em 0; border-radius: 0.2em; background: #ffffff2e; opacity: 0; animation: tape 0.18s ease-in both; } @keyframes tape { from { opacity: 1; } to { opacity: 0; transform: translateX(60%) rotate(8deg); } }
+.author { animation: pop 0.3s both; }
+.board li { position: relative; gap: 0.6em; } .board li span { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .board b { font-variant-numeric: tabular-nums; }
+.gain { font-style: normal; opacity: 0.75; animation: pop 0.3s 0.5s both; }
+.yours { display: grid; gap: 0.4rem; justify-items: center; text-align: center; padding: 1.5rem 1rem; border-radius: 1rem; background: var(--me); color: var(--ink); font-weight: 800; animation: pop 0.25s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+.yours .score { font-size: 5rem; font-weight: 900; line-height: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .beat { display: none; }
+  .word, .all-in .shout, .tv .chip, .tv .chip.nervous, .beat-pop, .picker b span, .picker b i, .author, .gain, .yours { animation: none; }
+  .countdown { transition: none; }
+}

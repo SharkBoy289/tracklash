@@ -32,10 +32,15 @@ export function captionFor(view: RoomView): string | null {
   const step = n * 3 + reveal.cards.length;
   if (card.sweep) return lineFor("sweep", code, step);
   if (reveal.kind === "votes" && card.points === 0) return lineFor("silence", code, step);
+  if (reveal.kind === "votes" && reveal.hidden === 0 && reveal.cards.at(-2)?.points === card.points) return "A tie. Awkward for everyone.";
+  if (reveal.kind === "votes" && card.votes.length === 1) return "One vote. That's a fan club.";
   return lineFor("reveal", code, step);
 }
 
-export type Sound = "join" | "lock" | "prompt" | "reveal" | "sweep" | "win";
+export type Sound = "join" | "lock" | "prompt" | "reveal" | "sweep" | "win" | "allin" | "race";
+
+/** Everybody has done what this phase asks of them, so it is about to end. */
+export const everyoneIn = ({ phase, players }: RoomView) => ["write", "pick", "vote"].includes(phase) && players.every((p) => p.done || p.removed);
 
 /** Which sound a change on the TV deserves, if any. The speaker itself refuses to play near a song. */
 export function soundFor(before: RoomView | null, now: RoomView): Sound | null {
@@ -43,10 +48,12 @@ export function soundFor(before: RoomView | null, now: RoomView): Sound | null {
   if (now.phase !== before.phase) {
     if (now.phase === "prompt") return "prompt";
     if (now.phase === "winner") return "win";
+    if (now.phase === "scores") return "race";
   }
   if (now.phase === "reveal" && now.reveal!.cards.length > (before.reveal?.cards.length ?? 0)) return now.reveal!.cards.at(-1)!.sweep ? "sweep" : "reveal";
   if (now.phase !== before.phase) return null;
   if (now.phase === "lobby") return now.players.length > before.players.length ? "join" : null;
   const done = (v: RoomView) => v.players.filter((p) => p.done).length;
-  return done(now) > done(before) ? "lock" : null;
+  if (done(now) <= done(before)) return null;
+  return everyoneIn(now) ? "allin" : "lock";
 }
