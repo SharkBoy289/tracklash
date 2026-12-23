@@ -137,6 +137,13 @@ export class HostMusic implements MusicProvider {
     this.connection().useDevice(output);
     this.output = output;
   }
+  get speaker() {
+    return this.output;
+  }
+  /** After a restart. The device may be gone by now, which then shows up as "no sound". */
+  restoreOutput(output: { id: string; name: string }): void {
+    if (this.live && this.spotify) this.setOutput(output);
+  }
   async disconnect(): Promise<void> {
     this.live = false;
     this.output = null;

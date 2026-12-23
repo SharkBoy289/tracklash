@@ -172,7 +172,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
         {["write", "pick", "vote"].includes(phase) && <Countdown endsAt={endsAt} />}
       </header>
       {view.paused && (
-        <p className="paused" role="status">{view.paused === "music" ? "The music stopped working. Check the sound on the TV." : "Paused"}{!you.isVip && ` ${view.players.find((p) => p.isVip)?.name} can continue.`}</p>
+        <p className="paused" role="status">{view.paused === "music" ? "The music stopped working. Check the sound on the TV." : view.paused === "restart" ? "The game had a hiccup. Nothing is lost." : "Paused"}{!you.isVip && ` ${view.players.find((p) => p.isVip)?.name} can continue.`}</p>
       )}
       {round && ["prompt", "pick", "listen", "vote"].includes(phase) && <p className="phone-prompt">{round.text}</p>}
       {/* Above the content: on a phone, the bottom of the page is under the keyboard. */}

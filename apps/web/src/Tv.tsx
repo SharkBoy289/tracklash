@@ -5,6 +5,7 @@ import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { errorText } from "./messages.ts";
 import { useSounds, wakeSounds } from "./sounds.ts";
 import { TvGame } from "./TvGame.tsx";
+import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
 
 /** Phones can't open 127.0.0.1, so on a laptop we point them at its Wi-Fi address. */
@@ -17,6 +18,7 @@ async function joinOrigin(): Promise<string> {
 
 export function Tv() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
+  useAwake();
   const music = useHostMusic();
   const effects = useSounds(view, endsAt);
   const [error, setError] = useState<string | null>(null);

@@ -1,4 +1,5 @@
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prompts } from "@tracklash/content";
 import { createApp, lanAddress } from "./app.ts";
@@ -9,10 +10,11 @@ import { HostMusic } from "./host-music.ts";
 // SPOTIFY=fake never reads the saved login, so tests can't touch the host's account.
 const fakeOnly = process.env.SPOTIFY === "fake";
 if (!fakeOnly && process.env.NODE_ENV === "production") throw new Error("The host login only works on the host's own computer for now (Phase 5). Use SPOTIFY=fake.");
+const dataDir = process.env.TRACKLASH_DATA ?? fileURLToPath(new URL("../../../.data", import.meta.url));
 const music = fakeOnly
   ? new FakeSpotify()
   : await HostMusic.open({
-      dataDir: process.env.TRACKLASH_DATA ?? fileURLToPath(new URL("../../../.data", import.meta.url)),
+      dataDir,
       redirectUri: process.env.SPOTIFY_REDIRECT_URI,
     });
 const testClock = process.env.TRACKLASH_TEST_CLOCK === "1" ? new SkippableClock() : null;
@@ -25,12 +27,15 @@ const { app, close } = await createApp({
   clock: testClock ?? realClock,
   webRoot: fileURLToPath(new URL("../../web/dist", import.meta.url)),
   publicUrl: process.env.PUBLIC_URL,
+  // One file per port, so two copies of the game never overwrite each other. Port 0 is a throwaway test server.
+  savePath: port === 0 ? undefined : join(dataDir, `rooms-${port}.json`),
 });
 if (testClock) {
   app.post<{ Params: { ms: string } }>("/test/advance/:ms", async (req) => {
     testClock.advance(Number(req.params.ms) || 0);
     return { ok: true };
   });
+  app.post("/test/crash", async () => void process.kill(process.pid, "SIGKILL"));
 }
 await app.listen({ port, host: testClock ? "127.0.0.1" : "0.0.0.0" });
 const bound = (app.server.address() as AddressInfo).port;

@@ -58,8 +58,8 @@ export interface RoomView {
   /** Time left when this was sent. Sent as a duration so phone clocks don't matter. */
   endsInMs: number | null;
   phaseMs: number | null;
-  /** "music" means songs stopped playing, so the show waits for the host to fix the sound. */
-  paused: "vip" | "music" | null;
+  /** "music" means songs stopped playing, so the show waits for the host to fix the sound. "restart": the server came back mid-game. */
+  paused: "vip" | "music" | "restart" | null;
   settings: Settings;
   players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; done: boolean; score: number | null }[];
   audienceCount: number;

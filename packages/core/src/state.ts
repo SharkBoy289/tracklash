@@ -103,8 +103,8 @@ export interface RoomState {
   phaseStartedAt: number;
   /** When this phase ends by itself, or null if it waits for people. */
   deadline: number | null;
-  /** Set while the show is on hold. `deadline` is null meanwhile. */
-  paused: { reason: "vip" | "music"; elapsedMs: number; leftMs: number } | null;
+  /** Set while the show is on hold. `deadline` is null meanwhile. "restart": the server came back mid-game. */
+  paused: { reason: "vip" | "music" | "restart"; elapsedMs: number; leftMs: number } | null;
   /** Join order. */
   members: Member[];
   vipId: string | null;
@@ -125,6 +125,15 @@ export const initialRoom = (): RoomState => ({
   game: null,
   usedPrompts: [],
 });
+
+/**
+ * A saved room after the server came back. Everyone is away until their screen reconnects, with a fresh seat hold,
+ * and a running show waits for the VIP. Times are shifted because the new clock may not match the old one.
+ */
+export function wake(s: RoomState, savedAt: number, now: number): RoomState {
+  const paused = s.deadline === null ? s.paused : { reason: "restart" as const, elapsedMs: Math.max(0, savedAt - s.phaseStartedAt), leftMs: Math.max(0, s.deadline - savedAt) };
+  return { ...s, phaseStartedAt: now, deadline: null, paused, members: s.members.map((m) => ({ ...m, disconnectedAt: now })) };
+}
 
 export const players = (s: RoomState) => s.members.filter((m) => m.role === "player");
 export const audience = (s: RoomState) => s.members.filter((m) => m.role === "audience");

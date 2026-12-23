@@ -15,7 +15,8 @@ import { hostRoutes } from "./host-routes.ts";
 import { Jukebox } from "./jukebox.ts";
 import { LinkProblem } from "./links.ts";
 import { TV, type Connection, type Room } from "./room.ts";
-import { Rooms } from "./rooms.ts";
+import { EMPTY_ROOM_MS, Rooms } from "./rooms.ts";
+import { SaveFile } from "./save-file.ts";
 import { BoundedRateLimiter, sanitizeUserText, TokenBucket } from "./vendor/matah.ts";
 
 export interface AppOptions {
@@ -26,6 +27,8 @@ export interface AppOptions {
   /** Folder with the built web app; omitted in tests and dev. */
   webRoot?: string;
   publicUrl?: string;
+  /** Where open rooms are kept so a restart doesn't end them. Omitted: rooms live in memory only. */
+  savePath?: string;
 }
 
 /** The address phones on the same Wi-Fi can reach. Skips VPN-style ranges. */
@@ -39,12 +42,24 @@ export async function createApp(options: AppOptions) {
   const clock = options.clock ?? realClock;
   const rng = options.rng ?? seededRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
   const jukebox = new Jukebox(options.music, () => clock.now());
-  const rooms = new Rooms(clock, rng, jukebox);
   const app = Fastify({ logger: false });
+  const host = options.music instanceof HostMusic ? options.music : null;
+  const file: SaveFile | null = options.savePath
+    ? new SaveFile(options.savePath, () => ({ savedAt: clock.now(), rooms: rooms.save(), output: host?.speaker ?? null }))
+    : null;
+  const rooms: Rooms = new Rooms(clock, rng, jukebox, () => file?.changed());
+  const saved = options.savePath ? SaveFile.read(options.savePath) : null;
+  if (saved && clock.now() - saved.savedAt < EMPTY_ROOM_MS) {
+    const cutOff = rooms.restore(saved.rooms, saved.savedAt);
+    if (saved.output) host?.restoreOutput(saved.output);
+    // The speaker doesn't know the server went away, so it may still be playing. Only once this server really runs:
+    // a second copy started by mistake must not silence the first.
+    if (cutOff) app.addHook("onListen", async () => void jukebox.pause().catch((e) => console.error("pause failed", e)));
+  }
 
   app.get("/healthz", async () => ({ ok: true, rooms: rooms.size, music: options.music.name }));
   app.get("/api/config", async () => ({ publicUrl: options.publicUrl ?? null, lanAddress: lanAddress(), music: options.music.name }));
-  if (options.music instanceof HostMusic) hostRoutes(app, options.music, jukebox);
+  if (host) hostRoutes(app, host, jukebox);
   if (options.webRoot && existsSync(options.webRoot)) {
     await app.register(fastifyStatic, { root: options.webRoot });
     app.setNotFoundHandler((req, reply) =>
@@ -148,7 +163,11 @@ export async function createApp(options: AppOptions) {
     socket.on("player:next", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "next", id })));
     socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
     socket.on("player:pause", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "pause", id })));
-    socket.on("player:resume_show", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "resume", id })));
+    socket.on("player:resume_show", (ack) => {
+      if (!guarded(ack, false)) return;
+      if (seat && !jukebox.claim(seat.room)) return refuse(ack, "music_busy");
+      act(ack, (id) => ({ type: "resume", id }));
+    });
     socket.on("player:kick", parsed(kickRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "kick", id, targetId: req.id }))));
     socket.on("player:settings", parsed(settingsRequest, (settings, ack: Ack<null>) => act(ack, (id) => ({ type: "settings", id, settings }))));
     socket.on("player:vote", parsed(voteRequest, ({ songs }, ack: Ack<null>) => act(ack, (id) => ({ type: "vote", id, songs }))));
@@ -180,12 +199,18 @@ export async function createApp(options: AppOptions) {
     socket.on("disconnect", leave);
   });
 
+  let closing: Promise<void> | null = null;
   return {
     app,
-    async close() {
-      rooms.close();
-      await io.close();
-      await app.close();
-    },
+    /** Ctrl+C can arrive twice. A second run would save the rooms after they are gone. */
+    close: () => (closing ??= shutDown()),
   };
+  async function shutDown() {
+    // Don't leave a song playing after the game is gone.
+    if (rooms.inSong) await Promise.race([jukebox.pause().catch(() => {}), new Promise((r) => setTimeout(r, 2_000))]);
+    file?.flush();
+    rooms.close(file !== null);
+    await io.close();
+    await app.close();
+  }
 }

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -113,6 +113,38 @@ describe("connecting the host's Spotify", () => {
       expect((await stat(join(dataDir, file))).mode & 0o077, `${file} is private`).toBe(0);
       expect(await readFile(join(dataDir, file), "utf8")).not.toContain("secret-");
     }
+  });
+
+  it("after a crash mid-song, silences the speaker and still knows which one it was", async () => {
+    const savePath = join(dataDir, "rooms.json");
+    await connect();
+    await h.close();
+    h = await startServer(music, savePath);
+    expect((await post("/output", { id: "tv", name: "Living Room" })).status).toBe(200);
+    const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
+    await phones[0]!.emitWithAck("player:start");
+    await reach("pick", tv);
+    for (const [i, p] of phones.entries()) {
+      const found = await p.emitWithAck("player:search", { query: `tune ${i}` });
+      if (found.ok) await p.emitWithAck("player:pick", { uri: found.data[0]!.uri });
+    }
+    await reach("listen", tv);
+    await vi.waitFor(() => {
+      if (!spotify.state.playing) h.clock.advance(500);
+      expect(spotify.state.playing).not.toBeNull();
+    });
+    const left = await vi.waitFor(async () => {
+      const text = await readFile(savePath, "utf8");
+      expect(JSON.parse(text).rooms[0].state.game.listen.stage).toBe("clip");
+      return text;
+    });
+    await writeFile(`${savePath}.crash`, left);
+
+    const again = await HostMusic.open({ dataDir, fetch: spotify.fetcher, redirectUri });
+    const second = await startServer(again, `${savePath}.crash`);
+    await vi.waitFor(() => expect(spotify.state.playing).toBeNull());
+    expect(await again.status()).toMatchObject({ connected: true, output: { id: "tv", name: "Living Room" } });
+    await second.close();
   });
 
   it("goes back to the TV page with an error when the login fails", async () => {

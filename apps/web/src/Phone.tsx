@@ -1,33 +1,12 @@
 import type { RoomView, Session } from "@tracklash/protocol";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
+import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
 
 const linkCode = (new URLSearchParams(location.search).get("code") ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
-
-/** Keeps the screen on while seated. Browsers only allow it on HTTPS, so on home Wi-Fi it quietly does nothing. */
-function useWakeLock(active: boolean) {
-  useEffect(() => {
-    if (!active || !navigator.wakeLock) return;
-    let lock: WakeLockSentinel | null = null;
-    let stopped = false;
-    const acquire = async () => {
-      if (document.visibilityState !== "visible") return;
-      const next = await navigator.wakeLock.request("screen").catch(() => null);
-      if (stopped) void next?.release();
-      else lock = next;
-    };
-    void acquire();
-    document.addEventListener("visibilitychange", acquire);
-    return () => {
-      stopped = true;
-      document.removeEventListener("visibilitychange", acquire);
-      void lock?.release();
-    };
-  }, [active]);
-}
 
 function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: RoomView["settings"]) => void }) {
   const s = view.settings;
@@ -58,7 +37,7 @@ export function Phone() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const you = view?.you;
-  useWakeLock(Boolean(you) && status === "live");
+  useAwake(Boolean(you) && status === "live");
 
   const join = async (e: FormEvent) => {
     e.preventDefault();

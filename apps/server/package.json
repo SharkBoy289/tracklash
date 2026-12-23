@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts"
+    "start": "tsx src/keep-running.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

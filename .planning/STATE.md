@@ -96,4 +96,5 @@ Real Spotify is wired into the server and the TV page (#25). No real Spotify acc
 Host controls from Phase 8 are built (#27): pause, don't wait, remove a player, end the game, and stop when the sound breaks.
 Party feel from Phase 9 is built (#29): host captions, sound effects, reveal and winner moments, play again with the same players.
 Picking by pasted Spotify link from Phase 6 is built (#31). The rest of the bake-off (Android share, Connect for regulars) needs a public HTTPS address first.
+A game survives a server crash or restart (#33): rooms are saved in `.data/rooms-<port>.json`, and `pnpm play` starts itself again after a crash. This also covers part of Phase 5 (a deploy never wipes a game).
 Next: the owner connects Spotify and plays; then deploy (Phase 5) or, for a game night at home, polish.

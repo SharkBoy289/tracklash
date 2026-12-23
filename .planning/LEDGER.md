@@ -61,3 +61,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Host captions (45 lines) and the effects themselves | Claude wrote them; **owner has not seen or heard them** | Taste call |
 | Pick by pasted link (#31): songs, share messages, podcasts, playlists, other services, unplayable songs | **Verified** against a pretend Spotify and in a browser test | **Not tried on a real phone.** Real `spotify.link` short links are untested |
 | The Paste button shows only on HTTPS | **Claude's knowledge of browser rules**; seen working on 127.0.0.1 only | On home Wi-Fi people paste with the phone keyboard |
+| A game survives a crash (#33): room, seats, picks and scores come back, and the song stops | **Verified** by killing the real server process in a browser test, and with a pretend Spotify | Not tried with real Spotify or real phones. A crash can lose the last 0.1 s |
+| The TV's screen stays on during a game | The request to the browser is **verified**; the screen actually staying on is **assumed** | A closed lid still puts the laptop to sleep |

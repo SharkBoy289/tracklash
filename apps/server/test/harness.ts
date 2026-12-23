@@ -31,10 +31,10 @@ class FakeClock implements Clock {
 }
 
 export type Client = Socket<ServerEvents, ClientEvents> & { view?: RoomView; raw: string[]; notices: string[] };
-export async function startServer(music: MusicProvider = new FakeSpotify()) {
+export async function startServer(music: MusicProvider = new FakeSpotify(), savePath?: string) {
   const clock = new FakeClock();
   const clients: Client[] = [];
-  const server = await createApp({ music, prompts, clock, rng: seededRng(1) });
+  const server = await createApp({ music, prompts, clock, rng: seededRng(1), savePath });
   await server.app.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${(server.app.server.address() as AddressInfo).port}`;
 
@@ -66,6 +66,8 @@ async function joinAs(code: string, name: string) {
 
   return {
     clock, url, connect, openTv, joinAs, inject: server.app.inject.bind(server.app),
+    /** Stops the server while the phones are still holding on. */
+    stop: () => server.close(),
     async close() {
       clients.forEach((c) => c.disconnect());
       await server.close();

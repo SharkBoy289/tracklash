@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { initialRoom, nextDeadline, reduce, type RoomError, type RoomEvent, type RoomState } from "@tracklash/core";
+import { initialRoom, nextDeadline, wake, reduce, type RoomError, type RoomEvent, type RoomState } from "@tracklash/core";
 import { MAX_NAME_LENGTH, type RoomView, type Session } from "@tracklash/protocol";
 import type { Clock } from "./clock.ts";
 import type { Jukebox } from "./jukebox.ts";
@@ -16,6 +16,13 @@ export interface Connection {
   ended(): void;
 }
 
+/** A room on disk. Seats are kept only as hashes, so the file can't be used to take one. */
+export interface SavedRoom {
+  code: string;
+  state: RoomState;
+  seats: [id: string, tokenHash: string][];
+}
+
 const hash = (token: string) => createHash("sha256").update(token).digest();
 
 /** Imperative shell around the pure rules: seats, tokens, timers and broadcasting for one room. */
@@ -29,8 +36,25 @@ export class Room {
   /** When the last screen left, or null while anyone is connected. */
   emptySince: number | null;
 
-  constructor(readonly code: string, private clock: Clock, private jukebox: Jukebox) {
+  constructor(readonly code: string, private clock: Clock, private jukebox: Jukebox, private changed: () => void = () => {}) {
     this.emptySince = clock.now();
+  }
+
+  save(): SavedRoom {
+    return { code: this.code, state: this.state, seats: [...this.tokens].map(([id, h]) => [id, h.toString("hex")]) };
+  }
+  /** Puts a saved game back. Throws if the save doesn't make sense, before anything has happened. */
+  restore(saved: SavedRoom, savedAt: number): void {
+    const state = wake(saved.state, savedAt, this.clock.now());
+    for (const key of Object.keys(initialRoom())) if (!(key in saved.state)) throw new Error(`missing ${key}`);
+    viewFor(state, this.code, TV, this.clock.now());
+    this.state = state;
+    this.tokens = new Map(saved.seats.map(([id, h]) => [id, Buffer.from(h, "hex")]));
+    this.schedule();
+  }
+  /** True while a song is, or should be, coming out of the speakers. */
+  get inSong(): boolean {
+    return this.state.phase === "listen" && this.state.game?.listen.stage === "clip" && this.state.paused === null;
   }
 
   openTv(connection: Connection): Session {
@@ -90,16 +114,18 @@ export class Room {
     this.broadcast();
   }
 
-  close(): void {
+  /** "ended" makes every screen forget its seat, so it is not sent when the room will be back. */
+  close(willReturn = false): void {
     this.closed = true;
     this.cancelTimer?.();
-    for (const c of this.connections.values()) c.ended();
+    if (!willReturn) for (const c of this.connections.values()) c.ended();
     this.connections.clear();
   }
 
   private issue(id: string): Session {
     const token = randomBytes(32).toString("base64url");
     this.tokens.set(id, hash(token));
+    this.changed();
     return { code: this.code, token };
   }
 
@@ -129,16 +155,21 @@ export class Room {
         });
       }
     }
+    this.changed();
+    this.schedule();
+    return undefined;
+  }
+
+  private schedule(): void {
     this.cancelTimer?.();
     this.cancelTimer = null;
-    const deadline = nextDeadline(state);
+    const deadline = nextDeadline(this.state);
     if (deadline !== null) {
       this.cancelTimer = this.clock.after(Math.max(0, deadline - this.clock.now()), () => {
         this.apply({ type: "tick" });
         this.broadcast();
       });
     }
-    return undefined;
   }
 
   private broadcast(): void {

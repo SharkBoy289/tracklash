@@ -58,3 +58,15 @@ test("clear messages for a wrong code and a taken name", async ({ browser, serve
   await phone.getByRole("button", { name: "Join" }).click();
   await expect(phone.getByRole("alert")).toContainText("already has that name");
 });
+
+test("the TV asks the computer to keep the screen on", async ({ browser, serverUrl }) => {
+  const tv = await (await browser.newContext()).newPage();
+  await tv.addInitScript(() => {
+    navigator.wakeLock.request = async (type) => {
+      document.documentElement.dataset.awake = type;
+      return { released: false, release: async () => {} } as WakeLockSentinel;
+    };
+  });
+  await tv.goto(`${serverUrl}/tv`);
+  await expect(tv.locator("html")).toHaveAttribute("data-awake", "screen");
+});
