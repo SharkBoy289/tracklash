@@ -15,7 +15,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "pnpm build && playwright test",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test",
+    "status": "tsx scripts/status.ts",
+    "stale": "tsx scripts/stale.ts",
+    "check": "tsx scripts/check.ts",
+    "ship": "tsx scripts/ship.ts",
+    "claim": "tsx scripts/claim.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
