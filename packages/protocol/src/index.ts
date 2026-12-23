@@ -1,0 +1,135 @@
+import { z } from "zod";
+import type { Phase, Role, RoomError, RoundResult, Settings } from "@tracklash/core";
+
+export const roomCode = z.string().trim().toUpperCase().regex(/^[A-Z]{4}$/);
+const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+export const joinRequest = z.object({ code: roomCode, name: z.string().max(200) });
+export const resumeRequest = z.object({ code: roomCode, token });
+export const settingsRequest = z.strictObject({
+  mode: z.enum(["classic", "player_prompts"]),
+  pack: z.enum(["family", "spicy"]),
+  extendedTimers: z.boolean(),
+}) satisfies z.ZodType<Settings>;
+export const searchRequest = z.object({ /** Long enough for a whole pasted share message. */ query: z.string().trim().min(1).max(500) });
+export const pickRequest = z.object({ uri: z.string().min(1).max(300) });
+export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
+export const guessRequest = z.object({ authorId: z.string().max(60) });
+export const kickRequest = z.object({ id: z.string().max(60) });
+export const writeRequest = z.object({ text: z.string().max(500) });
+
+export const MAX_NAME_LENGTH = 12;
+export const MAX_PROMPT_LENGTH = 90;
+
+export type ErrorCode =
+  | RoomError | "bad_request" | "room_not_found" | "session_expired" | "slow_down" | "server_full" | "song_not_found" | "music_down" | "music_busy"
+  | "not_a_song" | "not_spotify_link" | "link_failed";
+export type Reply<T> = { ok: true; data: T } | { ok: false; error: ErrorCode };
+export type Ack<T> = (reply: Reply<T>) => void;
+
+export interface Session {
+  code: string;
+  token: string;
+}
+export interface SongCard {
+  title: string;
+  artist: string;
+  artUrl: string | null;
+}
+export interface SearchHit extends SongCard {
+  uri: string;
+  explicit: boolean;
+  /** Explicit songs show up in the family pack but can't be picked. */
+  allowed: boolean;
+}
+
+export interface RevealCard extends SongCard {
+  failed: boolean;
+  pickedBy: string;
+  votes: { name: string; rank: number; double: boolean }[];
+  audienceRank: number | null;
+  sweep: boolean;
+  points: number;
+}
+
+export interface RoomView {
+  code: string;
+  phase: Phase;
+  /** Time left when this was sent. Sent as a duration so phone clocks don't matter. */
+  endsInMs: number | null;
+  phaseMs: number | null;
+  /** "music" means songs stopped playing, so the show waits for the host to fix the sound. */
+  paused: "vip" | "music" | null;
+  settings: Settings;
+  players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; done: boolean; score: number | null }[];
+  audienceCount: number;
+  minPlayers: number;
+  maxPlayers: number;
+  canStart: boolean;
+  round: { number: number; total: number; text: string; multiplier: number; final: boolean; byPlayer: boolean } | null;
+  playing: (SongCard & { number: number; total: number; stage: "card" | "clip" }) | null;
+  /** The ballot, in playing order. A vote sends the index. */
+  songs: SongCard[] | null;
+  reveal: { kind: RoundResult["kind"]; cards: RevealCard[]; hidden: number; author: { name: string; guessedBy: string[] } | null } | null;
+  champions: string[] | null;
+  /** Only sent to phones. */
+  you: You | null;
+}
+export interface You {
+  id: string;
+  name: string;
+  role: Role;
+  isVip: boolean;
+  locked: SongCard | null;
+  wrote: string | null;
+  mySong: number | null;
+  ballot: number[];
+  ballotSize: number;
+  canGuess: boolean;
+  guess: string | null;
+  /** VIP only: enough players are done to stop waiting for the rest. */
+  canHurry: boolean;
+  /** VIP only: who is watching, so they can be removed. */
+  audience: { id: string; name: string }[];
+}
+
+type Request<S extends z.ZodType, T> = (req: z.input<S>, ack: Ack<T>) => void;
+export interface ClientEvents {
+  "tv:create": (ack: Ack<Session>) => void;
+  "tv:resume": Request<typeof resumeRequest, Session>;
+  "player:join": Request<typeof joinRequest, Session>;
+  "player:resume": Request<typeof resumeRequest, Session>;
+  "player:start": (ack: Ack<null>) => void;
+  "player:next": (ack: Ack<null>) => void;
+  "player:again": (ack: Ack<null>) => void;
+  "player:pause": (ack: Ack<null>) => void;
+  "player:resume_show": (ack: Ack<null>) => void;
+  "player:kick": Request<typeof kickRequest, null>;
+  "player:settings": Request<typeof settingsRequest, null>;
+  "player:search": Request<typeof searchRequest, SearchHit[]>;
+  "player:pick": Request<typeof pickRequest, null>;
+  "player:vote": Request<typeof voteRequest, null>;
+  "player:guess": Request<typeof guessRequest, null>;
+  "player:write": Request<typeof writeRequest, null>;
+}
+
+export interface ServerEvents {
+  snapshot: (view: RoomView) => void;
+  /** Another tab or phone took over this seat. */
+  replaced: () => void;
+  /** The VIP took this phone out of the room. */
+  removed: () => void;
+  /** The seat or the room is gone. */
+  ended: () => void;
+}
+
+/** What the TV page on the host's own computer sees about the music. */
+export interface HostMusicStatus {
+  mode: "fake" | "spotify";
+  hasClientId: boolean;
+  connected: boolean;
+  /** Spotify logins stop working at this time at the latest. */
+  reconnectBy: number | null;
+  output: { id: string; name: string } | null;
+  redirectUri: string;
+}

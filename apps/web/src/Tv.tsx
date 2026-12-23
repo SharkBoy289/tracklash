@@ -1,0 +1,107 @@
+import type { Session } from "@tracklash/protocol";
+import QRCode from "qrcode";
+import { useCallback, useEffect, useState } from "react";
+import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
+import { errorText } from "./messages.ts";
+import { useSounds, wakeSounds } from "./sounds.ts";
+import { TvGame } from "./TvGame.tsx";
+import { ask, useRoom } from "./useRoom.ts";
+
+/** Phones can't open 127.0.0.1, so on a laptop we point them at its Wi-Fi address. */
+async function joinOrigin(): Promise<string> {
+  const { publicUrl, lanAddress } = await (await fetch("/api/config")).json();
+  if (publicUrl) return publicUrl.replace(/\/$/, "");
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  return loopback && lanAddress ? `${location.protocol}//${lanAddress}:${location.port}` : location.origin;
+}
+
+export function Tv() {
+  const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
+  const music = useHostMusic();
+  const effects = useSounds(view, endsAt);
+  const [error, setError] = useState<string | null>(null);
+  const [origin, setOrigin] = useState(location.origin);
+  const [qr, setQr] = useState<string | null>(null);
+
+  useEffect(() => {
+    joinOrigin().then(setOrigin, () => {});
+  }, []);
+
+  const create = useCallback(async () => {
+    setError(null);
+    wakeSounds();
+    const reply = await ask<Session>(socket.timeout(5000).emitWithAck("tv:create"));
+    if (reply.ok) remember(reply.data);
+    else setError(errorText[reply.error]);
+  }, [socket, remember]);
+
+  const code = view?.code;
+  useEffect(() => {
+    if (!code) return;
+    void QRCode.toString(`${origin}/?code=${code}`, { type: "svg", margin: 1 }).then(setQr);
+  }, [code, origin]);
+
+  if (status !== "live") {
+    return (
+      <main className="tv center">
+        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <p className="big">{status === "replaced" ? "This room is open on another screen." : "This room has closed."}</p>
+        <button className="cta" onClick={() => location.reload()}>{status === "replaced" ? "Use this screen" : "New room"}</button>
+      </main>
+    );
+  }
+
+  if (!view) {
+    return (
+      <main className="tv center">
+        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <p className="big">Pick the perfect song. Win the room.</p>
+        {resuming ? <p>Reopening your room…</p> : <button className="cta" disabled={!connected} onClick={create}>{connected ? "Open a room" : "Connecting…"}</button>}
+        {error && <p role="alert" className="error">{error}</p>}
+      </main>
+    );
+  }
+
+  if (view.phase !== "lobby") {
+    return (
+      <>
+        {connected ? <MusicBanner {...music} /> : <p className="banner">Reconnecting…</p>}
+        <TvGame view={view} endsAt={endsAt} />
+      </>
+    );
+  }
+
+  const vip = view.players.find((p) => p.isVip);
+  const missing = view.minPlayers - view.players.filter((p) => p.connected).length;
+  return (
+    <main className="tv lobby">
+      {!connected && <p className="banner">Reconnecting…</p>}
+      <section className="join">
+        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <div className="qr" role="img" aria-label="QR code to join" dangerouslySetInnerHTML={{ __html: qr ?? "" }} />
+        <p>Scan, or go to <strong className="address">{origin.replace(/^https?:\/\//, "")}</strong></p>
+        <p className="code" data-testid="room-code">{view.code}</p>
+      </section>
+      <section className="crowd">
+        <ul className="seats">
+          {Array.from({ length: view.maxPlayers }, (_, i) => {
+            const p = view.players[i];
+            return p ? (
+              <li key={p.id} className={`seat c${i} ${p.connected ? "" : "away"}`} data-testid="seat">
+                <span>{p.name}</span>
+                {(p.isVip || !p.connected) && <small>{p.connected ? "VIP" : "reconnecting…"}</small>}
+              </li>
+            ) : (
+              <li key={`empty${i}`} className="seat empty" aria-hidden="true" />
+            );
+          })}
+        </ul>
+        <p className="big" data-testid="hint">
+          {missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
+        </p>
+        <div className="options"><p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
+        {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
+      </section>
+    </main>
+  );
+}
