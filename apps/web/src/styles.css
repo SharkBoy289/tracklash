@@ -145,3 +145,15 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .controls summary::before { content: "▸"; margin-right: 0.6rem; } .controls[open] summary::before { content: "▾"; }
 .controls > div { display: grid; gap: 0.6rem; }
 .controls .danger { border-color: var(--hot); background: var(--hot); color: var(--ink); }
+
+.caption { margin: 0 auto; font-size: 1.25em; font-style: italic; color: var(--sun); text-align: center; text-wrap: balance; animation: arrive 0.4s ease-out both 0.2s; }
+.votes span { animation: pop 0.25s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+.points { transform-origin: left; animation: pop 0.35s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+@keyframes pop { from { transform: scale(0.3); opacity: 0; } }
+.board li { animation: arrive 0.35s ease-out both; }
+.board li:nth-child(1) { animation-delay: 0.5s; } .board li:nth-child(2) { animation-delay: 0.4s; } .board li:nth-child(3) { animation-delay: 0.3s; } .board li:nth-child(4) { animation-delay: 0.2s; }
+.champ { animation: slam 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -4vh; width: 1vw; height: 1.8vw; background: var(--me); animation: fall 4s linear infinite both; }
+@keyframes fall { to { transform: translateY(112vh) rotate(2.5turn); } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .caption, .votes span, .points, .board li, .champ { animation: none; } }

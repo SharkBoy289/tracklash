@@ -1,5 +1,6 @@
 import type { HostMusicStatus } from "@tracklash/protocol";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { hush } from "./sounds.ts";
 import { host, SPEAKER_NAME, speakerReady, startSpeaker } from "./speaker.ts";
 
 const LOGIN = "/api/host/spotify/login";
@@ -130,7 +131,7 @@ function MusicPanel({ status, refresh }: { status: HostMusicStatus | null; refre
         ))}
         <button className="link" onClick={() => void loadDevices()}>Look again</button>
       </div>
-      {!off && <button disabled={busy} onClick={() => run(async () => { const t = await host<{ title: string }>("/test"); return `Playing 8 seconds of ${t.title}.`; })}>Test the sound</button>}
+      {!off && <button disabled={busy} onClick={() => run(async () => { hush(20_000); const t = await host<{ title: string }>("/test"); return `Playing 8 seconds of ${t.title}.`; })}>Test the sound</button>}
       {note && <p role="status">{note}</p>}
       {daysLeft !== null && daysLeft < 21 && <p className="error">Your Spotify login runs out in {Math.max(0, daysLeft)} days. <a href={LOGIN}>Connect again</a></p>}
     </div>

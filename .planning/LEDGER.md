@@ -57,3 +57,5 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Spotify accepts the redirect on port 8888 | Assumed | Issue #11 told the owner to register it; not seen in the dashboard since |
 | Host controls (#27) | **Verified** by unit, socket and browser tests | **Not tested by owner.** Claude chose the rules: "don't wait" needs half the players done; two failed songs in a row pause the show |
 | Long prompts fit the TV | **Verified** at 90 characters. The first version overflowed; CI caught it, Claude's local run had not | |
+| Sound effects never play over a song (#29) | **Verified** in a browser test that listens for every note, and that fails when the quiet time is removed | Assumes Spotify stops within 3 s of being told to; real speakers not tried |
+| Host captions (45 lines) and the effects themselves | Claude wrote them; **owner has not seen or heard them** | Taste call |

@@ -11,7 +11,7 @@ const LONGEST = [0, 1, 2].map((i) => `WHENEVER GRANDMOTHER WINS ANOTHER ENORMOUS
 
 /** Every phase must fit its screen: no sideways scrolling on phones, nothing cut off on the TV. */
 async function look(info: TestInfo, name: string, tv: Page, phone: Page) {
-  await tv.waitForTimeout(450);
+  await tv.waitForTimeout(name.includes("reveal") ? 1_900 : 900);
   await tv.screenshot({ path: info.outputPath(`${name}-tv.png`) });
   await phone.screenshot({ path: info.outputPath(`${name}-phone.png`) });
   const tall = await tv.evaluate(() => {
@@ -76,8 +76,9 @@ test("one TV and three phones play a whole game", async ({ browser, serverUrl },
   }
   await expect(tv.getByTestId("champion")).toBeVisible();
   await look(info, "7-winner", tv, ana);
-  await ana.getByRole("button", { name: "Back to the lobby" }).click();
-  await expect(tv.getByTestId("room-code")).toHaveText(code);
+  await ana.getByRole("button", { name: "Same players, go again" }).click();
+  await expect(tv.locator("header")).toContainText("Round 1 of 4");
+  await expect(tv.getByTestId("prompt")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

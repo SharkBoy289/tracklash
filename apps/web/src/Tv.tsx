@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { errorText } from "./messages.ts";
+import { useSounds, wakeSounds } from "./sounds.ts";
 import { TvGame } from "./TvGame.tsx";
 import { ask, useRoom } from "./useRoom.ts";
 
@@ -17,6 +18,7 @@ async function joinOrigin(): Promise<string> {
 export function Tv() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
   const music = useHostMusic();
+  const effects = useSounds(view, endsAt);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState(location.origin);
   const [qr, setQr] = useState<string | null>(null);
@@ -27,6 +29,7 @@ export function Tv() {
 
   const create = useCallback(async () => {
     setError(null);
+    wakeSounds();
     const reply = await ask<Session>(socket.timeout(5000).emitWithAck("tv:create"));
     if (reply.ok) remember(reply.data);
     else setError(errorText[reply.error]);
@@ -96,7 +99,7 @@ export function Tv() {
         <p className="big" data-testid="hint">
           {missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
-        <div className="options"><p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.extendedTimers && " · longer timers"}</p><MusicButton {...music} /></div>
+        <div className="options"><p>{view.settings.mode === "player_prompts" ? "Your own prompts" : view.settings.pack === "spicy" ? "Spicy prompts" : "Family prompts"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>
     </main>

@@ -94,4 +94,5 @@ Waiting on the owner: Spotify Client ID (#11, app created), sending the approval
 Built, in open PRs stacked on #16: prompt packs (#21), scripts (#22), Spotify adapter (#23), full game (#20).
 Real Spotify is wired into the server and the TV page (#25). No real Spotify account has been used yet.
 Host controls from Phase 8 are built (#27): pause, don't wait, remove a player, end the game, and stop when the sound breaks.
+Party feel from Phase 9 is built (#29): host captions, sound effects, reveal and winner moments, play again with the same players.
 Next: the owner connects Spotify and plays; then deploy (Phase 5) or, for a game night at home, polish.

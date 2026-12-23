@@ -249,6 +249,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@tracklash/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@tracklash/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

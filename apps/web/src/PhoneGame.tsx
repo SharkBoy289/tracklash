@@ -144,6 +144,10 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
     if (!reply.ok) setError(errorText[reply.error]);
     return reply.ok;
   };
+  /** Straight into a new game. If somebody left and there are too few players, it stops in the lobby. */
+  const replay = async () => {
+    if (await run(socket.timeout(5000).emitWithAck("player:again"))) await run(socket.timeout(5000).emitWithAck("player:start"));
+  };
   const vipButton = (label: string, event: "player:next" | "player:again", cls = "quiet") =>
     you.isVip && !view.paused && <button className={cls} onClick={() => run(socket.timeout(5000).emitWithAck(event))}>{label}</button>;
   const myScore = view.players.find((p) => p.id === you.id)?.score ?? 0;
@@ -176,7 +180,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
         <>
           <h1>{view.champions?.includes(you.name) ? "You won!" : "Good game"}</h1>
           {player && <p className="big">{view.players.find((p) => p.id === you.id)?.score} points</p>}
-          {you.isVip ? vipButton("Back to the lobby", "player:again", "cta") : <p>The VIP can start another game.</p>}
+          {you.isVip ? <><button className="cta" onClick={replay}>Same players, go again</button>{vipButton("Back to the lobby", "player:again")}</> : <p>The VIP can start another game.</p>}
         </>
       )}
     </>
