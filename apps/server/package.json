@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "start": "tsx src/keep-running.ts"
+    "start": "tsx src/keep-running.ts",
+    "bundle": "node bundle.js"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
@@ -19,6 +20,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "socket.io-client": "^4.8.4"
   }
 }

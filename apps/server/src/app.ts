@@ -11,9 +11,13 @@ import { Server, type Socket } from "socket.io";
 import type { z } from "zod";
 import { realClock, type Clock } from "./clock.ts";
 import { HostMusic } from "./host-music.ts";
+import { HostAccess, sessionRoutes } from "./host-access.ts";
 import { hostRoutes } from "./host-routes.ts";
 import { Jukebox } from "./jukebox.ts";
 import { LinkProblem } from "./links.ts";
+import { limitKey } from "./address.ts";
+import { complain, note } from "./log.ts";
+import type { PasswordHash } from "./password.ts";
 import { TV, type Connection, type Room } from "./room.ts";
 import { EMPTY_ROOM_MS, Rooms } from "./rooms.ts";
 import { SaveFile } from "./save-file.ts";
@@ -26,7 +30,12 @@ export interface AppOptions {
   rng?: Rng;
   /** Folder with the built web app; omitted in tests and dev. */
   webRoot?: string;
-  publicUrl?: string;
+  /** The game's address on the internet. Without it the game is at home, where this computer is the host. */
+  publicUrl?: string | null;
+  /** Lets the host sign in from anywhere. Without it nobody can on the internet. */
+  passwordHash?: PasswordHash | null;
+  /** Running on Fly.io, whose proxy says who is really asking. */
+  behindFly?: boolean;
   /** Where open rooms are kept so a restart doesn't end them. Omitted: rooms live in memory only. */
   savePath?: string;
 }
@@ -48,7 +57,16 @@ export async function createApp(options: AppOptions) {
   const clock = options.clock ?? realClock;
   const rng = options.rng ?? seededRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
   const jukebox = new Jukebox(options.music, () => clock.now());
+  const access = new HostAccess({ ...options, now: () => clock.now() });
+  // No trustProxy: it reads X-Forwarded-For, which visitors can write into. HostAccess.address() finds the real address.
   const app = Fastify({ logger: false });
+  // The route's pattern, never the address itself: that can hold a login code or a shared song.
+  app.addHook("onResponse", async (req, reply) => {
+    if (reply.statusCode >= 400) note("request refused", { method: req.method, route: req.routeOptions.url ?? "unknown", status: reply.statusCode });
+  });
+  app.addHook("onError", async (_req, reply, e) => {
+    if (reply.statusCode >= 500) complain("request failed", e);
+  });
   const host = options.music instanceof HostMusic ? options.music : null;
   const file: SaveFile | null = options.savePath
     ? new SaveFile(options.savePath, () => ({ savedAt: clock.now(), rooms: rooms.save(), output: host?.speaker ?? null }))
@@ -60,12 +78,21 @@ export async function createApp(options: AppOptions) {
     if (saved.output) host?.restoreOutput(saved.output);
     // The speaker doesn't know the server went away, so it may still be playing. Only once this server really runs:
     // a second copy started by mistake must not silence the first.
-    if (cutOff) app.addHook("onListen", async () => void jukebox.pause().catch((e) => console.error("pause failed", e)));
+    if (cutOff) app.addHook("onListen", async () => void jukebox.pause().catch((e) => complain("pause failed", e)));
   }
 
-  app.get("/healthz", async () => ({ ok: true, rooms: rooms.size, music: options.music.name }));
-  app.get("/api/config", async () => ({ publicUrl: options.publicUrl ?? null, lanAddress: lanAddress(), music: options.music.name }));
-  if (host) hostRoutes(app, host, jukebox);
+  // Always 200 while the server works. Strangers on the internet learn whether it is busy and whether Spotify needs care, nothing else.
+  app.get("/healthz", async (req) => {
+    const { spotify, daysLeft } = (await host?.health()) ?? { spotify: "practice", daysLeft: null };
+    return {
+      ok: true, busy: rooms.playing, spotify,
+      ...(access.origin ? {} : { rooms: rooms.size, music: options.music.name }),
+      ...(access.refusal(req.raw) ? {} : { daysLeft }),
+    };
+  });
+  app.get("/api/config", async () => ({ publicUrl: access.origin, lanAddress: access.origin ? null : lanAddress(), music: options.music.name }));
+  sessionRoutes(app, access);
+  if (host) hostRoutes(app, host, jukebox, access);
   if (options.webRoot && existsSync(options.webRoot)) {
     await app.register(fastifyStatic, { root: options.webRoot });
     app.setNotFoundHandler((req, reply) =>
@@ -109,7 +136,7 @@ export async function createApp(options: AppOptions) {
     /** Clients can send anything, so never assume the ack is really a function. */
     const guarded = (ack: unknown, isAttempt: boolean): boolean => {
       if (typeof ack !== "function") return false;
-      if (bucket.take() && (!isAttempt || attempts.take(socket.handshake.address))) return true;
+      if (bucket.take() && (!isAttempt || attempts.take(limitKey(access.address(socket.request))))) return true;
       refuse(ack as Ack<never>, "slow_down");
       return false;
     };
@@ -126,6 +153,7 @@ export async function createApp(options: AppOptions) {
 
     socket.on("tv:create", (ack) => {
       if (!guarded(ack, true)) return;
+      if (!access.mayOpenRoom(socket.request)) return refuse(ack, "host_only");
       const room = rooms.create();
       if (!room) return refuse(ack, "server_full");
       leave();
@@ -205,14 +233,14 @@ export async function createApp(options: AppOptions) {
         ack({ ok: true, data: hits.map((t) => ({ uri: t.uri, title: t.title, artist: t.artist, artUrl: t.artUrl, explicit: t.explicit, durationMs: t.durationMs, startMs: Math.floor(clipStartMs(t.durationMs, LONGEST_CLIP_MS) / 1000) * 1000, allowed: !t.explicit || room.allowsExplicit })) });
       } catch (e) {
         if (e instanceof LinkProblem) return refuse(ack, e.code);
-        console.error("search failed", e);
+        complain("search failed", e);
         refuse(ack, "music_down");
       }
     }));
     socket.on("player:pick", parsed(pickRequest, async ({ uri, startMs }, ack: Ack<null>) => {
       if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
       const track = await jukebox.track(uri).catch((e) => {
-        console.error("track lookup failed", e);
+        complain("track lookup failed", e);
         return undefined;
       });
       if (!track) return refuse(ack, track === null ? "song_not_found" : "music_down");

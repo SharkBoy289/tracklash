@@ -7,6 +7,7 @@ A Jackbox-style party game powered by Spotify. A host screen sits on the TV, eve
 - Research: `.planning/research/`
 - Roadmap and current state (GSD): `.planning/ROADMAP.md`, `.planning/STATE.md`
 - Hosting a party: `docs/game-night.md`
+- Putting the game on the internet: `docs/going-online.md` (prepared, not deployed)
 - What we learned from other party games (opens as an Obsidian vault): `docs/game-vault/`
 - Every version, and how to play or build on an old one: `VERSIONS.md`
 - How we work tickets: `docs/SOP-tickets.md`

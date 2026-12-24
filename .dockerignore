@@ -1,0 +1,19 @@
+# Everything stays out unless it is needed to build. A forgotten secret can't end up in the image.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!THIRD_PARTY_NOTICES.md
+!apps
+!packages
+
+# These also apply inside the folders above.
+**/.data
+**/.env*
+**/.secrets
+**/.git
+**/.claude
+**/*.log
+**/node_modules
+**/dist
+**/test

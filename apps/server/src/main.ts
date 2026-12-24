@@ -4,29 +4,43 @@ import { fileURLToPath } from "node:url";
 import { prompts } from "@tracklash/content";
 import { createApp, lanAddress } from "./app.ts";
 import { realClock, SkippableClock } from "./clock.ts";
+import { readConfig } from "./config.ts";
 import { FakeSpotify } from "./fake-spotify.ts";
 import { HostMusic } from "./host-music.ts";
+import { complain, note } from "./log.ts";
 
-// SPOTIFY=fake never reads the saved login, so tests can't touch the host's account.
-const fakeOnly = process.env.SPOTIFY === "fake";
-if (!fakeOnly && process.env.NODE_ENV === "production") throw new Error("The host login only works on the host's own computer for now (Phase 5). Use SPOTIFY=fake.");
+const production = process.env.NODE_ENV === "production";
+if (production) {
+  // Node would print the whole message, which can quote something private.
+  for (const event of ["uncaughtException", "unhandledRejection"] as const) {
+    process.on(event, (e: unknown) => {
+      complain("the server crashed", e);
+      process.exit(1);
+    });
+  }
+}
+const settings = loadSettings();
+const { port, publicUrl, passwordHash, behindFly } = settings;
 const dataDir = process.env.TRACKLASH_DATA ?? fileURLToPath(new URL("../../../.data", import.meta.url));
-const music = fakeOnly
+// SPOTIFY=fake never reads the saved login, so tests can't touch the host's account.
+const music = settings.fake
   ? new FakeSpotify()
   : await HostMusic.open({
       dataDir,
       redirectUri: process.env.SPOTIFY_REDIRECT_URI,
+      publicUrl,
     });
 const testClock = process.env.TRACKLASH_TEST_CLOCK === "1" ? new SkippableClock() : null;
-if (testClock && process.env.NODE_ENV === "production") throw new Error("The test clock can't run in production.");
+if (testClock && production) throw new Error("The test clock can't run in production.");
 
-const port = Number(process.env.PORT ?? 3100);
 const { app, close } = await createApp({
   music,
   prompts,
   clock: testClock ?? realClock,
   webRoot: fileURLToPath(new URL("../../web/dist", import.meta.url)),
-  publicUrl: process.env.PUBLIC_URL,
+  publicUrl,
+  passwordHash,
+  behindFly,
   // One file per port, so two copies of the game never overwrite each other. Port 0 is a throwaway test server.
   savePath: port === 0 ? undefined : join(dataDir, `rooms-${port}.json`),
 });
@@ -39,8 +53,31 @@ if (testClock) {
 }
 await app.listen({ port, host: testClock ? "127.0.0.1" : "0.0.0.0" });
 const bound = (app.server.address() as AddressInfo).port;
-console.log(`TV:     http://127.0.0.1:${bound}/tv`);
-console.log(`Music:  ${music.name === "spotify" ? "Spotify" : "made-up songs (connect Spotify on the TV page)"}`);
-console.log(`Phones: http://${lanAddress() ?? "127.0.0.1"}:${bound}`);
+if (publicUrl && music instanceof HostMusic) music.watchLogin();
+if (production) note("started", { port: bound, music: music.name, public: publicUrl !== null });
+else {
+  console.log(`TV:     ${publicUrl ?? `http://127.0.0.1:${bound}`}/tv`);
+  console.log(`Music:  ${music.name === "spotify" ? "Spotify" : "made-up songs (connect Spotify on the TV page)"}`);
+  console.log(`Phones: ${publicUrl ?? `http://${lanAddress() ?? "127.0.0.1"}:${bound}`}`);
+}
+if (publicUrl && !passwordHash) complain("Nobody can open a room: HOST_PASSWORD_HASH is not set. Make one with pnpm host-password");
+if (!publicUrl && passwordHash) complain("HOST_PASSWORD_HASH does nothing without PUBLIC_URL. Only this computer is the host");
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void Promise.resolve(music instanceof HostMusic && music.close()).then(close).then(() => process.exit(0)));
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    note("stopping", { signal });
+    // The rooms are saved after every change, so giving up on a stuck connection loses nothing.
+    setTimeout(() => process.exit(0), 8_000).unref();
+    void Promise.resolve(music instanceof HostMusic && music.close()).then(close).then(() => process.exit(0));
+  });
+}
+
+function loadSettings() {
+  try {
+    return readConfig(process.env);
+  } catch (e) {
+    // These messages only name settings, never their values, and without them nobody could tell what is missing.
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+}

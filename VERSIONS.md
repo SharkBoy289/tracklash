@@ -20,6 +20,7 @@ Newest first. **Your verdict** is only what the owner said after playing. Everyt
 
 | Version | What it added | Link | Your verdict |
 |---|---|---|---|
+| **v0.15** Ready to go online | Host password, container, health checks and an Android share button. Nothing is online: see `docs/going-online.md` | [50](https://github.com/SharkBoy289/tracklash/issues/50) | Not played yet |
 | **v0.14** The whole party | One card for songs without votes, 🔥😂😱 buttons during songs, poking the TV in the lobby, a podium with awards, tonight's songs on every phone | [47](https://github.com/SharkBoy289/tracklash/issues/47) | Not played yet |
 | **v0.13** Hear your song | Listen on your phone before you lock it in, and slide to where the TV starts it | [43](https://github.com/SharkBoy289/tracklash/issues/43) | Not played yet |
 | **v0.12** Over the top | Round cards, ALL IN, hidden names, TRACKLASH! takeover, "That was you", score race, the party-game vault | [45](https://github.com/SharkBoy289/tracklash/pull/45) | Not played yet |

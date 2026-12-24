@@ -1,6 +1,7 @@
 import { makeRoomCode, type Rng } from "@tracklash/core";
 import type { Clock } from "./clock.ts";
 import type { Jukebox } from "./jukebox.ts";
+import { complain } from "./log.ts";
 import { Room, type SavedRoom } from "./room.ts";
 
 export const EMPTY_ROOM_MS = 10 * 60_000;
@@ -45,10 +46,14 @@ export class Rooms {
         this.rooms.set(one.code, room);
         cutOff ||= one.state.phase === "listen" && one.state.paused === null;
       } catch (e) {
-        console.error("A saved room can't be reopened:", (e as Error).message);
+        complain("A saved room can't be reopened", e);
       }
     }
     return cutOff;
+  }
+  /** True while a game is on, so nobody updates the server under it. */
+  get playing(): boolean {
+    return [...this.rooms.values()].some((room) => room.playing);
   }
   get inSong(): boolean {
     return [...this.rooms.values()].some((room) => room.inSong);

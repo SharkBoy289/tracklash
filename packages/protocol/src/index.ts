@@ -29,7 +29,7 @@ export const MAX_PROMPT_LENGTH = 90;
 
 export type ErrorCode =
   | RoomError | "bad_request" | "room_not_found" | "session_expired" | "slow_down" | "server_full" | "song_not_found" | "music_down" | "music_busy"
-  | "not_a_song" | "not_spotify_link" | "link_failed";
+  | "host_only" | "not_a_song" | "not_spotify_link" | "link_failed";
 export type Reply<T> = { ok: true; data: T } | { ok: false; error: ErrorCode };
 export type Ack<T> = (reply: Reply<T>) => void;
 
@@ -146,7 +146,20 @@ export interface ServerEvents {
   ended: () => void;
 }
 
-/** What the TV page on the host's own computer sees about the music. */
+/** Whether this browser is the host. Everybody may ask. */
+export interface HostAccessStatus {
+  /** The game is on the internet, so the host signs in with a password. */
+  needed: boolean;
+  /** False when the server was set up without a password. */
+  ready: boolean;
+  signedIn: boolean;
+  /** The asker's own address as the server sees it. Everybody showing the same one means the rate limits are shared. */
+  yourAddress: string;
+}
+/** For the public health check. "trouble": Spotify didn't confirm the login last time. "reconnect": the host has to log in again. */
+export type SpotifyHealth = "practice" | "ok" | "renew_soon" | "trouble" | "reconnect";
+
+/** What the host's TV page sees about the music. */
 export interface HostMusicStatus {
   mode: "fake" | "spotify";
   hasClientId: boolean;

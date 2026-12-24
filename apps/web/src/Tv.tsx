@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { Crowd, usePokes } from "./Crowd.tsx";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
+import { HostSignIn, useHostAccess } from "./HostSignIn.tsx";
 import { errorText } from "./messages.ts";
 import { useSounds, wakeSounds } from "./sounds.ts";
 import { stopSong } from "./speaker.ts";
@@ -22,6 +23,7 @@ export function Tv() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
   useAwake();
   const music = useHostMusic();
+  const mustSignIn = useHostAccess();
   const singing = view?.playing?.stage === "clip" && !view.paused;
   useEffect(() => {
     if (singing) return stopSong;
@@ -60,6 +62,9 @@ export function Tv() {
       </main>
     );
   }
+
+  // Also in the lobby: without signing in, the host couldn't set up the music.
+  if (mustSignIn && (view ? view.phase === "lobby" : !resuming)) return <HostSignIn ready={mustSignIn.ready} />;
 
   if (!view) {
     return (

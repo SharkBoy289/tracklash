@@ -8,6 +8,7 @@ import { nameAt, OPENER_NAMES_AT } from "./sounds.ts";
 import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
 import { Preview, StartSlider } from "./Preview.tsx";
+import { forgetShare, sharedLink } from "./share.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
 type Run = (request: Promise<unknown>) => Promise<boolean>;
@@ -55,7 +56,8 @@ function useDraft(key: string) {
 }
 
 function PickSong({ socket, run, draftKey }: { socket: RoomSocket; run: Run; draftKey: string }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => sharedLink() ?? "");
+  useEffect(forgetShare, []);
   const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
   const [chosen, setChosen] = useDraft(draftKey);
   /** Null until the slider moves, so the game can fit the start to the clip. */

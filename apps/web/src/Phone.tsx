@@ -4,6 +4,7 @@ import { PokeButton } from "./Crowd.tsx";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
+import { SharedSong } from "./SharedSong.tsx";
 import { rules } from "./show.ts";
 import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
@@ -74,6 +75,7 @@ export function Phone() {
     return (
       <main className="phone">
         <h1 className="logo">TRACK<b>LASH</b></h1>
+        <SharedSong next="Join a room, and it goes into the search when picking starts." />
         <form onSubmit={join}>
           <label>Room code
             <input className="code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))}
@@ -93,6 +95,7 @@ export function Phone() {
     return (
       <main className="phone playing">
         {!connected && <p className="banner">Reconnecting… your seat is saved</p>}
+        {you.role === "player" && (view.phase !== "pick" || you.locked) && <SharedSong next="It goes into the search the next time you pick." />}
         <PhoneGame view={view} endsAt={endsAt} socket={socket} />
       </main>
     );
@@ -116,6 +119,7 @@ export function Phone() {
       ) : (
         <p className="big">You're in! Waiting for {view.players.find((p) => p.isVip)?.name} to start.</p>
       )}
+      {you.role === "player" && <SharedSong next="It goes into the search when picking starts." />}
       {error && <p role="alert" className="error">{error}</p>}
       {seat >= 0 && <PokeButton socket={socket} />}
       <section className="rules">
