@@ -21,7 +21,9 @@
     "check": "tsx scripts/check.ts",
     "ship": "tsx scripts/ship.ts",
     "claim": "tsx scripts/claim.ts",
-    "bots": "tsx apps/server/src/bots.ts"
+    "bots": "tsx apps/server/src/bots.ts",
+    "try": "tsx scripts/try.ts",
+    "record": "tsx scripts/record.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
