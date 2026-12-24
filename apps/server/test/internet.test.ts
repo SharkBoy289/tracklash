@@ -186,6 +186,10 @@ describe("connecting Spotify on the internet", () => {
     expect(await music.status()).toMatchObject({ mode: "spotify", connected: true });
     expect(await readFile(join(dataDir, "login.json"), "utf8")).not.toContain("secret-");
     expect((await finish(cookie, state)).headers.location).toBe("/tv?spotify=failed");
+    // Mid-game the login runs in its own tab, and must not land on a second TV page.
+    const tab = await ask("GET", "/api/host/spotify/login?tab=1", { cookie });
+    const tabState = new URL(String(tab.headers.location)).searchParams.get("state")!;
+    expect((await finish(cookie, tabState)).headers.location).toBe("/api/host/spotify/done");
     expect((await start(cookie, { "sec-fetch-site": "cross-site" })).pathname).toBe("/tv");
   });
 

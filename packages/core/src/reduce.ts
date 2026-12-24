@@ -2,8 +2,8 @@ import { startOf, sameSong, type Track } from "./music.ts";
 import { seededRng, shuffle } from "./rng.ts";
 import { addToTally, scoreRound, validBallot } from "./scoring.ts";
 import {
-  audience, ballotSize, canStart, cases, connectedPlayers, currentRound, duelNow, MAX_AUDIENCE, MAX_PLAYERS, owes, players, AWAY_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
-  type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings,
+  audience, ballotSize, canStart, cases, connectedPlayers, currentRound, duelNow, isSoundPause, MAX_AUDIENCE, MAX_PLAYERS, owes, players, AWAY_MS, BACK_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
+  type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings, type SoundTrouble,
 } from "./state.ts";
 
 export type RoomEvent =
@@ -22,6 +22,9 @@ export type RoomEvent =
   | { type: "again"; id: string }
   /** The song came out of the speakers this long after it was asked for. */
   | { type: "play_started"; uri: string; lateMs: number }
+  /** From the server itself, never from a phone. */
+  | { type: "sound_lost"; why: SoundTrouble }
+  | { type: "sound_back" }
   | { type: "pause"; id: string }
   | { type: "resume"; id: string }
   | { type: "kick"; id: string; targetId: string }
@@ -171,6 +174,29 @@ function playSong(s: RoomState, song: number, elapsedMs: number): Effect {
 
 const inClip = (s: RoomState) => s.phase === "listen" && s.game!.listen.stage === "clip";
 
+/** In the last round, nothing plays after the songs are over. */
+const songsAhead = (s: RoomState) => s.game !== null && (!["vote", "reveal", "scores"].includes(s.phase) || s.game.round + 1 < s.game.rounds.length);
+
+function loseSound(s: RoomState, why: SoundTrouble, now: number): Result {
+  if (isSoundPause(s.paused)) return { state: { ...s, paused: { ...s.paused!, reason: why, backAt: null } }, effects: [] };
+  // A pause for another reason waits for the VIP, whatever the speakers do.
+  if (s.deadline === null || (why === "speaker" && !songsAhead(s))) return { state: s, effects: [] };
+  // Nobody knows how much of the song was heard, so it gets its whole clip again.
+  const paused = inClip(s)
+    ? { reason: why, elapsedMs: 0, leftMs: clipLength(s, s.game!.listen.song), backAt: null }
+    : { reason: why, elapsedMs: now - s.phaseStartedAt, leftMs: Math.max(0, s.deadline - now), backAt: null };
+  return { state: { ...s, deadline: null, paused }, effects: inClip(s) ? [{ type: "pause" }] : [] };
+}
+
+/** Ends a pause: the clock and the song go on from where they were held. */
+function carryOn(s: RoomState, now: number): Result {
+  const { elapsedMs, leftMs } = s.paused!;
+  // Phases that wait for people get their whole time back; somebody may have returned during the pause.
+  const full = waitMs(s);
+  const on = settle({ ...s, paused: null, phaseStartedAt: now - elapsedMs, deadline: now + (full === null ? leftMs : Math.max(0, full - elapsedMs)) }, now);
+  return { state: on, effects: inClip(s) ? [playSong(s, s.game!.listen.song, elapsedMs)] : [] };
+}
+
 /** Moves the show on by one step. Used by the clock and by the VIP's "next". */
 function advance(s: RoomState, now: number): Result {
   const ok = (state: RoomState, effects: Effect[] = []): Result => ({ state, effects });
@@ -271,7 +297,7 @@ const heirTo = (s: RoomState, members: Member[]) => connectedPlayers({ ...s, mem
 
 /** When the shell must send the next `tick`, or null if nothing is pending. */
 export function nextDeadline(s: RoomState): number | null {
-  const times = s.deadline === null ? [] : [s.deadline];
+  const times = [s.deadline, s.paused?.backAt ?? null].filter((t) => t !== null);
   for (const m of s.members) {
     if (m.disconnectedAt === null) continue;
     // Mid-game nobody loses a seat; only the VIP role moves on.
@@ -294,6 +320,10 @@ function tick(s: RoomState, now: number): Result {
   if (gone.length) {
     state = { ...state, members };
     effects.push(...gone.map((m): Effect => ({ type: "member_removed", id: m.id })));
+  }
+  if (state.paused?.backAt != null && now >= state.paused.backAt) {
+    const on = carryOn(state, now);
+    return { state: on.state, effects: [...effects, ...on.effects] };
   }
   if (state.deadline === null || now < state.deadline) return { state, effects };
   const moved = advance(state, now);
@@ -329,6 +359,8 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     return ok({ ...state, members: [...state.members, joined], vipId: state.vipId ?? (seated ? event.id : null) });
   }
   if (event.type === "tick") return tick(state, now);
+  if (event.type === "sound_lost") return loseSound(state, event.why, now);
+  if (event.type === "sound_back") return isSoundPause(state.paused) ? ok({ ...state, paused: { ...state.paused!, backAt: now + BACK_MS } }) : ok(state);
   if (event.type === "play_started") {
     if (!game || !inClip(state) || state.deadline === null || game.picks[game.listen.song]!.track.uri !== event.uri) return ok(state);
     // Spotify's delay must not eat into the clip.
@@ -339,7 +371,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     if (!game || !inClip(state) || state.paused || game.picks[game.listen.song]!.track.uri !== event.uri) return ok(state);
     // One dead song is bad luck and gets skipped. Two in a row means the speakers are the problem, so wait for a human.
     if (game.picks[game.listen.song - 1]?.failed) {
-      return ok({ ...state, deadline: null, paused: { reason: "music", elapsedMs: 0, leftMs: clipLength(state, game.listen.song) } });
+      return ok({ ...state, deadline: null, paused: { reason: "music", elapsedMs: 0, leftMs: clipLength(state, game.listen.song), backAt: null } });
     }
     const picks = game.picks.map((p, i) => (i === game.listen.song ? { ...p, failed: true } : p));
     return advance({ ...state, game: { ...game, picks } }, now);
@@ -428,20 +460,16 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       return ok(backToLobby(state, now), inClip(state) && !state.paused ? [{ type: "pause" }] : []);
     case "pause":
       if (!isVip) return fail("not_vip");
+      // Now it waits for the VIP, even when the sound comes back.
+      if (isSoundPause(state.paused)) return ok({ ...state, paused: { ...state.paused!, reason: "vip", backAt: null } });
       if (state.deadline === null) return fail("wrong_phase");
       return ok(
-        { ...state, deadline: null, paused: { reason: "vip", elapsedMs: now - state.phaseStartedAt, leftMs: Math.max(0, state.deadline - now) } },
+        { ...state, deadline: null, paused: { reason: "vip", elapsedMs: now - state.phaseStartedAt, leftMs: Math.max(0, state.deadline - now), backAt: null } },
         inClip(state) ? [{ type: "pause" }] : [],
       );
-    case "resume": {
+    case "resume":
       if (!isVip) return fail("not_vip");
-      if (!state.paused) return fail("wrong_phase");
-      const { elapsedMs, leftMs } = state.paused;
-      // Phases that wait for people get their whole time back; somebody may have returned during the pause.
-      const full = waitMs(state);
-      const on = settle({ ...state, paused: null, phaseStartedAt: now - elapsedMs, deadline: now + (full === null ? leftMs : Math.max(0, full - elapsedMs)) }, now);
-      return ok(on, inClip(state) ? [playSong(state, game!.listen.song, elapsedMs)] : []);
-    }
+      return state.paused ? carryOn(state, now) : fail("wrong_phase");
     case "kick": {
       if (!isVip) return fail("not_vip");
       const target = state.members.find((m) => m.id === event.targetId);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Phase, Role, RoomError, RoundResult, Settings } from "@tracklash/core";
+import type { Pause, Phase, Role, RoomError, RoundResult, Settings } from "@tracklash/core";
 
 export const roomCode = z.string().trim().toUpperCase().regex(/^[A-Z]{4}$/);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -70,8 +70,9 @@ export interface RoomView {
   /** Time left when this was sent. Sent as a duration so phone clocks don't matter. */
   endsInMs: number | null;
   phaseMs: number | null;
-  /** "music" means songs stopped playing, so the show waits for the host to fix the sound. "restart": the server came back mid-game. */
-  paused: "vip" | "music" | "restart" | null;
+  paused: Pause["reason"] | null;
+  /** The sound returned, and the show goes on by itself in a moment. */
+  soundBack: boolean;
   settings: Settings;
   players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; done: boolean; score: number | null }[];
   audienceCount: number;
@@ -116,9 +117,13 @@ export interface You {
   audience: { id: string; name: string }[];
 }
 
+/** The device id of the Spotify speaker in this browser tab, or null when it can't play. */
+export const speakerReport = z.object({ id: z.string().min(1).max(200).nullable() });
+
 type Request<S extends z.ZodType, T> = (req: z.input<S>, ack: Ack<T>) => void;
 export interface ClientEvents {
   "tv:create": (ack: Ack<Session>) => void;
+  "tv:speaker": (req: z.input<typeof speakerReport>) => void;
   "tv:resume": Request<typeof resumeRequest, Session>;
   "player:join": Request<typeof joinRequest, Session>;
   "player:resume": Request<typeof resumeRequest, Session>;
@@ -170,6 +175,13 @@ export interface HostAccessStatus {
 /** For the public health check. "trouble": Spotify didn't confirm the login last time. "reconnect": the host has to log in again. */
 export type SpotifyHealth = "practice" | "ok" | "renew_soon" | "trouble" | "reconnect";
 
+export interface Speaker {
+  id: string;
+  name: string;
+  /** The TV page itself plays the songs, so the sound goes when that tab goes. */
+  thisScreen?: boolean;
+}
+
 /** What the host's TV page sees about the music. */
 export interface HostMusicStatus {
   mode: "fake" | "spotify";
@@ -177,6 +189,6 @@ export interface HostMusicStatus {
   connected: boolean;
   /** Spotify logins stop working at this time at the latest. */
   reconnectBy: number | null;
-  output: { id: string; name: string } | null;
+  output: Speaker | null;
   redirectUri: string;
 }

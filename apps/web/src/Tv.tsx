@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Crowd, usePokes } from "./Crowd.tsx";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { HostSignIn, useHostAccess } from "./HostSignIn.tsx";
+import { LoginWarning, needsHold, SoundHold, useSpeakerReport } from "./SoundHold.tsx";
 import { errorText } from "./messages.ts";
 import { MODE_NAMES } from "./show.ts";
 import { useSounds, wakeSounds } from "./sounds.ts";
@@ -25,6 +26,7 @@ export function Tv() {
   useAwake();
   const music = useHostMusic();
   const mustSignIn = useHostAccess();
+  useSpeakerReport(socket, connected);
   const singing = view?.playing?.stage === "clip" && !view.paused;
   useEffect(() => {
     if (singing) return stopSong;
@@ -79,11 +81,13 @@ export function Tv() {
   }
 
   if (view.phase !== "lobby") {
+    const hold = needsHold(view, music);
     return (
       <>
-        {connected ? <MusicBanner {...music} /> : <p className="banner">Reconnecting…</p>}
-        {view.phase === "listen" && <Crowd socket={socket} />}
+        {connected ? !hold && <MusicBanner {...music} /> : <p className="banner">Reconnecting…</p>}
+        {view.phase === "listen" && !hold && <Crowd socket={socket} />}
         <TvGame view={view} endsAt={endsAt} />
+        {hold && <SoundHold view={view} music={music} />}
       </>
     );
   }
@@ -92,7 +96,7 @@ export function Tv() {
   const missing = view.minPlayers - view.players.filter((p) => p.connected).length;
   return (
     <main className="tv lobby">
-      {!connected && <p className="banner">Reconnecting…</p>}
+      {connected ? <LoginWarning {...music} /> : <p className="banner">Reconnecting…</p>}
       <section className="join">
         <h1 className="logo">TRACK<b>LASH</b></h1>
         <div className="qr" role="img" aria-label="QR code to join" dangerouslySetInnerHTML={{ __html: qr ?? "" }} />

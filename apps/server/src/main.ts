@@ -51,7 +51,14 @@ if (testClock) {
   });
   app.post("/test/crash", async () => void process.kill(process.pid, "SIGKILL"));
 }
-await app.listen({ port, host: testClock ? "127.0.0.1" : "0.0.0.0" });
+await app.listen({ port, host: testClock ? "127.0.0.1" : "0.0.0.0" }).catch(async (e: NodeJS.ErrnoException) => {
+  if (e.code !== "EADDRINUSE") throw e;
+  const ours = await fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(2_000) }).then((r) => r.json() as Promise<{ ok?: boolean }>, () => null);
+  console.error(ours?.ok
+    ? `The game is already running. Open http://127.0.0.1:${port}/tv\nTo start this copy instead, press Ctrl+C in the Terminal tab where it runs, then try again.`
+    : `Another program uses port ${port}. Try: PORT=${port + 1} pnpm play`);
+  process.exit(ours?.ok ? 0 : 1);
+});
 const bound = (app.server.address() as AddressInfo).port;
 if (publicUrl && music instanceof HostMusic) music.watchLogin();
 if (production) note("started", { port: bound, music: music.name, public: publicUrl !== null });

@@ -228,3 +228,5 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
   .word, .all-in .shout, .tv .chip, .tv .chip.nervous, .beat-pop, .picker b span, .picker b i, .author, .gain, .yours { animation: none; }
   .countdown { transition: none; }
 }
+
+.hold-cta { font-size: 2.6em; text-decoration: none; }

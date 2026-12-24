@@ -30,9 +30,12 @@ One page for the host. Print it or keep it open on your phone.
 | What you see | What to do |
 |---|---|
 | A phone can't open the page | Check it is on the same Wi-Fi, not mobile data or a guest network |
-| "The sound is off" on the TV | Click **Turn it on** |
+| "The sound is off" on the TV, for example after reloading the page | Click **Turn the sound on**. The song starts again by itself |
+| "Where did the speaker go?" on the TV | Open Spotify on that speaker, or play on this screen instead. The game goes on by itself |
+| "Spotify isn't answering" on the TV | Check the internet. The game goes on by itself |
 | "No sound" on the TV | Check the speaker, then the VIP taps **Continue** or **Skip this song** |
-| "Spotify disconnected" | Click **Connect again** on the TV |
+| "Spotify logged out" | Click **Connect Spotify again** on the laptop, then close the new tab. The game goes on by itself |
+| Your Spotify login runs out soon (14 days before) | Click **Connect again now** in the TV lobby |
 | Everyone waits for one person | The VIP taps **Don't wait for the rest** (once half are done) |
 | Somebody left for good | VIP: Host controls, **Remove** |
 | Time for a snack | VIP: Host controls, **Pause** |

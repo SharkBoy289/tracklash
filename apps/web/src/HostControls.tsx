@@ -1,6 +1,7 @@
 import type { Reply, RoomView } from "@tracklash/protocol";
 import { useEffect, useState } from "react";
 import { errorText } from "./messages.ts";
+import { soundPaused } from "./recovery.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
 /** Needs a second tap within four seconds, so a pocket or a stray thumb can't end the party. */
@@ -41,7 +42,7 @@ export function HostControls({ view, socket }: { view: RoomView; socket: RoomSoc
       <details className="controls">
         <summary>Host controls</summary>
         <div>
-          {inGame && !view.paused && <button className="quiet" onClick={() => run(send().emitWithAck("player:pause"))}>Pause</button>}
+          {inGame && (!view.paused || soundPaused(view)) && <button className="quiet" onClick={() => run(send().emitWithAck("player:pause"))}>{view.paused ? "Stay paused, even when the sound is back" : "Pause"}</button>}
           {others.map((p) => (
             <SureButton key={p.id} label={`Remove ${p.name}`} sure={`Tap again to remove ${p.name}`} onSure={() => run(send().emitWithAck("player:kick", { id: p.id }))} />
           ))}

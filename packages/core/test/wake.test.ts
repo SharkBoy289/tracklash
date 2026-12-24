@@ -22,7 +22,7 @@ describe("waking up a saved room", () => {
     expect(reduce(s, { type: "tick" }, 50 + LOBBY_HOLD_MS).state.members).toHaveLength(0);
   });
   it("keeps an existing pause as it was", () => {
-    const paused = { reason: "music" as const, elapsedMs: 1, leftMs: 2 };
+    const paused = { reason: "music" as const, elapsedMs: 1, leftMs: 2, backAt: null };
     expect(wake({ ...running, deadline: null, paused }, 4_000, 0).paused).toEqual(paused);
   });
 });

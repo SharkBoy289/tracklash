@@ -5,7 +5,7 @@ import { captionFor, openers, rules, soundFor } from "../src/show.ts";
 
 const player = (id: string, done = false): RoomView["players"][number] => ({ id, name: id, isVip: false, connected: true, removed: false, done, score: null });
 const view = (over: Partial<RoomView>): RoomView => ({
-  code: "ABCD", phase: "lobby", endsInMs: null, phaseMs: null, paused: null, settings: { mode: "classic", pack: "family", extendedTimers: false, shortClips: false },
+  code: "ABCD", phase: "lobby", endsInMs: null, phaseMs: null, paused: null, soundBack: false, settings: { mode: "classic", pack: "family", extendedTimers: false, shortClips: false },
   players: [player("a")], audienceCount: 0, minPlayers: 3, maxPlayers: 8, canStart: false,
   round: { number: 1, total: 4, text: "x", multiplier: 1, final: false, byPlayer: false }, playing: null, songs: null, reveal: null, champions: null, tonight: null, spareMs: null, duel: null, you: null, ...over,
 });

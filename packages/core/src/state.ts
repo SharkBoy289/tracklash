@@ -9,6 +9,8 @@ export const SEAT_HOLD_MS = 120_000;
 export const LOBBY_HOLD_MS = 10 * 60_000;
 /** Finding a song in the Spotify app makes a phone drop out. Everyone waits this long before moving on without it. */
 export const AWAY_MS = 60_000;
+/** How long "we're back" stays up before the show goes on. */
+export const BACK_MS = 3_000;
 export const AUTHOR_VOTE_WEIGHT = 2;
 
 export type Role = "player" | "audience";
@@ -144,13 +146,25 @@ export interface Game {
   spareMs: number | null;
 }
 
+/** Why no song can come out of the speakers. These pauses end by themselves once the sound is back. */
+export type SoundTrouble = "speaker" | "login" | "network";
+export interface Pause {
+  /** "vip": somebody wanted it. "music": two songs in a row wouldn't play. "restart": the server came back mid-game. */
+  reason: "vip" | "music" | "restart" | SoundTrouble;
+  elapsedMs: number;
+  leftMs: number;
+  /** The sound is back, and the show goes on at this time. */
+  backAt: number | null;
+}
+export const isSoundPause = (p: Pause | null): boolean => p !== null && ["speaker", "login", "network"].includes(p.reason);
+
 export interface RoomState {
   phase: Phase;
   phaseStartedAt: number;
   /** When this phase ends by itself, or null if it waits for people. */
   deadline: number | null;
-  /** Set while the show is on hold. `deadline` is null meanwhile. "restart": the server came back mid-game. */
-  paused: { reason: "vip" | "music" | "restart"; elapsedMs: number; leftMs: number } | null;
+  /** Set while the show is on hold. `deadline` is null meanwhile. */
+  paused: Pause | null;
   /** Join order. */
   members: Member[];
   vipId: string | null;
@@ -177,7 +191,8 @@ export const initialRoom = (): RoomState => ({
  * and a running show waits for the VIP. Times are shifted because the new clock may not match the old one.
  */
 export function wake(s: RoomState, savedAt: number, now: number): RoomState {
-  const paused = s.deadline === null ? s.paused : { reason: "restart" as const, elapsedMs: Math.max(0, savedAt - s.phaseStartedAt), leftMs: Math.max(0, s.deadline - savedAt) };
+  const held: Pause | null = isSoundPause(s.paused) ? { ...s.paused!, reason: "restart", backAt: null } : s.paused;
+  const paused: Pause | null = s.deadline === null ? held : { reason: "restart", elapsedMs: Math.max(0, savedAt - s.phaseStartedAt), leftMs: Math.max(0, s.deadline - savedAt), backAt: null };
   return { ...s, phaseStartedAt: now, deadline: null, paused, members: s.members.map((m) => ({ ...m, disconnectedAt: now })) };
 }
 
