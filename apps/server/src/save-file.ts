@@ -1,15 +1,16 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import type { Speaker } from "@tracklash/protocol";
 import type { SavedRoom } from "./room.ts";
 
 /** Raise this whenever the shape of a room changes, so an old save is ignored instead of misread. */
-const VERSION = 2;
+const VERSION = 3;
 
 export interface Saved {
   savedAt: number;
   rooms: SavedRoom[];
   /** Where the music was playing. */
-  output: { id: string; name: string } | null;
+  output: Speaker | null;
 }
 
 /** Keeps the open rooms in one private file, so a crash or restart doesn't end the game. */

@@ -19,7 +19,7 @@ export function fromHostComputer(req: FastifyRequest): boolean {
 }
 
 const clientIdBody = z.object({ clientId: z.string().trim().regex(/^[0-9a-f]{32}$/i) });
-const outputBody = z.object({ id: z.string().min(1).max(200), name: z.string().min(1).max(200) });
+const outputBody = z.object({ id: z.string().min(1).max(200), name: z.string().min(1).max(200), thisScreen: z.boolean().optional() });
 
 /** Everything that touches the host's Spotify account. */
 export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Jukebox) {
@@ -38,13 +38,21 @@ export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Juke
     };
     api.get("/", run(() => music.status()));
     api.post("/client", run((req) => music.setClientId(clientIdBody.parse(req.body).clientId)));
-    api.get("/login", async (req, reply) => {
+    // With `?tab`, the login runs in a tab of its own. The TV page stays open, and with it the game and its speaker.
+    api.get<{ Querystring: { tab?: string } }>("/login", async (req, reply) => {
+      const back = req.query.tab === undefined ? "/tv" : "/api/host/spotify/done";
       try {
-        return reply.redirect(await music.startLogin(`http://${req.headers.host}/tv`));
+        return reply.redirect(await music.startLogin(`http://${req.headers.host}${back}`));
       } catch (e) {
         console.error("Spotify login can't start:", (e as Error).message);
-        return reply.redirect("/tv?spotify=failed");
+        return reply.redirect(`${back}?spotify=failed`);
       }
+    });
+    api.get<{ Querystring: { spotify?: string } }>("/done", async (req, reply) => {
+      const text = req.query.spotify === "failed"
+        ? "<h1>Spotify didn't connect.</h1><p><a href=\"/api/host/spotify/login?tab=1\">Try again</a></p>"
+        : "<h1>Spotify is connected.</h1><p>Close this tab. The game carries on by itself on the TV page.</p>";
+      return reply.type("text/html; charset=utf-8").send(`<!doctype html><title>Tracklash</title><style>body{font:1.5em system-ui;text-align:center;margin:20vh 1em;background:#1b1030;color:#fff6e0}a{color:#ffc93c}</style>${text}`);
     });
     api.post("/token", run(async () => ({ token: await music.token() })));
     api.post("/devices", run(() => music.devices()));

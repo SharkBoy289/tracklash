@@ -2,11 +2,15 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
-import type { MusicProvider, Track } from "@tracklash/core";
-import { BROWSER_PLAYER_SCOPES, EncryptedFileTokenStore, parseEncryptionKey, SpotifyAuth, SpotifyMusic } from "@tracklash/spotify";
-import type { HostMusicStatus } from "@tracklash/protocol";
+import type { Track } from "@tracklash/core";
+import {
+  BROWSER_PLAYER_SCOPES, EncryptedFileTokenStore, NoDeviceError, parseEncryptionKey, RateLimitedError, ReconnectNeededError, SpotifyApiError, SpotifyAuth, SpotifyMusic,
+  SpotifyUnavailableError,
+} from "@tracklash/spotify";
+import type { HostMusicStatus, Speaker } from "@tracklash/protocol";
 import { findLink, LinkProblem, linkProblem } from "./links.ts";
 import { FakeSpotify } from "./fake-spotify.ts";
+import type { Trouble, WatchedMusic } from "./sound-watch.ts";
 
 export interface HostMusicOptions {
   /** Private folder for the Client ID and the encrypted login. */
@@ -15,6 +19,8 @@ export interface HostMusicOptions {
   redirectUri?: string;
   /** Tests replace this so nothing ever reaches the real Spotify. */
   fetch?: typeof fetch;
+  /** How long to look for a speaker that just went away. Tests don't want to wait. */
+  findForMs?: number;
 }
 
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
@@ -23,11 +29,16 @@ const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
  * The host's music: made-up songs until Spotify is connected, then Spotify for good.
  * A login that expires mid-game shows up as an error. It never silently turns into fake songs.
  */
-export class HostMusic implements MusicProvider {
+export class HostMusic implements WatchedMusic {
   private fake = new FakeSpotify();
   private spotify: SpotifyMusic | null = null;
   private live = false;
-  private output: { id: string; name: string } | null = null;
+  private output: Speaker | null = null;
+  /** Spotify refused the login, even with a fresh token. */
+  private refused = false;
+  /** Browser tabs that can play right now, by connection. */
+  private tabs = new Map<object, string>();
+  onSoundChange = () => {};
   private callback: Server | null = null;
   readonly redirectUri: string;
 
@@ -50,12 +61,15 @@ export class HostMusic implements MusicProvider {
   get name(): string {
     return this.active.name;
   }
-  private get active(): MusicProvider {
+  private get active(): SpotifyMusic | FakeSpotify {
     return this.live && this.spotify ? this.spotify : this.fake;
   }
 
   /** A pasted Spotify link finds exactly that song. */
-  async search(query: string): Promise<Track[]> {
+  search(query: string): Promise<Track[]> {
+    return this.noticeLogout(() => this.find(query));
+  }
+  private async find(query: string): Promise<Track[]> {
     const link = findLink(query);
     if (this.live && this.spotify && link) {
       const { uri } = await this.spotify.parseTrackLink(link).catch((e) => {
@@ -69,13 +83,63 @@ export class HostMusic implements MusicProvider {
   }
   async getTrack(uri: string): Promise<Track | null> {
     if (this.live && !/^spotify:track:[A-Za-z0-9]{22}$/.test(uri)) return null;
-    return this.active.getTrack(uri);
+    return this.noticeLogout(() => this.active.getTrack(uri));
   }
   play(uri: string, positionMs: number): Promise<void> {
-    return this.active.play(uri, positionMs);
+    return this.noticeLogout(async () => {
+      // Left alone, the adapter would look for some other device that happens to be on.
+      if (this.live && this.speakerMissing) throw new NoDeviceError("The chosen speaker is not there");
+      await this.active.play(uri, positionMs);
+    });
   }
   pause(): Promise<void> {
-    return this.active.pause();
+    return this.noticeLogout(() => this.active.pause());
+  }
+
+  async soundTrouble(error?: unknown): Promise<Trouble | null> {
+    if (!this.live || !this.spotify) return null;
+    if (error instanceof ReconnectNeededError || !(await this.loggedIn())) return { why: "login" };
+    if (error instanceof RateLimitedError) return { why: "network", retryAfterMs: error.retryAfterMs };
+    if (error instanceof SpotifyUnavailableError || (error instanceof SpotifyApiError && error.status >= 500)) return { why: "network" };
+    if (error instanceof NoDeviceError || this.speakerMissing) return { why: "speaker" };
+    if (this.output!.thisScreen) return null;
+    try {
+      const { id, name } = this.output!;
+      const devices = await this.noticeLogout(() => this.connection().listDevices());
+      // Devices can come back under a new id. The adapter finds them by name too.
+      return devices.some((d) => d.id === id || d.name === name) ? null : { why: "speaker" };
+    } catch (e) {
+      return e instanceof ReconnectNeededError ? { why: "login" } : { why: "network", ...(e instanceof RateLimitedError ? { retryAfterMs: e.retryAfterMs } : {}) };
+    }
+  }
+  /** What we know without asking Spotify: nothing was chosen, or it was a browser tab that is closed or silent. */
+  private get speakerMissing(): boolean {
+    return !this.output || (this.output.thisScreen === true && ![...this.tabs.values()].includes(this.output.id));
+  }
+  /** A browser tab says whether its own speaker works. Null: it doesn't, or the tab is gone. */
+  tabSpeaker(tab: object, id: string | null): void {
+    if ((this.tabs.get(tab) ?? null) === id) return;
+    if (id === null) this.tabs.delete(tab);
+    else this.tabs.set(tab, id);
+    this.onSoundChange();
+  }
+  private async loggedIn(): Promise<boolean> {
+    return !this.refused && this.spotify !== null && (await this.spotify.auth.status()).connected;
+  }
+  /** Any call can be the one that finds out the login is dead, even a phone searching for a song. */
+  private async noticeLogout<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      const result = await work();
+      if (this.refused) this.loginChanged(false);
+      return result;
+    } catch (e) {
+      if (e instanceof ReconnectNeededError && !this.refused) this.loginChanged(true);
+      throw e;
+    }
+  }
+  private loginChanged(refused: boolean): void {
+    this.refused = refused;
+    this.onSoundChange();
   }
 
   async status(): Promise<HostMusicStatus> {
@@ -83,7 +147,7 @@ export class HostMusic implements MusicProvider {
     return {
       mode: this.live ? "spotify" : "fake",
       hasClientId: this.spotify !== null,
-      connected: login?.connected ?? false,
+      connected: await this.loggedIn(),
       reconnectBy: login?.reconnectBy ?? null,
       output: this.output,
       redirectUri: this.redirectUri,
@@ -111,6 +175,7 @@ export class HostMusic implements MusicProvider {
       try {
         await auth.handleCallback(url.searchParams);
         this.live = true;
+        this.loginChanged(false);
       } catch (e) {
         console.error("Spotify login failed:", (e as Error).message);
         back.searchParams.set("spotify", "failed");
@@ -128,25 +193,27 @@ export class HostMusic implements MusicProvider {
 
   /** The browser player needs a token. It lasts an hour at most and only goes to the host's own computer. */
   token(): Promise<string> {
-    return this.connection().auth.getAccessToken();
+    return this.noticeLogout(() => this.connection().auth.getAccessToken());
   }
   devices() {
-    return this.connection().listDevices();
+    return this.noticeLogout(() => this.connection().listDevices());
   }
-  setOutput(output: { id: string; name: string }): void {
+  setOutput(output: Speaker): void {
     this.connection().useDevice(output);
     this.output = output;
+    this.onSoundChange();
   }
   get speaker() {
     return this.output;
   }
   /** After a restart. The device may be gone by now, which then shows up as "no sound". */
-  restoreOutput(output: { id: string; name: string }): void {
+  restoreOutput(output: Speaker): void {
     if (this.live && this.spotify) this.setOutput(output);
   }
   async disconnect(): Promise<void> {
     this.live = false;
     this.output = null;
+    this.refused = false;
     this.spotify?.useDevice(null);
     await this.spotify?.auth.disconnect();
   }
@@ -168,7 +235,7 @@ export class HostMusic implements MusicProvider {
   private async use(clientId: string): Promise<void> {
     const store = new EncryptedFileTokenStore({ path: this.file("login.json"), key: await this.key() });
     const net = this.options.fetch ? { fetch: this.options.fetch } : {};
-    this.spotify = new SpotifyMusic({ ...net, auth: new SpotifyAuth({ ...net, clientId, redirectUri: this.redirectUri, store, scopes: BROWSER_PLAYER_SCOPES }) });
+    this.spotify = new SpotifyMusic({ ...net, findForMs: this.options.findForMs, auth: new SpotifyAuth({ ...net, clientId, redirectUri: this.redirectUri, store, scopes: BROWSER_PLAYER_SCOPES }) });
   }
   /** On a home computer the key is made for you and kept next to the login, readable only by this user. */
   private async key(): Promise<Buffer> {

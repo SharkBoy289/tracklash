@@ -1,30 +1,31 @@
 import { findLink } from "./links.ts";
 import type { MusicProvider, Track } from "@tracklash/core";
+import type { SoundListener } from "./sound-watch.ts";
 
 const CACHE_LIMIT = 2_000;
 const SEARCH_TTL_MS = 10 * 60_000;
 
-/** Something that uses the speakers for a while, in practice a room. */
-export interface Listener {
-  readonly playing: boolean;
-}
-
 /** One place that talks to the music provider: caches lookups and runs playback commands strictly in order. */
 export class Jukebox {
-  private listener: Listener | null = null;
+  private listener: SoundListener | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   /** Counts play and pause commands, so an old retry never stops a newer song. */
   private latest = 0;
+  /** A song was sent out and nothing has confirmed since that it stopped. */
+  private maybePlaying = false;
   private tracks = new Map<string, Track>();
   private searches = new Map<string, { at: number; hits: Promise<Track[]> }>();
 
   constructor(readonly provider: MusicProvider, private now: () => number, private retryAfterMs: readonly number[] = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]) {}
 
   /** One Spotify account is one pair of speakers, so only one game at a time gets them. Made-up songs have no such limit. */
-  claim(listener: Listener): boolean {
+  claim(listener: SoundListener): boolean {
     if (this.provider.name === "spotify" && this.busy && this.listener !== listener) return false;
     this.listener = listener;
     return true;
+  }
+  get user(): SoundListener | null {
+    return this.listener;
   }
   get busy(): boolean {
     return this.listener?.playing ?? false;
@@ -53,11 +54,14 @@ export class Jukebox {
   play(uri: string, positionMs: number): Promise<void> {
     this.latest++;
     return this.enqueue(async () => {
+      // Never two songs at once: one that wouldn't stop has to stop now.
+      if (this.maybePlaying) await this.silence();
+      this.maybePlaying = true;
       try {
         await this.provider.play(uri, positionMs);
       } catch (e) {
         // A song that failed can still start late, over the next one.
-        await this.provider.pause().catch(() => {});
+        await this.silence().catch(() => {});
         throw e;
       }
     });
@@ -65,7 +69,7 @@ export class Jukebox {
   /** Rejects if the first try fails, but keeps trying in the background: otherwise the song would run on through the vote. */
   pause(): Promise<void> {
     const mine = ++this.latest;
-    const first = this.enqueue(() => this.provider.pause());
+    const first = this.enqueue(() => this.silence());
     first.catch(() => void this.keepStopping(mine));
     return first;
   }
@@ -74,10 +78,16 @@ export class Jukebox {
       await new Promise((r) => setTimeout(r, ms).unref());
       if (this.latest !== mine) return;
       const stopped = await this.enqueue(async () => {
-        if (this.latest === mine) await this.provider.pause();
+        if (this.latest === mine) await this.silence();
       }).then(() => true, () => false);
       if (stopped) return;
     }
+  }
+
+  private async silence(): Promise<void> {
+    this.maybePlaying = true;
+    await this.provider.pause();
+    this.maybePlaying = false;
   }
 
   private enqueue(run: () => Promise<void>): Promise<void> {

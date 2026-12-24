@@ -7,43 +7,8 @@ import type { HostMusicStatus } from "@tracklash/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostMusic } from "../src/host-music.ts";
 import { startServer, type Client } from "./harness.ts";
+import { CLIENT, id, pretendSpotify } from "./pretend-spotify.ts";
 
-const CLIENT = "0123456789abcdef0123456789abcdef";
-const id = (n: number) => String(n).padStart(22, "A");
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-
-/** A pretend Spotify: one account, one player, and any search finds three songs. Nothing leaves the test. */
-function pretendSpotify() {
-  const state = { playing: null as string | null, device: null as string | null, position: 0, played: [] as string[], revoked: false, songs: 0 };
-  const track = (n: number, name: string) => ({ uri: `spotify:track:${id(n)}`, name, duration_ms: 200_000, artists: [{ name: `Artist ${n}` }] });
-  const fetcher = (async (input: string, init: RequestInit = {}) => {
-    const url = new URL(input);
-    if (url.href === "https://accounts.spotify.com/api/token") {
-      return state.revoked ? json({ error: "invalid_grant" }, 400) : json({ access_token: "secret-access", refresh_token: "secret-refresh", expires_in: 3600, scope: "" });
-    }
-    if (new Headers(init.headers).get("authorization") !== "Bearer secret-access") return json({ error: { status: 401, message: "no" } }, 401);
-    if (state.revoked) return json({ error: { status: 401, message: "no" } }, 401);
-    switch (`${init.method ?? "GET"} ${url.pathname}`) {
-      case "GET /v1/search": return json({ tracks: { items: [0, 1, 2].map(() => track(++state.songs, `${url.searchParams.get("q")} ${state.songs}`)) } });
-      case "GET /v1/me/player/devices": return json({ devices: [{ id: "tv", name: "Living Room", type: "TV", is_active: false, is_restricted: false }] });
-      case "PUT /v1/me/player/play": {
-        const body = JSON.parse(String(init.body)) as { uris: string[]; position_ms: number };
-        Object.assign(state, { playing: body.uris[0], position: body.position_ms, device: url.searchParams.get("device_id") });
-        state.played.push(body.uris[0]!);
-        return new Response(null, { status: 204 });
-      }
-      case "PUT /v1/me/player/pause":
-        state.playing = null;
-        return new Response(null, { status: 204 });
-      case "GET /v1/me/player": return json({ is_playing: state.playing !== null, progress_ms: state.position, item: state.playing && { uri: state.playing }, device: { id: state.device } });
-    }
-    if (url.pathname === `/v1/tracks/${id(7)}`) return json(track(7, "Linked"));
-    if (url.pathname === `/v1/tracks/${id(8)}`) return json({ ...track(8, "Blocked here"), is_playable: false });
-    if (url.pathname.startsWith("/v1/tracks/")) return json({ error: { status: 404, message: "no" } }, 404);
-    throw new Error(`unexpected call to ${init.method} ${url}`);
-  }) as typeof fetch;
-  return { state, fetcher };
-}
 async function freePort() {
   const s = createServer().listen(0, "127.0.0.1");
   await new Promise((r) => s.once("listening", r));
@@ -195,6 +160,7 @@ describe("a game on Spotify", () => {
 
   it("picks from a pasted link, and says what's wrong with the ones it can't use", async () => {
     await connect();
+    await post("/output", { id: "tv", name: "Living Room" });
     const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
     await phones[0]!.emitWithAck("player:start");
     await reach("pick", tv);
@@ -217,6 +183,7 @@ describe("a game on Spotify", () => {
   it("says the music is down when the login dies, instead of faking it", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await connect();
+    await post("/output", { id: "tv", name: "Living Room" });
     const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
     await phones[0]!.emitWithAck("player:start");
     await reach("pick", tv);

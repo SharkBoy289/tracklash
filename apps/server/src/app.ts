@@ -3,7 +3,7 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
 import {
-  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
+  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -17,6 +17,7 @@ import { LinkProblem } from "./links.ts";
 import { TV, type Connection, type Room } from "./room.ts";
 import { EMPTY_ROOM_MS, Rooms } from "./rooms.ts";
 import { SaveFile } from "./save-file.ts";
+import { SoundWatch } from "./sound-watch.ts";
 import { BoundedRateLimiter, sanitizeUserText, TokenBucket } from "./vendor/matah.ts";
 
 export interface AppOptions {
@@ -48,12 +49,13 @@ export async function createApp(options: AppOptions) {
   const clock = options.clock ?? realClock;
   const rng = options.rng ?? seededRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
   const jukebox = new Jukebox(options.music, () => clock.now());
+  const sound = new SoundWatch(jukebox, clock);
   const app = Fastify({ logger: false });
   const host = options.music instanceof HostMusic ? options.music : null;
   const file: SaveFile | null = options.savePath
     ? new SaveFile(options.savePath, () => ({ savedAt: clock.now(), rooms: rooms.save(), output: host?.speaker ?? null }))
     : null;
-  const rooms: Rooms = new Rooms(clock, rng, jukebox, () => file?.changed());
+  const rooms: Rooms = new Rooms(clock, rng, jukebox, sound, () => file?.changed());
   const saved = options.savePath ? SaveFile.read(options.savePath) : null;
   if (saved && clock.now() - saved.savedAt < EMPTY_ROOM_MS) {
     const cutOff = rooms.restore(saved.rooms, saved.savedAt);
@@ -212,7 +214,15 @@ export async function createApp(options: AppOptions) {
       act(ack, (id) => ({ type: "pick", id, track }));
     }));
 
-    socket.on("disconnect", leave);
+    // A closed or reloaded tab takes its speaker along, and this connection is the first to notice.
+    socket.on("tv:speaker", (req) => {
+      const report = speakerReport.safeParse(req);
+      if (bucket.take() && report.success) host?.tabSpeaker(socket, report.data.id);
+    });
+    socket.on("disconnect", () => {
+      host?.tabSpeaker(socket, null);
+      leave();
+    });
   });
 
   let closing: Promise<void> | null = null;
@@ -222,6 +232,7 @@ export async function createApp(options: AppOptions) {
     close: () => (closing ??= shutDown()),
   };
   async function shutDown() {
+    sound.close();
     // Don't leave a song playing after the game is gone.
     if (rooms.inSong) await Promise.race([jukebox.pause().catch(() => {}), new Promise((r) => setTimeout(r, 2_000))]);
     file?.flush();

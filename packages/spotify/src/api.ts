@@ -51,8 +51,10 @@ export class SpotifyApi {
           ...(extra.body === undefined ? {} : { body: JSON.stringify(extra.body) }),
         }, this.options.timeoutMs);
       } catch (error) {
-        if (error instanceof SpotifyUnavailableError && hiccups++ < 1) continue;
-        throw error;
+        if (!(error instanceof SpotifyUnavailableError) || hiccups++ >= 1) throw error;
+        // Wi-Fi that just dropped needs a moment, or the second try fails like the first.
+        await sleep(1000);
+        continue;
       }
 
       if (reply.status >= 200 && reply.status < 300) return reply.json;

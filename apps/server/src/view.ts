@@ -62,6 +62,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     endsInMs: s.deadline === null ? null : Math.max(0, s.deadline - now),
     phaseMs: s.deadline === null ? null : s.deadline - s.phaseStartedAt,
     paused: s.paused?.reason ?? null,
+    soundBack: s.paused?.backAt != null,
     settings: s.settings,
     players: players(s).map((m) => ({
       id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, done: g !== null && acted(s, m.id),

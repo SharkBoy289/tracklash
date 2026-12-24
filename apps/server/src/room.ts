@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { initialRoom, nextDeadline, wake, reduce, type RoomError, type RoomEvent, type RoomState } from "@tracklash/core";
+import { initialRoom, nextDeadline, wake, reduce, type RoomError, type RoomEvent, type RoomState, type SoundTrouble } from "@tracklash/core";
 import { MAX_NAME_LENGTH, type RoomView, type Session } from "@tracklash/protocol";
 import type { Clock } from "./clock.ts";
 import type { Jukebox } from "./jukebox.ts";
+import type { SoundWatch } from "./sound-watch.ts";
 import { sanitizeUserText } from "./vendor/matah.ts";
 import { viewFor } from "./view.ts";
 
@@ -33,10 +34,12 @@ export class Room {
   private tokens = new Map<string, Buffer>();
   private cancelTimer: (() => void) | null = null;
   private closed = false;
+  /** Counts songs and stops, so the outcome of an earlier song is never taken for the current one. */
+  private command = 0;
   /** When the last screen left, or null while anyone is connected. */
   emptySince: number | null;
 
-  constructor(readonly code: string, private clock: Clock, private jukebox: Jukebox, private changed: () => void = () => {}) {
+  constructor(readonly code: string, private clock: Clock, private jukebox: Jukebox, private sound: SoundWatch, private changed: () => void = () => {}) {
     this.emptySince = clock.now();
   }
 
@@ -97,6 +100,13 @@ export class Room {
     return !["lobby", "winner"].includes(this.state.phase) && this.emptySince === null && !this.closed;
   }
 
+  soundLost(why: SoundTrouble): void {
+    this.act({ type: "sound_lost", why });
+  }
+  soundBack(): void {
+    this.act({ type: "sound_back" });
+  }
+
   get allowsExplicit(): boolean {
     return this.state.settings.pack === "spicy";
   }
@@ -140,6 +150,7 @@ export class Room {
     if (error) return error;
     if (this.closed) return undefined;
     this.state = state;
+    if (["start", "resume", "next", "again"].includes(event.type)) this.sound.trust();
     for (const effect of effects) {
       if (effect.type === "member_removed") {
         this.tokens.delete(effect.id);
@@ -147,20 +158,36 @@ export class Room {
         this.connections.delete(effect.id);
         connection?.removed();
       }
-      else if (effect.type === "pause") this.jukebox.pause().catch((e) => console.error("pause failed", e));
+      else if (effect.type === "pause") {
+        this.command++;
+        const stopped = this.jukebox.pause();
+        this.sound.expect("stop", stopped);
+        stopped.catch((e) => {
+          console.error("pause failed", e);
+          void this.sound.pauseFailed(e);
+        });
+      }
       else {
         const askedAt = this.clock.now();
-        this.jukebox.play(effect.uri, effect.positionMs).then(() => {
+        const mine = ++this.command;
+        const started = this.jukebox.play(effect.uri, effect.positionMs);
+        this.sound.expect("start", started);
+        started.then(() => {
+          if (mine !== this.command) return;
+          this.sound.songStarted();
           const lateMs = this.clock.now() - askedAt;
           if (lateMs > 100) this.act({ type: "play_started", uri: effect.uri, lateMs });
-        }, (e) => {
+        }, async (e) => {
           console.error("play failed", e);
+          if (mine !== this.command || (await this.sound.playFailed(e)) || mine !== this.command) return;
           this.act({ type: "play_failed", uri: effect.uri });
         });
       }
     }
     this.changed();
     this.schedule();
+    // Better to hear about a missing speaker now than after everyone has picked.
+    if (event.type === "start") void this.sound.look();
     return undefined;
   }
 
