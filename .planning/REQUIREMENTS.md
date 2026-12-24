@@ -15,7 +15,7 @@
 - [ ] **ROOM-02**: A player joins from a phone browser with code + name, with no account
 - [ ] **ROOM-03**: The first player is VIP and can start the game ("Everybody's In") once 3+ players have joined
 - [ ] **ROOM-04**: Max 8 players; extra and late joiners become audience
-- [ ] **ROOM-05**: A player who locks their phone or refreshes rejoins their seat seamlessly (token, 120 s hold)
+- [ ] **ROOM-05**: A player who locks their phone or refreshes rejoins their seat seamlessly (token; seat held 10 min in the lobby and all game long, VIP role moves on after 120 s)
 - [ ] **ROOM-06**: The VIP/host can kick a player; "Same players / New players" after a game
 
 ### Host Spotify (HOST)
@@ -48,6 +48,7 @@
 - [ ] **GAME-05**: Reveal from fewest to most votes, flipping to show the picker and **who voted for it** (public ballots)
 - [ ] **GAME-06**: Winner screen; edge cases from `research/05-game-design.md` §4 handled (no picks → skip, lone song, nobody votes)
 - [ ] **GAME-07**: Prompt packs (family / spicy, VIP chooses); captions-only narration on the TV
+- [ ] **GAME-08**: Player-prompts mode (owner decision D4): players write prompts in the lobby; when one comes up, everyone picks and guesses whose prompt it is (bonus for a correct guess); everyone votes, the author's vote counts heaviest (weight set at playtest, start 2×), no self-votes; points split by weighted vote share
 
 ### UI (UI)
 - [ ] **UI-01**: The TV UI reads from across the room and feels like Jackbox (animation, reveal moments)
@@ -126,6 +127,7 @@
 | GAME-05 | Phase 7 | Pending |
 | GAME-06 | Phase 7 | Pending |
 | GAME-07 | Phase 9 | Pending |
+| GAME-08 | Phase 7 | Pending |
 | UI-01 | Phase 9 | Pending |
 | UI-02 | Phase 9 | Pending |
 | OPS-01 | Phase 5 | Pending |
@@ -140,7 +142,7 @@
 | TEST-07 | Phase 10 | Pending |
 | PROC-01 | Phase 1 | Pending |
 
-**Coverage:** 45/45 v1 requirements mapped to exactly one phase. No orphans, no duplicates.
+**Coverage:** 46/46 v1 requirements mapped to exactly one phase. No orphans, no duplicates.
 
 ---
 *Last updated: 2026-12-19 after roadmap creation (traceability filled)*

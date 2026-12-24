@@ -1,0 +1,192 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { initialRoom, nextDeadline, players, wake, reduce, type RoomError, type RoomEvent, type RoomState } from "@tracklash/core";
+import { MAX_NAME_LENGTH, type Reaction, type RoomView, type Session } from "@tracklash/protocol";
+import type { Clock } from "./clock.ts";
+import type { Jukebox } from "./jukebox.ts";
+import { sanitizeUserText } from "./vendor/matah.ts";
+import { viewFor } from "./view.ts";
+
+export const TV = "tv";
+
+/** How the room reaches a connected screen. */
+export interface Connection {
+  snapshot(view: RoomView): void;
+  reaction?(reaction: Reaction): void;
+  replaced(): void;
+  removed(): void;
+  ended(): void;
+}
+
+/** A room on disk. Seats are kept only as hashes, so the file can't be used to take one. */
+export interface SavedRoom {
+  code: string;
+  state: RoomState;
+  seats: [id: string, tokenHash: string][];
+}
+
+const hash = (token: string) => createHash("sha256").update(token).digest();
+
+/** Imperative shell around the pure rules: seats, tokens, timers and broadcasting for one room. */
+export class Room {
+  private state: RoomState = initialRoom();
+  private connections = new Map<string, Connection>();
+  /** Only hashes are kept. Tokens last as long as the seat, so a lost reply can't lock a phone out. */
+  private tokens = new Map<string, Buffer>();
+  private cancelTimer: (() => void) | null = null;
+  private closed = false;
+  /** When the last screen left, or null while anyone is connected. */
+  emptySince: number | null;
+
+  constructor(readonly code: string, private clock: Clock, private jukebox: Jukebox, private changed: () => void = () => {}) {
+    this.emptySince = clock.now();
+  }
+
+  save(): SavedRoom {
+    return { code: this.code, state: this.state, seats: [...this.tokens].map(([id, h]) => [id, h.toString("hex")]) };
+  }
+  /** Puts a saved game back. Throws if the save doesn't make sense, before anything has happened. */
+  restore(saved: SavedRoom, savedAt: number): void {
+    const state = wake(saved.state, savedAt, this.clock.now());
+    for (const key of Object.keys(initialRoom())) if (!(key in saved.state)) throw new Error(`missing ${key}`);
+    viewFor(state, this.code, TV, this.clock.now());
+    this.state = state;
+    this.tokens = new Map(saved.seats.map(([id, h]) => [id, Buffer.from(h, "hex")]));
+    this.schedule();
+  }
+  /** True while a song is, or should be, coming out of the speakers. */
+  get inSong(): boolean {
+    return this.state.phase === "listen" && this.state.game?.listen.stage === "clip" && this.state.paused === null;
+  }
+
+  openTv(connection: Connection): Session {
+    const session = this.issue(TV);
+    this.attach(TV, connection);
+    return session;
+  }
+
+  join(rawName: string, connection: Connection): { id: string; session: Session } | { error: RoomError } {
+    const id = randomUUID();
+    const error = this.apply({ type: "join", id, name: sanitizeUserText(rawName, MAX_NAME_LENGTH) });
+    if (error) return { error };
+    const session = this.issue(id);
+    this.attach(id, connection);
+    return { id, session };
+  }
+
+  /** Returns the seat id the token belongs to, or null. */
+  resume(token: string, connection: Connection, kind: "tv" | "player"): string | null {
+    const candidate = hash(token);
+    for (const [id, expected] of this.tokens) {
+      if ((id === TV) !== (kind === "tv") || !timingSafeEqual(candidate, expected)) continue;
+      const previous = this.connections.get(id);
+      if (previous && previous !== connection) previous.replaced();
+      if (id !== TV) this.apply({ type: "reconnect", id });
+      this.attach(id, connection);
+      return id;
+    }
+    return null;
+  }
+
+  act(event: RoomEvent): RoomError | undefined {
+    const error = this.apply(event);
+    if (!error) this.broadcast();
+    return error;
+  }
+
+  /** Passes a tap on to the TV. It is no part of the game, so nothing is saved and nobody else hears about it. */
+  react(id: string, kind: Reaction["kind"]): void {
+    const poke = kind === "poke";
+    const seat = players(this.state).findIndex((p) => p.id === id);
+    if (poke ? this.state.phase !== "lobby" || seat < 0 : !this.inSong) return;
+    this.connections.get(TV)?.reaction?.({ kind, seat: poke ? seat : null });
+  }
+
+  /** True while a game with somebody watching needs the speakers. */
+  get playing(): boolean {
+    return !["lobby", "winner"].includes(this.state.phase) && this.emptySince === null && !this.closed;
+  }
+
+  get allowsExplicit(): boolean {
+    return this.state.settings.pack === "spicy";
+  }
+  /** Phones can only search while picking, so an idle room can't use up the music service's quota. */
+  canSearch(id: string): boolean {
+    return this.state.phase === "pick" && this.state.members.some((m) => m.id === id && m.role === "player");
+  }
+
+  /** Ignores a stale connection that has already been replaced. */
+  drop(id: string, connection: Connection): void {
+    if (this.connections.get(id) !== connection) return;
+    this.connections.delete(id);
+    if (this.connections.size === 0) this.emptySince = this.clock.now();
+    if (id !== TV) this.apply({ type: "disconnect", id });
+    this.broadcast();
+  }
+
+  /** "ended" makes every screen forget its seat, so it is not sent when the room will be back. */
+  close(willReturn = false): void {
+    this.closed = true;
+    this.cancelTimer?.();
+    if (!willReturn) for (const c of this.connections.values()) c.ended();
+    this.connections.clear();
+  }
+
+  private issue(id: string): Session {
+    const token = randomBytes(32).toString("base64url");
+    this.tokens.set(id, hash(token));
+    this.changed();
+    return { code: this.code, token };
+  }
+
+  private attach(id: string, connection: Connection): void {
+    this.connections.set(id, connection);
+    this.emptySince = null;
+    this.broadcast();
+  }
+
+  private apply(event: RoomEvent): RoomError | undefined {
+    const { state, effects, error } = reduce(this.state, event, this.clock.now());
+    if (error) return error;
+    if (this.closed) return undefined;
+    this.state = state;
+    for (const effect of effects) {
+      if (effect.type === "member_removed") {
+        this.tokens.delete(effect.id);
+        const connection = this.connections.get(effect.id);
+        this.connections.delete(effect.id);
+        connection?.removed();
+      }
+      else if (effect.type === "pause") this.jukebox.pause().catch((e) => console.error("pause failed", e));
+      else {
+        const askedAt = this.clock.now();
+        this.jukebox.play(effect.uri, effect.positionMs).then(() => {
+          const lateMs = this.clock.now() - askedAt;
+          if (lateMs > 100) this.act({ type: "play_started", uri: effect.uri, lateMs });
+        }, (e) => {
+          console.error("play failed", e);
+          this.act({ type: "play_failed", uri: effect.uri });
+        });
+      }
+    }
+    this.changed();
+    this.schedule();
+    return undefined;
+  }
+
+  private schedule(): void {
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+    const deadline = nextDeadline(this.state);
+    if (deadline !== null) {
+      this.cancelTimer = this.clock.after(Math.max(0, deadline - this.clock.now()), () => {
+        this.apply({ type: "tick" });
+        this.broadcast();
+      });
+    }
+  }
+
+  private broadcast(): void {
+    const now = this.clock.now();
+    for (const [id, connection] of this.connections) connection.snapshot(viewFor(this.state, this.code, id, now));
+  }
+}
