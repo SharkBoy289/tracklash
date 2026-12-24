@@ -53,6 +53,8 @@ export interface Round {
 export interface Pick {
   playerId: string;
   track: Track;
+  /** Set when the player chose where their clip starts. */
+  startMs?: number;
   failed: boolean;
 }
 

@@ -1,9 +1,10 @@
 import type { Reply, RoomView, SearchHit } from "@tracklash/protocol";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Art, Countdown } from "./Countdown.tsx";
 import { nameAt } from "./sounds.ts";
 import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
+import { Preview, StartSlider } from "./Preview.tsx";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
 type Run = (request: Promise<unknown>) => Promise<boolean>;
@@ -31,10 +32,32 @@ function Write({ view, socket, run }: { view: RoomView; socket: RoomSocket; run:
 
 const isLink = (text: string) => /https?:\/\/|\bspotify:[a-z]+:/i.test(text);
 
-function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
+/** Phones may throw the page away while somebody listens in the Spotify app, so the song they were on is kept. */
+function useDraft(key: string) {
+  const [song, setSong] = useState<SearchHit | null>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("tracklash:draft") ?? "null") as { key: string; song: SearchHit } | null;
+      return saved?.key === key ? saved.song : null;
+    } catch {
+      return null;
+    }
+  });
+  const keep = useCallback((next: SearchHit | null) => {
+    setSong(next);
+    try {
+      sessionStorage.setItem("tracklash:draft", JSON.stringify({ key, song: next }));
+    } catch { /* Private browsing: it just isn't kept. */ }
+  }, [key]);
+  return [song, keep] as const;
+}
+
+function PickSong({ socket, run, draftKey }: { socket: RoomSocket; run: Run; draftKey: string }) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
-  const [chosen, setChosen] = useState<SearchHit | null>(null);
+  const [chosen, setChosen] = useDraft(draftKey);
+  /** Null until the slider moves, so the game can fit the start to the clip. */
+  const [start, setStart] = useState<{ uri: string; ms: number } | null>(null);
+  const startMs = start && start.uri === chosen?.uri ? start.ms : null;
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
   /** Coming back from the Spotify app reconnects. Ask again, because the first try may have gone nowhere. */
@@ -63,12 +86,12 @@ function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
       setResult({ query: q, hits: reply.ok ? reply.data : [], problem: reply.ok ? null : errorText[reply.error] });
     }, isLink(q) ? 0 : 400);
     return () => clearTimeout(timer);
-  }, [query, socket, visits]);
+  }, [query, socket, visits, setChosen]);
 
   if (chosen) {
     const lock = async () => {
       setBusy(true);
-      if (!(await run(socket.timeout(8000).emitWithAck("player:pick", { uri: chosen.uri })))) setChosen(null);
+      if (!(await run(socket.timeout(8000).emitWithAck("player:pick", { uri: chosen.uri, ...(startMs !== null && { startMs }) })))) setChosen(null);
       setBusy(false);
     };
     return (
@@ -76,6 +99,8 @@ function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
         <Art url={chosen.artUrl} />
         <h2>{chosen.title}</h2>
         <p>{chosen.artist}</p>
+        <Preview uri={chosen.uri} />
+        <StartSlider song={chosen} value={startMs ?? chosen.startMs} onChange={(ms) => setStart({ uri: chosen.uri, ms })} />
         <button className="cta" disabled={busy} onClick={lock}>Lock it in</button>
         <button className="quiet" disabled={busy} onClick={() => setChosen(null)}>Back to search</button>
         <p>You can't change it after this.</p>
@@ -213,7 +238,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
       {phase === "prompt" && <p className="big">Get ready to pick a song…</p>}
       {phase === "pick" && (!player ? <p className="big">The players are picking. You vote next.</p>
         : you.locked ? <div className="confirm"><Art url={you.locked.artUrl} /><h2>Locked in ✓</h2><p>{you.locked.title}</p><p>{you.locked.artist}</p></div>
-        : <PickSong key={round!.number} socket={socket} run={run} />)}
+        : <PickSong key={round!.number} draftKey={`${view.code} ${round!.number} ${round!.text}`} socket={socket} run={run} />)}
       {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{vipButton("Next song", "player:next")}</>}
       {phase === "vote" && <Ballot key={round!.number} view={view} socket={socket} run={run} />}
       {phase === "reveal" && <><h1>Look at the TV</h1><MyReveal key={view.reveal?.cards.length} view={view} />{vipButton("Next", "player:next")}</>}

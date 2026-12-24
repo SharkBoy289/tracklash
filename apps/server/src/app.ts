@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
-import { seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
+import { clipStartMs, LONGEST_CLIP_MS, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
 import {
   guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
@@ -195,21 +195,21 @@ export async function createApp(options: AppOptions) {
       const { room } = seat;
       try {
         const hits = await jukebox.search(query);
-        ack({ ok: true, data: hits.map((t) => ({ uri: t.uri, title: t.title, artist: t.artist, artUrl: t.artUrl, explicit: t.explicit, allowed: !t.explicit || room.allowsExplicit })) });
+        ack({ ok: true, data: hits.map((t) => ({ uri: t.uri, title: t.title, artist: t.artist, artUrl: t.artUrl, explicit: t.explicit, durationMs: t.durationMs, startMs: Math.floor(clipStartMs(t.durationMs, LONGEST_CLIP_MS) / 1000) * 1000, allowed: !t.explicit || room.allowsExplicit })) });
       } catch (e) {
         if (e instanceof LinkProblem) return refuse(ack, e.code);
         console.error("search failed", e);
         refuse(ack, "music_down");
       }
     }));
-    socket.on("player:pick", parsed(pickRequest, async ({ uri }, ack: Ack<null>) => {
+    socket.on("player:pick", parsed(pickRequest, async ({ uri, startMs }, ack: Ack<null>) => {
       if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
       const track = await jukebox.track(uri).catch((e) => {
         console.error("track lookup failed", e);
         return undefined;
       });
       if (!track) return refuse(ack, track === null ? "song_not_found" : "music_down");
-      act(ack, (id) => ({ type: "pick", id, track }));
+      act(ack, (id) => ({ type: "pick", id, track, startMs }));
     }));
 
     socket.on("disconnect", leave);

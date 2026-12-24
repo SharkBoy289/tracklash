@@ -18,8 +18,9 @@ Songs in the films are cut to a few seconds. "Films" below means a whole game wa
 
 Newest first. **Your verdict** is only what the owner said after playing. Everything else is "not played yet".
 
-| Version | What it added | PR | Your verdict |
+| Version | What it added | Link | Your verdict |
 |---|---|---|---|
+| **v0.13** Hear your song | Listen on your phone before you lock it in, and slide to where the TV starts it | [43](https://github.com/SharkBoy289/tracklash/issues/43) | Not played yet |
 | **v0.12** Over the top | Round cards, ALL IN, hidden names, TRACKLASH! takeover, "That was you", score race, the party-game vault | [45](https://github.com/SharkBoy289/tracklash/pull/45) | Not played yet |
 | **v0.11** Bar in time, shorter waits | The bar matches the song, skip after 3 seconds, shorter pauses | [44](https://github.com/SharkBoy289/tracklash/pull/44) | Not played yet |
 | **v0.10** Short clips | A setting for 15-second songs | [40](https://github.com/SharkBoy289/tracklash/pull/40) | Not played yet |

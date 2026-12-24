@@ -15,7 +15,7 @@ export const settingsRequest = z.strictObject({
 /** Sent while connecting, so a returning screen has its seat before its first message. */
 export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });
 export const searchRequest = z.object({ /** Long enough for a whole pasted share message. */ query: z.string().trim().min(1).max(500) });
-export const pickRequest = z.object({ uri: z.string().min(1).max(300) });
+export const pickRequest = z.object({ uri: z.string().min(1).max(300), /** Where the clip starts. Left out: the game chooses. */ startMs: z.int().min(0).max(24 * 3_600_000).optional() });
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
 export const guessRequest = z.object({ authorId: z.string().max(60) });
 export const kickRequest = z.object({ id: z.string().max(60) });
@@ -42,6 +42,9 @@ export interface SongCard {
 export interface SearchHit extends SongCard {
   uri: string;
   explicit: boolean;
+  durationMs: number;
+  /** Where the clip starts unless the player moves it. */
+  startMs: number;
   /** Explicit songs show up in the family pack but can't be picked. */
   allowed: boolean;
 }

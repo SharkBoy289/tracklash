@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  AWAY_MS, ballotSize, champions, clipStartMs, currentRound, initialRoom, MAX_PLAYERS, nextDeadline, players, reduce, sameSong,
+  AWAY_MS, ballotSize, champions, clipStartMs, currentRound, initialRoom, MAX_PLAYERS, nextDeadline, players, reduce, sameSong, startOf,
   type Effect, type PoolPrompt, type RoomEvent, type RoomState, type Settings, type Track,
 } from "../src/index.ts";
 
@@ -224,6 +224,12 @@ describe("listening", () => {
     expect(clipStartMs(600_000, 25_000)).toBe(75_000);
     expect(clipStartMs(80_000, 25_000)).toBe(30_000);
     expect(clipStartMs(40_000, 25_000)).toBe(0);
+    const song = { durationMs: 200_000 } as Parameters<typeof startOf>[0];
+    expect(startOf(song, 25_000)).toBe(60_000);
+    expect(startOf(song, 25_000, 0)).toBe(0);
+    expect(startOf(song, 25_000, 90_000)).toBe(90_000);
+    expect(startOf(song, 25_000, 199_000)).toBe(174_000);
+    expect(startOf({ ...song, durationMs: 10_000 }, 10_000, 5_000)).toBe(0);
   });
   it("matches releases, not different songs", () => {
     expect(sameSong(track("Hello (feat. X)"), track("Hello", { uri: "z" }))).toBe(true);

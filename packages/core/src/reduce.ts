@@ -1,4 +1,4 @@
-import { clipStartMs, sameSong, type Track } from "./music.ts";
+import { startOf, sameSong, type Track } from "./music.ts";
 import { seededRng, shuffle } from "./rng.ts";
 import { addToTally, scoreRound, validBallot } from "./scoring.ts";
 import {
@@ -13,7 +13,7 @@ export type RoomEvent =
   | { type: "settings"; id: string; settings: Settings }
   | { type: "start"; id: string; seed: number; pool: PoolPrompt[] }
   | { type: "write"; id: string; text: string }
-  | { type: "pick"; id: string; track: Track }
+  | { type: "pick"; id: string; track: Track; startMs?: number }
   | { type: "vote"; id: string; songs: number[] }
   | { type: "guess"; id: string; authorId: string }
   | { type: "play_failed"; uri: string }
@@ -60,10 +60,11 @@ const TIMES = {
   scores: [5_000, 12_000],
 } as const;
 
+export const LONGEST_CLIP_MS = 35_000;
 export function clipMs(playerCount: number, final: boolean, short = false): number {
   if (short) return final ? 10_000 : 15_000;
   if (final) return 15_000;
-  return playerCount <= 4 ? 35_000 : playerCount <= 6 ? 25_000 : 20_000;
+  return playerCount <= 4 ? LONGEST_CLIP_MS : playerCount <= 6 ? 25_000 : 20_000;
 }
 
 const phase = (s: RoomState, now: number, name: RoomState["phase"], ms: number | null, game: Partial<Game> = {}): RoomState => ({
@@ -126,8 +127,8 @@ const clipLength = (s: RoomState, song: number) =>
   Math.min(clipMs(players(s).length, currentRound(s.game!).final, s.settings.shortClips), s.game!.picks[song]!.track.durationMs);
 
 function playSong(s: RoomState, song: number, elapsedMs: number): Effect {
-  const { track } = s.game!.picks[song]!;
-  return { type: "play", uri: track.uri, positionMs: clipStartMs(track.durationMs, clipLength(s, song)) + elapsedMs };
+  const { track, startMs } = s.game!.picks[song]!;
+  return { type: "play", uri: track.uri, positionMs: startOf(track, clipLength(s, song), startMs) + elapsedMs };
 }
 
 const inClip = (s: RoomState) => s.phase === "listen" && s.game!.listen.stage === "clip";
@@ -335,7 +336,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (game.picks.some((p) => p.playerId === member.id)) return fail("already_picked");
       if (state.settings.pack === "family" && event.track.explicit) return fail("explicit");
       if (game.picks.some((p) => sameSong(p.track, event.track))) return fail("jinx");
-      return ok(settle({ ...state, game: { ...game, picks: [...game.picks, { playerId: member.id, track: event.track, failed: false }] } }, now));
+      return ok(settle({ ...state, game: { ...game, picks: [...game.picks, { playerId: member.id, track: event.track, startMs: event.startMs, failed: false }] } }, now));
     }
     case "vote":
       if (!game || state.phase !== "vote") return fail("wrong_phase");
