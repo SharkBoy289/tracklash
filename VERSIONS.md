@@ -1,0 +1,45 @@
+# Versions
+
+Every step of the game, kept so you can play any of them again, or go back to a smaller one and build from there.
+
+| I want to | Run this in the project folder |
+|---|---|
+| See the list | `pnpm try` |
+| Play a version with made-up songs | `pnpm try v0.5` |
+| Play it with my real Spotify (v0.3 or later) | `pnpm try v0.5 --spotify` (stop other games first) |
+| Build on an old version | `pnpm try v0.5 --branch idea/my-idea` |
+| Film a whole game of a version | `pnpm record v0.5` |
+
+Each version runs on its own port, so several can be open at once: v0.5 is on 3305, v1.0 on 3400. The copies and films are next to this folder, in `tracklash-versions/`. The films are only on this Mac.
+
+Songs in the films are cut to a few seconds. "Films" below means a whole game was played by three automatic phones, on made-up music.
+
+## Log
+
+Newest first. **Your verdict** is only what the owner said after playing. Everything else is "not played yet".
+
+| Version | What it added | Link | Your verdict |
+|---|---|---|---|
+| **v0.17** Picks itself up | When the speaker or the Spotify login goes away, the game waits, says what to click, and goes on with the same song | [49](https://github.com/SharkBoy289/tracklash/issues/49) | Not played yet |
+| **v0.16** Two more games | Who picked it? and Head to head, next to Classic and We write the prompts | [48](https://github.com/SharkBoy289/tracklash/issues/48) | Not played yet |
+| **v0.15** Ready to go online | Host password, container, health checks and an Android share button. Nothing is online: see `docs/going-online.md` | [50](https://github.com/SharkBoy289/tracklash/issues/50) | Not played yet |
+| **v0.14** The whole party | One card for songs without votes, 🔥😂😱 buttons during songs, poking the TV in the lobby, a podium with awards, tonight's songs on every phone | [47](https://github.com/SharkBoy289/tracklash/issues/47) | Not played yet |
+| **v0.13** Hear your song | Listen on your phone before you lock it in, and slide to where the TV starts it | [43](https://github.com/SharkBoy289/tracklash/issues/43) | Not played yet |
+| **v0.12** Over the top | Round cards, ALL IN, hidden names, TRACKLASH! takeover, "That was you", score race, the party-game vault | [45](https://github.com/SharkBoy289/tracklash/pull/45) | Not played yet |
+| **v0.11** Bar in time, shorter waits | The bar matches the song, skip after 3 seconds, shorter pauses | [44](https://github.com/SharkBoy289/tracklash/pull/44) | Not played yet |
+| **v0.10** Short clips | A setting for 15-second songs | [40](https://github.com/SharkBoy289/tracklash/pull/40) | Not played yet |
+| **v0.9** First-timers get it | "How it works" on phones, lessons in round one, the host's guide | [38](https://github.com/SharkBoy289/tracklash/pull/38) | **"Was really fun and worked."** But: the song outlasts the bar, the waits are too long, it needs much more polish, and you want to hear your song before you submit |
+| **v0.8** Nine game-night fixes | Leaving for the Spotify app no longer costs your turn, and eight more | [36](https://github.com/SharkBoy289/tracklash/pull/36) | Not played on its own |
+| **v0.7** Survives a crash | The game comes back with the same room and scores | [34](https://github.com/SharkBoy289/tracklash/pull/34) | Not played on its own |
+| **v0.6** Paste a Spotify link | Pick a song by pasting its link | [32](https://github.com/SharkBoy289/tracklash/pull/32) | Not played on its own |
+| **v0.5** Captions, sounds, a winner | Host captions, sound effects, confetti, play again | [30](https://github.com/SharkBoy289/tracklash/pull/30) | Not played on its own |
+| **v0.4** Host controls | Pause, don't wait, remove a player, end the game | [28](https://github.com/SharkBoy289/tracklash/pull/28) | Not played on its own |
+| **v0.3** Real Spotify | Login, search and real songs through your account | [26](https://github.com/SharkBoy289/tracklash/pull/26) | Not played on its own |
+| **v0.2** Whole game | Prompts, picking, voting, reveal, scores, both modes | [24](https://github.com/SharkBoy289/tracklash/pull/24) | Not played on its own |
+| **v0.1** Lobby | Room codes, joining by QR code, seats | [16](https://github.com/SharkBoy289/tracklash/pull/16) | Not played on its own |
+
+**If something feels overbuilt,** v0.9 is the version you said was fun. v0.2 is the smallest whole game.
+
+## For Claude: adding a version
+
+After a change ships and its checks pass: `git tag -a v0.13 -m "Short title"`, push the tag, add a row here, run `pnpm record v0.13`, and watch the film before saying it works.
