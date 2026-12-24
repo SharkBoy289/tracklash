@@ -97,7 +97,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
   const vip = view.players.find((p) => p.isVip)?.name ?? "the VIP";
   const caption = captionFor(view);
   const waiting = view.players.filter((p) => !p.removed && !p.done);
-  const callout = waiting.length === 0 || waiting.length > 2 ? ""
+  const callout = view.duel || waiting.length === 0 || waiting.length > 2 ? ""
     : waiting.every((p) => !p.connected) ? `Waiting for ${waiting.map((p) => `${p.name}'s phone`).join(" and ")}`
     : hurry ? `${waiting.map((p) => p.name).join(" and ")}, no pressure. Some pressure.`
     : `Waiting for ${waiting.map((p) => p.name).join(" and ")}`;

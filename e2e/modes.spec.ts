@@ -72,6 +72,13 @@ test("Head to head gives everyone two rivals, and only the others vote", async (
   await expect(tv.getByTestId("round-card")).toContainText("Head to head");
   await skip(4_000);
   await expect(tv.getByText("Your prompts are on your phone")).toBeVisible();
+  // Three digits need more room than two.
+  const edges = await tv.getByRole("timer").evaluate((el) => {
+    const digits = document.createRange();
+    digits.selectNodeContents(el);
+    return { right: digits.getBoundingClientRect().right, screen: innerWidth };
+  });
+  expect(edges.right).toBeLessThan(edges.screen - 10);
   for (const [i, p] of phones.entries()) {
     await expect(p.getByText("Prompt 1 of 2")).toBeVisible();
     if (i === 0) await p.screenshot({ path: info.outputPath("15-pick-phone.png") });

@@ -21,6 +21,7 @@ let redirectUri: string;
 let tv: Client;
 let tvSeat: Session;
 let phones: Client[];
+let vipSeat: Session;
 
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -30,7 +31,7 @@ beforeEach(async () => {
   await new Promise((r) => probe.once("listening", r));
   redirectUri = `http://127.0.0.1:${(probe.address() as AddressInfo).port}/callback`;
   await new Promise((r) => probe.close(r));
-  music = await HostMusic.open({ dataDir, fetch: spotify.fetcher, redirectUri, findForMs: 0 });
+  music = await HostMusic.open({ dataDir, fetch: spotify.fetcher, redirectUri, findForMs: 0, testClipMs: 300 });
   h = await startServer(music);
   await post("/client", { clientId: CLIENT });
   await login();
@@ -56,7 +57,11 @@ async function party(speaker: typeof LIVING_ROOM | typeof THIS_SCREEN) {
   tv = opened.tv;
   tvSeat = opened.session;
   phones = [];
-  for (const name of ["Ana", "Bo", "Cy"]) phones.push((await h.joinAs(tvSeat.code, name)).phone);
+  for (const name of ["Ana", "Bo", "Cy"]) {
+    const { phone, session } = await h.joinAs(tvSeat.code, name);
+    if (!phones.length) vipSeat = session;
+    phones.push(phone);
+  }
   if ("thisScreen" in speaker) {
     spotify.state.devices = [speaker];
     tv.emit("tv:speaker", { id: speaker.id });
@@ -235,6 +240,38 @@ describe("the TV page as the speaker", () => {
     if (found.ok) await phones[0]!.emitWithAck("player:pick", { uri: found.data[0]!.uri });
     await until("the pause", (v) => v.paused === "speaker");
     expect(spotify.state.played).toEqual([]);
+  });
+});
+
+describe("around the edges of a game", () => {
+  it("still watches the speaker after a crash, when the VIP skips the song instead of continuing", async () => {
+    const file = join(dataDir, "rooms.json");
+    await h.close();
+    h = await startServer(music, file);
+    await party(LIVING_ROOM);
+    await firstSong();
+    const vip = vipSeat;
+    await h.close();
+    h = await startServer(music, file);
+    tv = h.connect();
+    expect(await tv.emitWithAck("tv:resume", tvSeat)).toMatchObject({ ok: true });
+    phones = [h.connect()];
+    expect(await phones[0]!.emitWithAck("player:resume", vip)).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(tv.view?.paused).toBe("restart"));
+    expect(await phones[0]!.emitWithAck("player:next")).toMatchObject({ ok: true });
+    await until("the next song", (v) => v.playing?.number === 2 && v.playing.stage === "clip");
+    await vi.waitFor(() => expect(spotify.state.playing).not.toBeNull());
+    await settle();
+    spotify.unplug();
+    await until("the pause", (v) => v.paused === "speaker");
+  });
+
+  it("stops the test song even when a game started meanwhile", async () => {
+    await post("/output", LIVING_ROOM);
+    expect((await post("/test")).status).toBe(200);
+    expect(spotify.state.playing).not.toBeNull();
+    await party(LIVING_ROOM);
+    await vi.waitFor(() => expect(spotify.state.playing).toBeNull(), { timeout: 2_000 });
   });
 });
 

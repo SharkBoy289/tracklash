@@ -2,10 +2,11 @@
 
 A Jackbox-style party game powered by Spotify. A host screen sits on the TV, everyone else joins on their phone with a room code. A prompt appears ("a song for a breakup"), each player secretly picks a song, the songs play through the host's Spotify Premium account, and everyone votes for the best fit.
 
-> Status: **playable with real Spotify** on the host's own computer. See `VERSIONS.md` and `.planning/STATE.md`.
+> Status: **complete, waiting for its first game night** (v1.0). It runs with real Spotify on the host's own computer. See `VERSIONS.md` and `.planning/STATE.md`.
 
 - Research: `.planning/research/`
 - Roadmap and current state (GSD): `.planning/ROADMAP.md`, `.planning/STATE.md`
+- Testing the complete version: `docs/test-it.md`
 - Hosting a party: `docs/game-night.md`
 - Putting the game on the internet: `docs/going-online.md` (prepared, not deployed)
 - What we learned from other party games (opens as an Obsidian vault): `docs/game-vault/`

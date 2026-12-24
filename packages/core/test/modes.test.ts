@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { cases, currentRound, duelNow, initialRoom, nextDeadline, owes, players, promptNow, reduce, type PoolPrompt, type RoomEvent, type RoomState, type Settings, type Track } from "../src/index.ts";
+import { canHurry, cases, currentRound, duelNow, initialRoom, nextDeadline, owes, players, promptNow, reduce, type PoolPrompt, type RoomEvent, type RoomState, type Settings, type Track } from "../src/index.ts";
 
 const POOL: PoolPrompt[] = Array.from({ length: 60 }, (_, i) => ({ id: `q${i}`, text: `Prompt ${i}`, type: ["scenario", "mood", "constraint", "personal"][i % 4]!, pack: "family", final: i % 5 === 0 }));
 const track = (title: string): Track => ({ uri: `t:${title}`, title, artist: "Someone", durationMs: 200_000, explicit: false, artUrl: null, isrc: null });
@@ -73,6 +73,18 @@ describe("Who Picked It?", () => {
   });
 });
 
+it("Who Picked It? uses the whole pack rather than repeating a prompt", () => {
+  const small = POOL.filter((p) => p.type !== "personal" || p.final || Number(p.id.slice(1)) < 20);
+  const personal = small.filter((p) => p.type === "personal").map((p) => p.id);
+  let s = initialRoom();
+  const go = (e: RoomEvent) => { s = reduce(s, e, 0).state; };
+  for (let i = 0; i < 3; i++) go({ type: "join", id: `p${i}`, name: `P${i}` });
+  go({ type: "settings", id: "p0", settings: { ...s.settings, mode: "who" } });
+  s = { ...s, usedPrompts: personal };
+  go({ type: "start", id: "p0", seed: 3, pool: small });
+  expect(s.game!.rounds.filter((r) => personal.includes(r.promptId))).toEqual([]);
+});
+
 describe("Head to head", () => {
   it("gives everyone two prompts and two different rivals, at every table size", () => {
     fc.assert(fc.property(fc.integer({ min: 3, max: 8 }), fc.nat(), (n, seed) => {
@@ -112,6 +124,40 @@ describe("Head to head", () => {
     }
     expect(new Set(seen).size).toBe(4);
     expect(t.s.phase).toBe("scores");
+  });
+  it("lets the VIP hurry the judges only once half of them have voted", () => {
+    const t = start(6, "clash");
+    pickAll(t);
+    t.until("vote");
+    const judges = ids(t).filter((id) => !duelNow(t.g)!.players.includes(id));
+    expect(canHurry(t.s)).toBe(false);
+    t.send({ type: "vote", id: judges[0]!, songs: [0] });
+    expect(canHurry(t.s)).toBe(false);
+    t.send({ type: "vote", id: judges[1]!, songs: [0] });
+    expect(canHurry(t.s)).toBe(true);
+  });
+  it("skips a vote that nobody is left to cast", () => {
+    const judgeOf = (t: Table) => ids(t).find((id) => !duelNow(t.g)!.players.includes(id))!;
+    for (let seed = 0, tried = 0; tried < 3; seed++) {
+      const t = start(3, "clash", seed);
+      pickAll(t);
+      t.until("listen");
+      // The VIP can't be removed.
+      if (judgeOf(t) === "p0") continue;
+      tried++;
+      expect(t.send({ type: "kick", id: "p0", targetId: judgeOf(t) })).toBeUndefined();
+      while (t.s.phase === "listen") t.tick();
+      expect(t.s.phase).toBe("reveal");
+    }
+  });
+  it("only mentions the spare time once", () => {
+    const t = start(4, "clash");
+    pickAll(t);
+    t.until("listen");
+    expect(t.g.spareMs).toBeGreaterThan(40_000);
+    t.until("reveal");
+    t.until("listen");
+    expect(t.g.spareMs).toBeNull();
   });
   it("only calls JINX inside one duel, and refuses a second song for the same prompt", () => {
     const t = start(3, "clash");

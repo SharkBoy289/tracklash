@@ -248,7 +248,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
 
       {phase === "write" && (player ? <Write view={view} socket={socket} run={run} /> : <p className="big">The players are writing prompts.</p>)}
       {phase === "prompt" && <p className="big">{view.settings.mode === "clash" && !round!.final ? "Two prompts are coming. Look here, not at the TV." : "Get ready to pick a song…"}</p>}
-      {phase === "pick" && (!player ? <p className="big">The players are picking. You vote next.</p>
+      {phase === "pick" && (!player ? <p className="big">{view.settings.mode === "who" ? "The players are picking. Then try to guess who picked what." : "The players are picking. You vote next."}</p>
         : you.tasks ? (task
           ? <><p>Prompt {you.tasks.indexOf(task) + 1} of {you.tasks.length}. {you.tasks.indexOf(task) ? "A new rival for this one." : "One rival got the same prompt."}</p><p className="phone-prompt">{task.text}</p><PickSong key={`${round!.number} ${task.duel}`} draftKey={`${view.code} ${round!.number} ${task.text}`} duel={task.duel} socket={socket} run={run} /></>
           : <div className="confirm"><h2>Locked in ✓</h2>{you.tasks.map((t) => <p key={t.duel}><b>{t.locked!.title}</b><br />{t.text}</p>)}</div>)
@@ -256,7 +256,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
         : <PickSong key={round!.number} draftKey={`${view.code} ${round!.number} ${round!.text}`} socket={socket} run={run} />)}
       {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{view.playing!.stage === "clip" && !view.paused && <CrowdButtons socket={socket} />}{vipButton("Next song", "player:next")}</>}
       {phase === "vote" && (view.settings.mode === "who"
-        ? (player ? <Suspects view={view} socket={socket} run={run} /> : <p className="big">The players are guessing who picked what.</p>)
+        ? (player ? <Suspects view={view} socket={socket} run={run} /> : <p className="big">The players are locking in their guesses. Say yours out loud.</p>)
         : view.duel && you.mySong !== null ? <><h1>You're up</h1><p className="big">The others are choosing between you and your rival. Look innocent.</p></>
         : <Ballot key={`${round!.number} ${view.duel?.number}`} view={view} socket={socket} run={run} />)}
       {phase === "reveal" && <><h1>Look at the TV</h1><MyReveal key={view.reveal?.cards.length} view={view} />{vipButton("Next", "player:next")}</>}

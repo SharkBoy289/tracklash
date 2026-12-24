@@ -43,9 +43,10 @@ function reveal(s: RoomState, g: Game): RoomView["reveal"] {
     hidden,
     cards: result.entries.slice(0, g.shown).map((e): RevealCard => {
       const pick = g.picks[e.song]!;
+      // The double vote would name the author, so it is only marked once the author is out.
       return {
         ...card(pick.track), failed: pick.failed, pickedBy: name(e.playerId), audienceRank: e.audienceRank, fooled: e.fooled?.map(name) ?? null, sweep: e.sweep, points: e.points,
-        votes: e.votes.map((v) => ({ name: name(v.voterId), rank: v.rank, double: v.voterId === authorId })),
+        votes: e.votes.map((v) => ({ name: name(v.voterId), rank: v.rank, double: hidden === 0 && v.voterId === authorId })),
       };
     }),
     author: authorId !== null && hidden === 0 ? { name: name(authorId), guessedBy: result.guessedRight.map(name) } : null,
@@ -61,6 +62,9 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
   const started = g !== null && s.phase !== "write" && s.phase !== "lobby";
   const showScores = s.phase === "scores" || s.phase === "winner";
   const round = started ? currentRound(g) : null;
+  // The two rivals never vote. Ticks for single players would tell everybody who they are, so all ticks come at once.
+  const judging = g !== null && s.phase === "vote" && duelNow(g) !== undefined;
+  const judged = judging && players(s).every((m) => m.removed || acted(s, m.id));
   const winners = g && s.phase === "winner" ? champions(g) : null;
   return {
     code,
@@ -71,7 +75,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     soundBack: s.paused?.backAt != null,
     settings: s.settings,
     players: players(s).map((m) => ({
-      id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, done: g !== null && acted(s, m.id),
+      id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, done: judging ? judged : g !== null && acted(s, m.id),
       score: showScores ? (g?.tally[m.id]?.score ?? 0) : null,
     })),
     audienceCount: audience(s).length,

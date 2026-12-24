@@ -24,6 +24,8 @@ export interface HostMusicOptions {
   fetch?: typeof fetch;
   /** How long to look for a speaker that just went away. Tests don't want to wait. */
   findForMs?: number;
+  /** How long "Test the sound" plays. */
+  testClipMs?: number;
 }
 
 const DAY = 86_400_000;
@@ -51,8 +53,10 @@ export class HostMusic implements WatchedMusic {
   private loginWorks = true;
   private loginCheck: NodeJS.Timeout | null = null;
   readonly redirectUri: string;
+  readonly testClipMs: number;
 
   private constructor(private options: HostMusicOptions) {
+    this.testClipMs = options.testClipMs ?? 8_000;
     this.redirectUri = options.publicUrl ? `${options.publicUrl}/api/host/spotify/callback` : (options.redirectUri ?? "http://127.0.0.1:8888/callback");
   }
 

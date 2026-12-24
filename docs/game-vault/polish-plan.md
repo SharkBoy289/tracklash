@@ -1,5 +1,7 @@
 # Polish plan
 
+**All twelve are built** (1 to 6 and 9 in v0.12, the rest in v0.14). Nobody has judged them in a real game yet.
+
 Twelve changes, ranked by fun per effort. The ranking and all timings are **inferred** from the linked notes and the code as of 23 December, so check them in a real game. This note is longer than the others because each item must be buildable alone.
 
 **Shared terms.** `T` is `pointsAt(votes)` in `sounds.ts`: 500 ms + 150 ms per vote. "Slam" is the existing curve `cubic-bezier(0.2, 1.6, 0.4, 1)`. With reduced motion on, always show the end state at once. No sound during clips or for 3 s after: [Sound cues](techniques/sound-cues.md).

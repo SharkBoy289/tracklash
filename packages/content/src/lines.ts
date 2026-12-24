@@ -39,6 +39,12 @@ export const lines = {
     "Remember who voted for you. Remember who didn't.",
     "Numbers don't lie. Friends sometimes do.",
   ],
+  guesses: [
+    "Some of you know this person far too well.",
+    "Good ears. Or a very good guess.",
+    "Suspicion, confirmed. For some.",
+    "Now you know something new about your friend.",
+  ],
   sweep: [
     "Every single vote. Frame it.",
     "Nobody else needed to show up.",

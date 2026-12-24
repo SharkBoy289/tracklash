@@ -32,7 +32,8 @@ export function steps(view: RoomView) {
 
 export function Podium({ view }: { view: RoomView }) {
   const names = view.champions ?? [];
-  const caption = captionFor(view);
+  const tiebreak = names.length === 1 && (view.players.filter((p) => p.score === view.players.find((x) => x.name === names[0])?.score).length > 1);
+  const caption = tiebreak ? "Same score. It came down to the tiebreaker." : captionFor(view);
   const { favorite, bravest } = awards(view.tonight ?? [], view.settings.mode);
   const titles = view.settings.mode === "who" ? ["Best disguise", "Open book"] : ["Crowd favorite", "Bravest pick"];
   const all = steps(view);

@@ -95,7 +95,7 @@ await main(HELP, { mode: { type: "string" } }, async ([which, ...extra], { mode 
     for (let step = 0; step < 900 && !ended; step++) {
       await tv.waitForTimeout(400);
       await Promise.all(phones.map((p, i) => play(p, i, step)));
-      const now = await tv.evaluate(() => ({ clip: document.querySelector(".progress i") !== null, final: /Final|Last/.test(document.querySelector("header")?.textContent ?? ""), over: document.querySelector("[data-testid=champion]") !== null }));
+      const now = await tv.evaluate(() => ({ clip: document.querySelector(".progress i") !== null, final: /Final|Last|duel/.test(document.querySelector("header")?.textContent ?? ""), over: document.querySelector("[data-testid=champion]") !== null }));
       ended = now.over;
       if (!now.clip) clipSince = 0;
       else if (!clipSince) clipSince = Date.now();

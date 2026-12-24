@@ -109,7 +109,7 @@ export function Phone() {
       <p className="room">Room {view.code}</p>
       <h1 data-testid="my-name">{you.name}</h1>
       {you.role === "audience" ? (
-        <p className="big">You're in the audience. All 8 seats are taken, but you still get to vote.</p>
+        <p className="big">You're in the audience. All 8 seats are taken{view.settings.mode === "who" ? ", but you can guess along." : ", but you still get to vote."}</p>
       ) : you.isVip ? (
         <>
           <p className="big">You're the VIP. {view.canStart ? "Start when everyone has joined." : `You need ${view.minPlayers} players to start.`}</p>

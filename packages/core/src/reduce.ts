@@ -110,7 +110,7 @@ function clashRounds(s: RoomState, pool: PoolPrompt[], seed: number): Round[] {
       const { id: promptId, text } = prompts[r * ids.length + i]!;
       return { promptId, text, players: [id, ring[(i + 1) % ring.length]!] as [string, string] };
     });
-    return { promptId: `clash:${r}`, text: "Two prompts each. One rival each.", authorId: null, multiplier: r + 1, final: false, duels };
+    return { promptId: `clash:${r}`, text: "Two prompts each. A new rival for each.", authorId: null, multiplier: r + 1, final: false, duels };
   });
 }
 
@@ -138,6 +138,14 @@ function enterRound(s: RoomState, now: number, round: number): RoomState {
   return { ...next, usedPrompts: [...s.usedPrompts, ...(duels ? duels.map((d) => d.promptId) : [promptId])] };
 }
 
+/** With three players, a duel has a single judge. When that one is gone, there is nothing to wait for. */
+function someoneCanVote(s: RoomState, now: number): boolean {
+  const duel = duelNow(s.game!);
+  // Somebody whose phone just dropped may be back in time.
+  const around = (m: Member) => !m.removed && (m.disconnectedAt === null || now - m.disconnectedAt < AWAY_MS);
+  return !duel || players(s).some((m) => around(m) && !duel.players.includes(m.id)) || audience(s).some(around);
+}
+
 /** Moves to the next duel that has a song, or to the scores. */
 function enterDuel(s: RoomState, now: number, from: number): RoomState {
   const { hand, seed, round } = s.game!;
@@ -145,7 +153,7 @@ function enterDuel(s: RoomState, now: number, from: number): RoomState {
   const duel = duels!.findIndex((_, i) => i >= from && hand.some((p) => p.duel === i));
   if (duel < 0) return phase(s, now, "scores", time(s, "scores"));
   const picks = shuffle(hand.filter((p) => p.duel === duel), seededRng(seed + 1000 * (round + 1) + duel));
-  return phase(s, now, "listen", time(s, "duelCard"), { duel, picks, listen: { song: 0, stage: "card" }, ballots: {}, result: null, shown: 0 });
+  return phase(s, now, "listen", time(s, "duelCard"), { duel, picks, listen: { song: 0, stage: "card" }, ballots: {}, result: null, shown: 0, ...(from > 0 && { spareMs: null }) });
 }
 
 /** The last card also shows who wrote the prompt, which needs a moment of its own. */
@@ -220,7 +228,7 @@ function advance(s: RoomState, now: number): Result {
       }
       const pause: Effect[] = [{ type: "pause" }];
       if (song + 1 < game.picks.length) return ok(phase(s, now, "listen", time(s, "card"), { listen: { song: song + 1, stage: "card" } }), pause);
-      if (game.picks.length === 1) return ok(enterReveal(s, now), pause);
+      if (game.picks.length === 1 || !someoneCanVote(s, now)) return ok(enterReveal(s, now), pause);
       return ok(phase(s, now, "vote", time(s, voteTime(s))), pause);
     }
     case "vote":
@@ -260,7 +268,9 @@ function everyoneActed(s: RoomState): boolean {
 /** The VIP may stop waiting once at least half the connected players are done. */
 export function canHurry(s: RoomState): boolean {
   if (!s.game || s.paused) return false;
-  const here = connectedPlayers(s);
+  // The rivals in a duel have nothing to do, so they don't count.
+  const rivals = s.phase === "vote" ? duelNow(s.game)?.players : undefined;
+  const here = connectedPlayers(s).filter((p) => !rivals?.includes(p.id));
   const done = here.filter((p) => acted(s, p.id)).length;
   return done > 0 && done * 2 >= here.length;
 }
@@ -395,7 +405,8 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       const inPack = event.pool.filter((p) => p.pack === state.settings.pack);
       // Guessing who picked a song is only fun when the song says something about them.
       const personal = inPack.filter((p) => p.type === "personal");
-      const enough = personal.filter((p) => p.final).length > 0 && personal.filter((p) => !p.final).length >= MIN_ROUNDS;
+      const unseen = personal.filter((p) => !state.usedPrompts.includes(p.id));
+      const enough = unseen.some((p) => p.final) && unseen.filter((p) => !p.final).length >= MIN_ROUNDS;
       const pool = state.settings.mode === "who" && enough ? personal : inPack;
       const fresh: Game = {
         seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1,

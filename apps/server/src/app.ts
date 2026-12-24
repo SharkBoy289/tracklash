@@ -209,7 +209,12 @@ export async function createApp(options: AppOptions) {
       if (seat && !jukebox.claim(seat.room)) return refuse(ack, "music_busy");
       act(ack, (id) => ({ type: "start", id, seed: seed(), pool: [...options.prompts] }));
     });
-    socket.on("player:next", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "next", id })));
+    socket.on("player:next", (ack) => {
+      if (!guarded(ack, false)) return;
+      // After a restart this can be the button that starts the show again.
+      if (seat && !jukebox.claim(seat.room)) return refuse(ack, "music_busy");
+      act(ack, (id) => ({ type: "next", id }));
+    });
     socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
     socket.on("player:pause", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "pause", id })));
     socket.on("player:resume_show", (ack) => {

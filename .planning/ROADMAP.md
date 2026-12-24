@@ -191,13 +191,13 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Risk Spikes & Spotify Ask | 0/TBD | Not started | - |
-| 2. Lobby on Phones | 0/TBD | Not started | - |
-| 3. Skeleton Game on Fake Music | 0/TBD | Not started | - |
-| 4. Real Spotify on the Host Speakers | 0/TBD | Not started | - |
-| 5. Live on the Internet | 0/TBD | Not started | - |
-| 6. Picking Bake-off | 0/TBD | Not started | - |
-| 7. Full Game Rules & Reveal | 0/TBD | Not started | - |
-| 8. Recovery & Host Controls | 0/TBD | Not started | - |
-| 9. Jackbox Feel | 0/TBD | Not started | - |
-| 10. Game Night Ready | 0/TBD | Not started | - |
+| 1. Risk Spikes & Spotify Ask | no GSD plans | Spike answered by the real game; approval request not sent (#14) | - |
+| 2. Lobby on Phones | no GSD plans | Built, used by the owner | - |
+| 3. Skeleton Game on Fake Music | no GSD plans | Built, used by the owner | - |
+| 4. Real Spotify on the Host Speakers | no GSD plans | Built, used by the owner on the laptop | - |
+| 5. Live on the Internet | no GSD plans | Prepared, not deployed | - |
+| 6. Picking Bake-off | no GSD plans | Search, links and Android share built; Connect for regulars open | - |
+| 7. Full Game Rules & Reveal | no GSD plans | Built, waiting for the owner | - |
+| 8. Recovery & Host Controls | no GSD plans | Built, waiting for the owner | - |
+| 9. Jackbox Feel | no GSD plans | Built, waiting for the owner | - |
+| 10. Game Night Ready | no GSD plans | Open: the party with real friends | - |

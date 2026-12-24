@@ -6,9 +6,9 @@
 ## v1 Requirements
 
 ### Foundation (FND)
-- [ ] **FND-01**: pnpm TS monorepo (`apps/server`, `apps/web`, `packages/core`, `packages/protocol`) with one `pnpm verify` gate (lint, typecheck, test)
-- [ ] **FND-02**: CI on GitHub Actions runs `verify` and gitleaks on every PR
-- [ ] **FND-03**: Game core is a pure reducer with an injected clock, seeded RNG and a `MusicProvider` port; FakeSpotify implements the port
+- [x] **FND-01**: pnpm TS monorepo (`apps/server`, `apps/web`, `packages/core`, `packages/protocol`) with one `pnpm verify` gate (lint, typecheck, test)
+- [x] **FND-02**: CI on GitHub Actions runs `verify` and gitleaks on every PR
+- [x] **FND-03**: Game core is a pure reducer with an injected clock, seeded RNG and a `MusicProvider` port; FakeSpotify implements the port
 
 ### Rooms & joining (ROOM)
 - [ ] **ROOM-01**: The TV page creates a room and shows a 4-letter code (offensive-word filtered) plus a QR code
@@ -60,9 +60,9 @@
 - [ ] **OPS-03**: No deploy while rooms are active (drain check)
 
 ### Testing (TEST)
-- [ ] **TEST-01**: Unit + property tests for the core reducer (Vitest + fast-check)
-- [ ] **TEST-02**: Socket integration tests with N clients and a fake clock
-- [ ] **TEST-03**: Playwright E2E: 1 TV + N phone contexts play a full game against FakeSpotify (test-only clock hook, refused in prod)
+- [x] **TEST-01**: Unit + property tests for the core reducer (Vitest + fast-check)
+- [x] **TEST-02**: Socket integration tests with N clients and a fake clock
+- [x] **TEST-03**: Playwright E2E: 1 TV + N phone contexts play a full game against FakeSpotify (test-only clock hook, refused in prod)
 - [ ] **TEST-04**: Seeded bots (Random/Greedy/Idle/Chaos/VIPLeaver) with an invariant checker: PR fuzz, nightly soak, and `pnpm bots fill CODE --n 5` for solo owner testing
 - [ ] **TEST-05**: Real-Spotify contract suite (read-only nightly; playback manual only)
 - [ ] **TEST-06**: AI regression: markdown test plans → Playwright generator/healer agents (assertion changes need approval); a nightly Claude explorer files `ai-found` issues
@@ -72,9 +72,9 @@
 - [ ] **PROC-01**: Draft a request to Spotify developer support asking for approval of the game (owner sends it)
 
 ## v2 Requirements
-- **PICK-V2-01**: Picker chooses the clip start (slider, Intro/Auto/Custom)
+- **PICK-V2-01** (built early, v0.13): Picker chooses the clip start (slider, Intro/Auto/Custom)
 - **PICK-V2-02**: Spotify Jam queue detection (if the spike proves it can be attributed to a player)
-- **MODE-V2-01**: Clash head-to-head mode; **MODE-V2-02**: Who Picked It?; **MODE-V2-03**: Drop the Needle
+- **MODE-V2-01** (built early, v0.16): Clash head-to-head mode; **MODE-V2-02** (built early, v0.16): Who Picked It?; **MODE-V2-03**: Drop the Needle
 - **PROV-V2-01**: YouTube provider; **PROV-V2-02**: Apple Music provider; **PROV-V2-03**: Manual DJ fallback
 - **SOC-V2-01**: Save the night's songs as a playlist on the host account
 - **OPS-V2-01**: Self-host guide so friends can run their own copy
@@ -84,7 +84,7 @@
 | Feature | Reason |
 |---------|--------|
 | Mandatory player Spotify login | Personal-tier cap of 5 allowlisted users; zero-signup is the point |
-| Song previews on phones | Spotify removed `preview_url` for new apps |
+| Song previews through the Spotify API | Removed for new apps. Phones use Spotify's own embedded player instead (v0.13) |
 | More than 8 players | Round length; extras are audience |
 | Voice narrator | Captions only; no audio over Spotify (III.7) |
 | Commercial / venue use | Spotify policy III.10 |
@@ -93,56 +93,58 @@
 
 ## Traceability
 
+A box is ticked only when the owner has accepted it, or when it is purely technical and passes in CI.
+
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FND-01 | Phase 2 | Pending |
-| FND-02 | Phase 2 | Pending |
-| FND-03 | Phase 2 | Pending |
-| ROOM-01 | Phase 2 | Pending |
-| ROOM-02 | Phase 2 | Pending |
-| ROOM-03 | Phase 2 | Pending |
-| ROOM-04 | Phase 2 | Pending |
-| ROOM-05 | Phase 2 | Pending |
-| ROOM-06 | Phase 8 | Pending |
-| HOST-01 | Phase 4 | Pending |
-| HOST-02 | Phase 4 | Pending |
-| HOST-03 | Phase 8 | Pending |
-| HOST-04 | Phase 8 | Pending |
-| PICK-01 | Phase 3 | Pending |
-| PICK-02 | Phase 6 | Pending |
-| PICK-03 | Phase 6 | Pending |
-| PICK-04 | Phase 6 | Pending |
-| PICK-05 | Phase 6 | Pending |
-| PICK-06 | Phase 3 | Pending |
-| PICK-07 | Phase 7 | Pending |
-| PICK-08 | Phase 6 | Pending |
-| PLAY-01 | Phase 3 | Pending |
-| PLAY-02 | Phase 4 | Pending |
-| PLAY-03 | Phase 4 | Pending |
-| PLAY-04 | Phase 9 | Pending |
-| GAME-01 | Phase 7 | Pending |
-| GAME-02 | Phase 3 | Pending |
-| GAME-03 | Phase 3 | Pending |
-| GAME-04 | Phase 7 | Pending |
-| GAME-05 | Phase 7 | Pending |
-| GAME-06 | Phase 7 | Pending |
-| GAME-07 | Phase 9 | Pending |
-| GAME-08 | Phase 7 | Pending |
-| UI-01 | Phase 9 | Pending |
-| UI-02 | Phase 9 | Pending |
-| OPS-01 | Phase 5 | Pending |
-| OPS-02 | Phase 5 | Pending |
-| OPS-03 | Phase 5 | Pending |
-| TEST-01 | Phase 3 | Pending |
-| TEST-02 | Phase 2 | Pending |
-| TEST-03 | Phase 3 | Pending |
-| TEST-04 | Phase 7 | Pending |
-| TEST-05 | Phase 4 | Pending |
-| TEST-06 | Phase 10 | Pending |
-| TEST-07 | Phase 10 | Pending |
-| PROC-01 | Phase 1 | Pending |
+| FND-01 | Phase 2 | Done (technical, passes in CI) |
+| FND-02 | Phase 2 | Done (technical, passes in CI) |
+| FND-03 | Phase 2 | Done (technical, passes in CI) |
+| ROOM-01 | Phase 2 | Built, used by the owner on 23 Dec |
+| ROOM-02 | Phase 2 | Built, used by the owner on 23 Dec |
+| ROOM-03 | Phase 2 | Built, used by the owner on 23 Dec |
+| ROOM-04 | Phase 2 | Built, waiting for the owner's test |
+| ROOM-05 | Phase 2 | Built, waiting for the owner's test |
+| ROOM-06 | Phase 8 | Built, waiting for the owner's test |
+| HOST-01 | Phase 4 | Built, used by the owner on 23 Dec |
+| HOST-02 | Phase 4 | Built, used by the owner on 23 Dec |
+| HOST-03 | Phase 8 | Built with a button on the TV instead of a QR code, waiting for the owner's test |
+| HOST-04 | Phase 8 | Built, waiting for the owner's test |
+| PICK-01 | Phase 3 | Built, used by the owner on 23 Dec |
+| PICK-02 | Phase 6 | Built, waiting for the owner's test |
+| PICK-03 | Phase 6 | Built, but can only be tried once the game is online |
+| PICK-04 | Phase 6 | **Open.** Needs the game online and up to 5 people on the Spotify app's list |
+| PICK-05 | Phase 6 | **Open.** Search, pasted links and Android share are built; the comparison is the owner's to play |
+| PICK-06 | Phase 3 | Built, used by the owner on 23 Dec |
+| PICK-07 | Phase 7 | Built, waiting for the owner's test |
+| PICK-08 | Phase 6 | Built, waiting for the owner's test |
+| PLAY-01 | Phase 3 | Built, used by the owner on 23 Dec |
+| PLAY-02 | Phase 4 | Built, waiting for the owner's test |
+| PLAY-03 | Phase 4 | Built, waiting for the owner's test |
+| PLAY-04 | Phase 9 | Built, waiting for the owner's test |
+| GAME-01 | Phase 7 | Built, waiting for the owner's test |
+| GAME-02 | Phase 3 | Built, waiting for the owner's test |
+| GAME-03 | Phase 3 | Built, waiting for the owner's test |
+| GAME-04 | Phase 7 | Built, waiting for the owner's test |
+| GAME-05 | Phase 7 | Built, waiting for the owner's test |
+| GAME-06 | Phase 7 | Built, waiting for the owner's test |
+| GAME-07 | Phase 9 | Built, waiting for the owner's test |
+| GAME-08 | Phase 7 | Built, used by the owner on 23 Dec |
+| UI-01 | Phase 9 | Built, waiting for the owner's test |
+| UI-02 | Phase 9 | Built, waiting for the owner's test |
+| OPS-01 | Phase 5 | Prepared, **not deployed**. The owner decides (`docs/going-online.md`) |
+| OPS-02 | Phase 5 | Logs and health check built. **Error reporting (Sentry) open**: needs an account |
+| OPS-03 | Phase 5 | Built, not used yet: nothing is deployed |
+| TEST-01 | Phase 3 | Done (technical, passes in CI) |
+| TEST-02 | Phase 2 | Done (technical, passes in CI) |
+| TEST-03 | Phase 3 | Done (technical, passes in CI) |
+| TEST-04 | Phase 7 | Built. The nightly run starts once it is on `main` |
+| TEST-05 | Phase 4 | **Open.** Would use the owner's real Spotify account |
+| TEST-06 | Phase 10 | **Open.** Not needed for a game night |
+| TEST-07 | Phase 10 | Checklist written (`docs/test-it.md`). **The phone party is open** |
+| PROC-01 | Phase 1 | Drafted, **not sent**: the owner sends it (#14) |
 
 **Coverage:** 46/46 v1 requirements mapped to exactly one phase. No orphans, no duplicates.
 
 ---
-*Last updated: 2026-12-19 after roadmap creation (traceability filled)*
+*Last updated: 2026-12-24, after v0.17*

@@ -2,7 +2,7 @@
 
 Purpose: keep apart what the owner has **reviewed or tested**, what the owner has only **agreed to in principle**, and what Claude **verified** vs **took from an agent report**. Update it at every checkpoint. Bottom line first.
 
-**Bottom line (2026-12-23, after the first real game):** The owner played one whole game with real Spotify on the laptop: one person on a phone and three bots. The sound worked, no song failed in rounds 2 to 4 (round 1 was not watched), and nothing crashed. No game with several real people, no TV and no iPhone trip to the Spotify app has been confirmed yet. The owner's verdict: "really fun and worked", but the bar and song did not match, the waits were too long, and it needs much more polish. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
+**Bottom line (2026-12-24):** The complete version (v1.0) is built, and **nobody has played it**. The owner has played v0.9 only: one whole game with real Spotify on the laptop, one phone and three bots, "really fun and worked". Everything after v0.9 was checked by Claude with made-up music, pretend phones and a pretend Spotify. Never tried by anyone: several real people, a real TV, the new sounds, listening on a real iPhone or Android, losing the real speaker or login, and the internet. The owner has not read the research files, PROJECT.md, REQUIREMENTS.md or the Spotify email draft in detail.
 
 ## Owner: decided, reviewed, tested
 
@@ -79,3 +79,10 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Shorter waits (#41) | **Claude chose the numbers** | Prompt 4 s, song card 2 s, reveal 3 s (last 5), scores 5, pause after the last player 1; skip works after 3 s of a song |
 | Party-game vault, `docs/game-vault/` (#42) | **Reported by an agent**; Claude checked the links and read the map and the plan, not every source | Nobody watched footage or played those games. Every animation timing is inferred |
 | Big moments (#42): round card, stamps, hidden name, takeover, "that was you", score race | **Verified** in browser tests and looked at by Claude in screenshots | Whether they are fun, and how the new sounds sound, is **unknown** until the owner plays |
+| Hear your song on the phone (v0.13) | The choice, the slider and the start on the TV: **verified** in a browser test. Spotify's real player loads at phone size: **seen** by Claude, without a login | Sound on a real phone, and what the silent switch does, are **unknown** |
+| Opening acts, crowd buttons, podium, pokeable lobby (v0.14) | **Verified** in browser tests and looked at in screenshots | Fun is **unknown** |
+| Ready to go online (v0.15) | Host password, limits and the public health check: **verified** by tests; Claude read the security code. The container ran on this Mac: **reported by an agent** | Fly.io, and a Spotify login on a public address, were never tried |
+| Who picked it? and Head to head (v0.16) | Rules **verified** with random games, and played in browser tests | Points and times are **Claude's choice**. Nobody has played them |
+| The game picks itself up (v0.17) | **Verified**: a browser test reloads the TV mid-song and logs Spotify out; 300 random games lose their speaker and login | A pretend Spotify only. How fast a real speaker is noticed is **unknown** |
+| Review of v0.13 to v0.17 | An agent found nine problems and reproduced six; Claude checked the code and fixed all nine, seven of them with tests that failed before | Online attacks and the phone screens were only read, not tried |
+| All four games reach a winner | **Seen** by Claude in films of whole games (30 still pictures each), three automatic phones, made-up music, songs cut short | That found four more flaws, all fixed. Nobody has judged the pace |

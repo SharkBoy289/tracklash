@@ -84,4 +84,13 @@ export const spicy: readonly Row[] = [
   ["spicy-073", "mood", "A song that sounds like a red flag you plan to ignore", "final"],
   ["spicy-074", "mood", 'You said "I love you." They said "thanks."', "final"],
   ["spicy-075", "mood", "A song that feels like texting back way too fast"],
+  // personal, added for "Who picked it?"
+  ["spicy-076", "personal", "The song you'd sing at karaoke to make one person here jealous"],
+  ["spicy-077", "personal", "What's really on when you say you're working out"],
+  ["spicy-078", "personal", "Your last hangover, performed by a professional"],
+  ["spicy-079", "personal", "A song you have definitely cried to in a parked car"],
+  ["spicy-080", "personal", "The one you blast while deleting somebody's number"],
+  ["spicy-081", "personal", "Your most questionable phase had an anthem"],
+  ["spicy-082", "personal", "The guilty pleasure you'd deny under oath"],
+  ["spicy-083", "personal", "A slow dance with your worst habit"],
 ];

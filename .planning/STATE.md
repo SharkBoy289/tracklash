@@ -16,16 +16,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** A full game night with 4–8 friends runs start to finish without breaking, and every player's pick actually plays on the host's speakers.
-**Current focus:** Phase 4: real Spotify in the game, target December 25
+**Current focus:** The owner tests v1.0, then a party with real people
 
 ## Current Position
 
-Phase: 3 of 10 (full game on fake music), with Phase 2 built and the Phase 1 owner items open
-Plan: 0 of TBD in current phase
-Status: The owner played the first whole game with real Spotify on 2026-12-23 (one phone, three bots). Next: a game with several real people, on the TV
-Last activity: 2026-12-23. Earlier: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped; 2026-12-20 GAME-08 added → 46)
-
-Progress: [░░░░░░░░░░] 0%
+Phase: 10 of 10 in code. Phases 5 (online) and 6 (Connect for regulars) are partly open, see below
+Plan: none. The work was done ticket by ticket, not with GSD plans
+Status: **The complete version is built (v1.0, 2026-12-24) and waits for the owner's test.** The owner has played v0.9 only
+Last activity: 2026-12-24
 
 ## Performance Metrics
 
@@ -80,25 +78,27 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-23. The owner is switching Claude accounts and will continue testing later.
-**Newest version: `feat/42-over-the-top` (PR #45).** It contains every earlier PR (#16 to #44). None are merged; merging is the owner's call.
+Last session: 2026-12-24. The owner asked for the whole game to be built that day, with Claude testing each step and every version kept and logged.
 
-**Waiting on the owner: play #45 with real Spotify.** Nobody has played it yet. Questions:
-1. Do the bar and the music end together when a song plays to its end?
-2. Which big moment is funny, and which is annoying by round 4?
-3. Is any screen too fast to read?
-4. Are the sound effects any good? Claude cannot hear them.
+**Newest version: v1.0.** `VERSIONS.md` lists all versions, what each added, and what the owner said about it. The open PRs are stacked; the newest contains every earlier one. None are merged; merging is the owner's call.
 
-**Next for Claude:** #43, hearing your song on your phone before submitting. The research and the plan are in the issue. Then the rest of `docs/game-vault/polish-plan.md`.
+**Waiting on the owner:**
+1. Play v1.0: `docs/test-it.md` (20 minutes alone, then with people).
+2. Merge the PRs.
+3. Send the approval request to Spotify (#14).
+4. Decide about going online: `docs/going-online.md`.
 
-**To run it on the owner's Mac** (main checkout, `~/Development/Repos/tracklash`):
-- `PORT=3200 pnpm play`, then http://127.0.0.1:3200/tv in Chrome, never the browser inside the Claude app. The Spotify login is saved in `.data/`, so it needs no new login.
-- "Address already in use" means the game is already running. Just open the page.
-- Fake friends, after the owner's phone has joined: `TRACKLASH_URL=http://127.0.0.1:3200 pnpm bots CODE 3`.
-- Port 3100 may still run an early version. It is not the one to test.
-- Do not run browser tests while the owner is playing: the same Mac plays the music.
+**Open, and why:**
+- Connect for regulars (PICK-04): needs the game online and names on the Spotify app's list.
+- Error reporting with Sentry (OPS-02): needs an account.
+- Checks against the real Spotify (TEST-05): would use the owner's account.
+- The nightly AI explorer (TEST-06): not needed for a game night.
+- The phone party (TEST-07).
 
-**Ends with the old session:** the hourly work loop, and possibly the running game.
+**Next for Claude:** whatever the test finds. Start from the owner's notes, not from new features.
+
+**To run it:** `cd ~/Development/Repos/tracklash-versions/v1.0 && pnpm try v1.0 --spotify`, then http://127.0.0.1:3400/tv in Chrome, never the browser inside the Claude app. The Spotify login in the main checkout's `.data/` is reused. The main checkout may still be on an older branch without `pnpm try`.
+Do not run browser tests while the owner is playing: the same Mac plays the music.
 
 ## GitHub issue map (2026-12-19)
 Epics: P1 #1 · P2 #2 · P3 #3 · P4 #4 · P5 #5 · P6 #6 · P7 #10 · P8 #7 · P9 #8 · P10 #9 (P7 was created later after an API error, so numbers are out of order).

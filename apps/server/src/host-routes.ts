@@ -5,8 +5,6 @@ import type { HostMusic } from "./host-music.ts";
 import type { Jukebox } from "./jukebox.ts";
 import { complain } from "./log.ts";
 
-const TEST_CLIP_MS = 8_000;
-
 const clientIdBody = z.object({ clientId: z.string().trim().regex(/^[0-9a-f]{32}$/i) });
 const outputBody = z.object({ id: z.string().min(1).max(200), name: z.string().min(1).max(200), thisScreen: z.boolean().optional() });
 
@@ -72,9 +70,9 @@ export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Juke
       if (!song) throw new Error("Spotify found no test song.");
       await jukebox.play(song.uri, 43_000);
       setTimeout(() => {
-        // A game that started meanwhile looks after its own music.
-        if (!jukebox.busy) jukebox.pause().catch((e) => complain("pause failed", e));
-      }, TEST_CLIP_MS);
+        // Once a game plays its own songs, it looks after them itself.
+        if (!jukebox.user?.inSong) jukebox.pause().catch((e) => complain("pause failed", e));
+      }, music.testClipMs);
       return { title: song.title, artist: song.artist };
     }));
   }, { prefix: "/api/host/spotify" });

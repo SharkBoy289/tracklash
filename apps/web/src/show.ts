@@ -61,7 +61,7 @@ export function captionFor(view: RoomView): string | null {
   if (card.fooled) {
     if (card.sweep) return "Nobody had a clue. Who are you, really?";
     if (card.votes.length && !card.fooled.length) return "Everybody knew. You contain exactly one multitude.";
-    return card.fooled.length > card.votes.length ? "That one worked." : lineFor("reveal", code, step);
+    return card.fooled.length > card.votes.length ? "That one worked." : lineFor("guesses", code, step);
   }
   if (card.sweep) return lineFor("sweep", code, step);
   if (reveal.kind === "votes" && card.points === 0) return lineFor("silence", code, step);
