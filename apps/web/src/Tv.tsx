@@ -1,0 +1,124 @@
+import type { Session } from "@tracklash/protocol";
+import QRCode from "qrcode";
+import { useCallback, useEffect, useState } from "react";
+import { Crowd, usePokes } from "./Crowd.tsx";
+import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
+import { HostSignIn, useHostAccess } from "./HostSignIn.tsx";
+import { errorText } from "./messages.ts";
+import { MODE_NAMES } from "./show.ts";
+import { useSounds, wakeSounds } from "./sounds.ts";
+import { stopSong } from "./speaker.ts";
+import { TvGame } from "./TvGame.tsx";
+import { useAwake } from "./useAwake.ts";
+import { ask, useRoom } from "./useRoom.ts";
+
+/** Phones can't open 127.0.0.1, so on a laptop we point them at its Wi-Fi address. */
+async function joinOrigin(): Promise<string> {
+  const { publicUrl, lanAddress } = await (await fetch("/api/config")).json();
+  if (publicUrl) return publicUrl.replace(/\/$/, "");
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  return loopback && lanAddress ? `${location.protocol}//${lanAddress}:${location.port}` : location.origin;
+}
+
+export function Tv() {
+  const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
+  useAwake();
+  const music = useHostMusic();
+  const mustSignIn = useHostAccess();
+  const singing = view?.playing?.stage === "clip" && !view.paused;
+  useEffect(() => {
+    if (singing) return stopSong;
+  }, [singing]);
+  const effects = useSounds(view, endsAt);
+  const { play } = effects;
+  usePokes(socket, useCallback((seat) => (seat === "all" ? play("allin") : play("poke", seat)), [play]));
+  const [error, setError] = useState<string | null>(null);
+  const [origin, setOrigin] = useState(location.origin);
+  const [qr, setQr] = useState<string | null>(null);
+
+  useEffect(() => {
+    joinOrigin().then(setOrigin, () => {});
+  }, []);
+
+  const create = useCallback(async () => {
+    setError(null);
+    wakeSounds();
+    const reply = await ask<Session>(socket.timeout(5000).emitWithAck("tv:create"));
+    if (reply.ok) remember(reply.data);
+    else setError(errorText[reply.error]);
+  }, [socket, remember]);
+
+  const code = view?.code;
+  useEffect(() => {
+    if (!code) return;
+    void QRCode.toString(`${origin}/?code=${code}`, { type: "svg", margin: 1 }).then(setQr);
+  }, [code, origin]);
+
+  if (status !== "live") {
+    return (
+      <main className="tv center">
+        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <p className="big">{status === "replaced" ? "This room is open on another screen." : "This room has closed."}</p>
+        <button className="cta" onClick={() => location.reload()}>{status === "replaced" ? "Use this screen" : "New room"}</button>
+      </main>
+    );
+  }
+
+  // Also in the lobby: without signing in, the host couldn't set up the music.
+  if (mustSignIn && (view ? view.phase === "lobby" : !resuming)) return <HostSignIn ready={mustSignIn.ready} />;
+
+  if (!view) {
+    return (
+      <main className="tv center">
+        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <p className="big">Pick the perfect song. Win the room.</p>
+        {resuming ? <p>Reopening your room…</p> : <button className="cta" disabled={!connected} onClick={create}>{connected ? "Open a room" : "Connecting…"}</button>}
+        {error && <p role="alert" className="error">{error}</p>}
+      </main>
+    );
+  }
+
+  if (view.phase !== "lobby") {
+    return (
+      <>
+        {connected ? <MusicBanner {...music} /> : <p className="banner">Reconnecting…</p>}
+        {view.phase === "listen" && <Crowd socket={socket} />}
+        <TvGame view={view} endsAt={endsAt} />
+      </>
+    );
+  }
+
+  const vip = view.players.find((p) => p.isVip);
+  const missing = view.minPlayers - view.players.filter((p) => p.connected).length;
+  return (
+    <main className="tv lobby">
+      {!connected && <p className="banner">Reconnecting…</p>}
+      <section className="join">
+        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <div className="qr" role="img" aria-label="QR code to join" dangerouslySetInnerHTML={{ __html: qr ?? "" }} />
+        <p>Scan, or go to <strong className="address">{origin.replace(/^https?:\/\//, "")}</strong></p>
+        <p className="code" data-testid="room-code">{view.code}</p>
+      </section>
+      <section className="crowd">
+        <ul className="seats">
+          {Array.from({ length: view.maxPlayers }, (_, i) => {
+            const p = view.players[i];
+            return p ? (
+              <li key={p.id} className={`seat c${i} ${p.connected ? "" : "away"}`} data-testid="seat">
+                <span>{p.name}</span>
+                {(p.isVip || !p.connected) && <small>{p.connected ? "VIP" : "reconnecting…"}</small>}
+              </li>
+            ) : (
+              <li key={`empty${i}`} className="seat empty" aria-hidden="true" />
+            );
+          })}
+        </ul>
+        <p className="big" data-testid="hint">
+          {missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
+        </p>
+        <div className="options"><p>{MODE_NAMES[view.settings.mode]}{view.settings.pack === "spicy" ? " · spicy" : " · family"}{view.settings.shortClips && " · short clips"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
+        {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
+      </section>
+    </main>
+  );
+}
