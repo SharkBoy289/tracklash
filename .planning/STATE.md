@@ -1,6 +1,6 @@
 ---
 gsd_state_version: '1.0'
-status: planning
+status: executing
 progress:
   total_phases: 10
   completed_phases: 0
@@ -16,16 +16,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** A full game night with 4–8 friends runs start to finish without breaking, and every player's pick actually plays on the host's speakers.
-**Current focus:** Phase 1: Risk Spikes & Spotify Ask
+**Current focus:** The owner tests v1.0, then a party with real people
 
 ## Current Position
 
-Phase: 1 of 10 (Risk Spikes & Spotify Ask)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-19 (roadmap created: 10 phases, 45/45 v1 requirements mapped)
-
-Progress: [░░░░░░░░░░] 0%
+Phase: 10 of 10 in code. Phases 5 (online) and 6 (Connect for regulars) are partly open, see below
+Plan: none. The work was done ticket by ticket, not with GSD plans
+Status: **The complete version is built (v1.0, 2026-12-24) and waits for the owner's test.** The owner has played v0.9 only
+Last activity: 2026-12-24
 
 ## Performance Metrics
 
@@ -80,11 +78,41 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-19
-Stopped at: Roadmap created; next step is `/gsd-discuss-phase 1`
-Resume file: None
+Last session: 2026-12-24. The owner asked for the whole game to be built that day, with Claude testing each step and every version kept and logged.
+
+**Newest version: v1.0.** `VERSIONS.md` lists all versions, what each added, and what the owner said about it. The open PRs are stacked; the newest contains every earlier one. None are merged; merging is the owner's call.
+
+**Waiting on the owner:**
+1. Play v1.0: `docs/test-it.md` (20 minutes alone, then with people).
+2. Merge the PRs.
+3. Send the approval request to Spotify (#14).
+4. Decide about going online: `docs/going-online.md`.
+
+**Open, and why:**
+- Connect for regulars (PICK-04): needs the game online and names on the Spotify app's list.
+- Error reporting with Sentry (OPS-02): needs an account.
+- Checks against the real Spotify (TEST-05): would use the owner's account.
+- The nightly AI explorer (TEST-06): not needed for a game night.
+- The phone party (TEST-07).
+
+**Next for Claude:** whatever the test finds. Start from the owner's notes, not from new features.
+
+**To run it:** `cd ~/Development/Repos/tracklash-versions/v1.0 && pnpm try v1.0 --spotify`, then http://127.0.0.1:3400/tv in Chrome, never the browser inside the Claude app. The Spotify login in the main checkout's `.data/` is reused. The main checkout may still be on an older branch without `pnpm try`.
+Do not run browser tests while the owner is playing: the same Mac plays the music.
 
 ## GitHub issue map (2026-12-19)
 Epics: P1 #1 · P2 #2 · P3 #3 · P4 #4 · P5 #5 · P6 #6 · P7 #10 · P8 #7 · P9 #8 · P10 #9 (P7 was created later after an API error, so numbers are out of order).
 Phase 1 tickets: #11 owner creates the Spotify dev app (blocks #12) · #12 playback spike · #13 matah fork-or-fresh · #14 owner sends the approval request.
-Next: owner does #11 → `/gsd-discuss-phase 1`.
+#15 lobby on phones.
+
+**2026-12-23:** The owner wants to be hands-on only for testing. Claude makes technical decisions and records them. Target: playable by December 25.
+Waiting on the owner: sending the approval request (#14). The Spotify app (#11) exists and is connected, so that issue can be closed.
+Built, in open PRs stacked on #16: prompt packs (#21), scripts (#22), Spotify adapter (#23), full game (#20).
+Real Spotify is wired into the server and the TV page (#25). The owner played a whole game with it on 2026-12-23.
+Host controls from Phase 8 are built (#27): pause, don't wait, remove a player, end the game, and stop when the sound breaks.
+Party feel from Phase 9 is built (#29): host captions, sound effects, reveal and winner moments, play again with the same players.
+Picking by pasted Spotify link from Phase 6 is built (#31). The rest of the bake-off (Android share, Connect for regulars) needs a public HTTPS address first.
+A game survives a server crash or restart (#33): rooms are saved in `.data/rooms-<port>.json`, and `pnpm play` starts itself again after a crash. This also covers part of Phase 5 (a deploy never wipes a game).
+Hardening (#35): a fresh review found nine problems, all fixed. `CHAOS=1000 pnpm test chaos` plays that many games where phones drop, players get removed, music fails and the server crashes.
+Jackbox feel (#42): items 1 to 6 and 9 of `docs/game-vault/polish-plan.md` are built, and part of 8. Next from that plan: 7 (one card for all zero-vote songs), 10 (emoji during songs), 11 (podium), 12 (pokeable lobby).
+First-timers (#37): phones explain the game in the lobby, round one's captions teach the rules, and `docs/game-night.md` is the host's one-page guide.
