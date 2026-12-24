@@ -1,10 +1,10 @@
 import type { HostMusicStatus } from "@tracklash/protocol";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { LOGIN_TAB, loginWarning } from "./recovery.ts";
 import { hush } from "./sounds.ts";
 import { host, SPEAKER_NAME, speakerReady, startSpeaker } from "./speaker.ts";
 
 const LOGIN = "/api/host/spotify/login";
-const DAY = 86_400_000;
 
 /** Null on any screen that isn't the host's own computer: only that one may touch the account. */
 export function useHostMusic() {
@@ -21,34 +21,34 @@ export function useHostMusic() {
   return { status, refresh };
 }
 
-const soundOff = (s: HostMusicStatus) => !s.output || (s.output.name === SPEAKER_NAME && !speakerReady());
+export const soundOff = (s: HostMusicStatus) => !s.output || (s.output.name === SPEAKER_NAME && !speakerReady());
 
 /** During a game: only appears when the music can't play. */
 export function MusicBanner({ status, refresh }: { status: HostMusicStatus | null; refresh: () => Promise<void> }) {
   const [problem, setProblem] = useState<string | null>(null);
   if (!status || status.mode !== "spotify") return null;
-  if (!status.connected) return <p className="banner">Spotify disconnected. <a href={LOGIN}>Connect again</a></p>;
+  if (!status.connected) return <p className="banner">Spotify disconnected. <a href={LOGIN_TAB} target="_blank" rel="noopener">Connect again</a></p>;
   if (!soundOff(status)) return null;
   const wake = () => startSpeaker().then((speaker) => host("/output", speaker)).then(refresh, (e: Error) => setProblem(e.message));
   return <p className="banner">{problem ?? "The sound is off."} <button onClick={wake}>Turn it on</button></p>;
 }
 
-/** One line in the lobby. The setup itself opens over it, so it never squeezes the players. */
-export function MusicButton(music: { status: HostMusicStatus | null; refresh: () => Promise<void> }) {
+/** One line in the lobby. The setup itself opens over it, so it never squeezes the players. With a label of its own it waits for a click. */
+export function MusicButton({ label: ownLabel, ...music }: { status: HostMusicStatus | null; refresh: () => Promise<void>; label?: string }) {
   const { status } = music;
   const dialog = useRef<HTMLDialogElement>(null);
   const greeted = useRef(false);
   useEffect(() => {
-    if (!status || greeted.current) return;
+    if (!status || greeted.current || ownLabel) return;
     greeted.current = true;
     // Back from the Spotify login, there is one step left: choosing where to play.
     if (location.search.includes("spotify=") || (status.connected && soundOff(status))) dialog.current?.showModal();
-  }, [status]);
+  }, [status, ownLabel]);
   if (!status) return null;
-  const label = status.mode === "fake" ? "Practice mode, no sound. Connect Spotify"
+  const label = ownLabel ?? (status.mode === "fake" ? "Practice mode, no sound. Connect Spotify"
     : !status.connected ? "Spotify disconnected. Connect again"
     : soundOff(status) ? "Sound is off. Choose a speaker"
-    : `Playing on ${status.output!.name === SPEAKER_NAME ? "this screen" : status.output!.name}`;
+    : `Playing on ${status.output!.name === SPEAKER_NAME ? "this screen" : status.output!.name}`);
   return (
     <>
       <button className="music-button" onClick={() => dialog.current?.showModal()}>♪ {label}</button>
@@ -66,6 +66,7 @@ function MusicPanel({ status, refresh }: { status: HostMusicStatus | null; refre
   const [note, setNote] = useState<string | null>(() => (new URLSearchParams(location.search).get("spotify") === "failed" ? "Spotify didn't connect. Try again." : null));
   const [busy, setBusy] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [now] = useState(() => Date.now());
   const connected = status?.mode === "spotify" && status.connected;
 
   const loadDevices = useCallback(async () => {
@@ -120,7 +121,7 @@ function MusicPanel({ status, refresh }: { status: HostMusicStatus | null; refre
     );
   }
   const off = soundOff(status);
-  const daysLeft = status.reconnectBy === null ? null : Math.floor((status.reconnectBy - Date.now()) / DAY);
+  const warning = loginWarning(status, now);
   return (
     <div className="music">
       <p><b>Spotify is connected.</b> {off ? "Where should the songs play?" : `Playing on ${status.output!.name === SPEAKER_NAME ? "this screen" : status.output!.name}.`}</p>
@@ -133,7 +134,7 @@ function MusicPanel({ status, refresh }: { status: HostMusicStatus | null; refre
       </div>
       {!off && <button disabled={busy} onClick={() => run(async () => { hush(20_000); const t = await host<{ title: string }>("/test"); return `Playing 8 seconds of ${t.title}.`; })}>Test the sound</button>}
       {note && <p role="status">{note}</p>}
-      {daysLeft !== null && daysLeft < 21 && <p className="error">Your Spotify login runs out in {Math.max(0, daysLeft)} days. <a href={LOGIN}>Connect again</a></p>}
+      {warning && <p className="error">{warning} <a href={LOGIN_TAB} target="_blank" rel="noopener">Connect again</a></p>}
     </div>
   );
 }

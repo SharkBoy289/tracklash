@@ -139,7 +139,10 @@ export class SoundWatch {
     if (this.closed || !watched(this.jukebox.provider)) return;
     if (!this.trouble && !this.jukebox.user?.inSong) return;
     const wait = this.trouble ? Math.min(SLOWEST_MS, Math.max(LOOK_MS, (this.clock.now() - this.since) / 4)) : LOOK_MS;
-    this.cancelTimer = this.clock.after(Math.max(wait, atLeastMs), () => void this.look());
+    this.cancelTimer = this.clock.after(Math.max(wait, atLeastMs), () => {
+      // The song may have ended meanwhile, and then nobody needs the answer.
+      if (this.trouble || this.jukebox.user?.inSong) void this.look();
+    });
   }
   private async explain(error: unknown): Promise<Trouble | null> {
     const music = this.jukebox.provider;

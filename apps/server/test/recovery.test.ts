@@ -263,6 +263,18 @@ describe("a login that dies mid-game", () => {
     await calmly();
   });
 
+  it("needs no click when the TV page kept its speaker during the login", async () => {
+    await party(THIS_SCREEN);
+    await firstSong();
+    spotify.state.revoked = true;
+    await until("the pause", (v) => v.paused === "login");
+    expect(spotify.state.played).toHaveLength(1);
+    await login("?tab=1");
+    await vi.waitFor(() => expect(tv.view!.soundBack).toBe(true));
+    await calmly();
+    expect(new Set(spotify.state.played).size).toBe(3);
+  });
+
   it("is noticed as soon as a phone searches", async () => {
     await party(LIVING_ROOM);
     await until("pick", (v) => v.phase === "pick");

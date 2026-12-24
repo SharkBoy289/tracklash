@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Board } from "./Board.tsx";
 import { Art, Countdown, Progress, useSecondsLeft } from "./Countdown.tsx";
 import { AllIn, RoundCard, Takeover, Words } from "./Moments.tsx";
+import { soundPaused } from "./recovery.ts";
 import { captionFor, everyoneIn } from "./show.ts";
 import { nameAt, pointsAt } from "./sounds.ts";
 
@@ -127,7 +128,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
       {everyoneIn(view) && !view.paused && <AllIn voting={phase === "vote"} />}
       {phase === "reveal" && view.reveal!.cards.at(-1)?.sweep && <Takeover card={view.reveal!.cards.at(-1)!} />}
 
-      {view.paused && (
+      {view.paused && !soundPaused(view) && (
         <div className="hold" role="status">
           <p className="headline">{view.paused === "music" ? "No sound" : view.paused === "restart" ? "We're back" : "Paused"}</p>
           <p className="big">{view.paused === "music" ? `Songs aren't playing. Check the speaker, then ${vip} taps Continue.` : view.paused === "restart" ? `Nothing is lost. ${vip} taps Continue when everyone is here.` : `${vip} can continue from their phone`}</p>

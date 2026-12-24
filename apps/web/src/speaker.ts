@@ -1,3 +1,5 @@
+import type { HostMusicStatus, Speaker } from "@tracklash/protocol";
+
 /** Turns this browser tab into a Spotify speaker (Web Playback SDK). Lives outside React so it survives every screen change. */
 interface Player {
   connect(): Promise<boolean>;
@@ -18,7 +20,25 @@ let player: Player | null = null;
 let deviceId: string | null = null;
 let problem: string | null = null;
 
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((run) => run());
+
 export const speakerReady = () => deviceId !== null && problem === null;
+/** The device that can play right now in this tab, or null. */
+export const speakerId = () => (speakerReady() ? deviceId : null);
+/** Returns a function that stops listening. */
+export function onSpeaker(run: () => void): () => void {
+  listeners.add(run);
+  return () => void listeners.delete(run);
+}
+/** The player is gone, but this page was clicked before, so the browser allows sound without another click. */
+export const canRestart = () => player === null && navigator.userActivation?.hasBeenActive === true;
+export const playHere = (speaker: Speaker) => host("/output", speaker);
+/** Spotify gave this tab a new device id. Only matters if the host still wants the music here. */
+async function newId(id: string) {
+  const status = (await (await fetch("/api/host/spotify", { cache: "no-store" })).json()) as HostMusicStatus;
+  if (status.output?.thisScreen) await playHere({ id, name: SPEAKER_NAME, thisScreen: true });
+}
 
 export async function host<T>(path: string, body: unknown = {}): Promise<T> {
   const reply = await fetch(`/api/host/spotify${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -45,12 +65,13 @@ function loadSdk(): Promise<void> {
 }
 
 /** Call from a click: browsers only allow sound after one. */
-export async function startSpeaker(): Promise<{ id: string; name: string }> {
+export async function startSpeaker(): Promise<Speaker> {
   await loadSdk();
   problem = null;
   if (player && deviceId) {
     await player.activateElement();
-    return { id: deviceId, name: SPEAKER_NAME };
+    changed();
+    return { id: deviceId, name: SPEAKER_NAME, thisScreen: true };
   }
   player?.disconnect();
   const made = new window.Spotify!.Player({
@@ -66,10 +87,17 @@ export async function startSpeaker(): Promise<{ id: string; name: string }> {
       deviceId = device_id!;
       clearTimeout(timer);
       resolve(deviceId);
-      void host("/output", { id: deviceId, name: SPEAKER_NAME }).catch(console.error);
+      changed();
+      void newId(deviceId).catch(console.error);
     });
-    made.addListener("not_ready", () => (deviceId = null));
-    made.addListener("autoplay_failed", () => (problem = "The browser blocked the sound."));
+    made.addListener("not_ready", () => {
+      deviceId = null;
+      changed();
+    });
+    made.addListener("autoplay_failed", () => {
+      problem = "The browser blocked the sound.";
+      changed();
+    });
     for (const [event, text] of [
       ["initialization_error", "This browser can't play Spotify. Use Chrome, or play on a Spotify device."],
       ["authentication_error", "Spotify wants you to connect again."],
@@ -79,11 +107,12 @@ export async function startSpeaker(): Promise<{ id: string; name: string }> {
         clearTimeout(timer);
         player = null;
         deviceId = null;
+        changed();
         reject(new Error(text));
       });
     }
   });
   await made.activateElement();
   await made.connect();
-  return { id: await ready, name: SPEAKER_NAME };
+  return { id: await ready, name: SPEAKER_NAME, thisScreen: true };
 }
