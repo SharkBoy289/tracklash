@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { complain } from "./log.ts";
 import type { SavedRoom } from "./room.ts";
 
 /** Raise this whenever the shape of a room changes, so an old save is ignored instead of misread. */
@@ -23,7 +24,7 @@ export class SaveFile {
       const { version, ...saved } = JSON.parse(readFileSync(path, "utf8")) as Saved & { version: number };
       return version === VERSION ? saved : null;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error("The saved game can't be read, so starting fresh:", (e as Error).message);
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") complain("The saved game can't be read, so starting fresh", e);
       return null;
     }
   }
@@ -42,7 +43,7 @@ export class SaveFile {
       writeFileSync(`${this.path}.new`, JSON.stringify({ version: VERSION, ...this.collect() }), { mode: 0o600 });
       renameSync(`${this.path}.new`, this.path);
     } catch (e) {
-      console.error("The game couldn't be saved:", (e as Error).message);
+      complain("The game couldn't be saved", e);
     }
   }
 }

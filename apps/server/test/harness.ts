@@ -4,7 +4,7 @@ import { prompts } from "@tracklash/content";
 import type { ClientEvents, RoomView, ServerEvents, Session } from "@tracklash/protocol";
 import { io, type Socket } from "socket.io-client";
 
-import { createApp } from "../src/app.ts";
+import { createApp, type AppOptions } from "../src/app.ts";
 import type { Clock } from "../src/clock.ts";
 import { FakeSpotify } from "../src/fake-spotify.ts";
 
@@ -31,15 +31,15 @@ class FakeClock implements Clock {
 }
 
 export type Client = Socket<ServerEvents, ClientEvents> & { view?: RoomView; raw: string[]; notices: string[] };
-export async function startServer(music: MusicProvider = new FakeSpotify(), savePath?: string) {
+export async function startServer(music: MusicProvider = new FakeSpotify(), savePath?: string, internet: Partial<AppOptions> = {}) {
   const clock = new FakeClock();
   const clients: Client[] = [];
-  const server = await createApp({ music, prompts, clock, rng: seededRng(1), savePath });
+  const server = await createApp({ music, prompts, clock, rng: seededRng(1), savePath, ...internet });
   await server.app.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${(server.app.server.address() as AddressInfo).port}`;
 
-function connect(auth: Record<string, string> = {}): Client {
-  const c = io(url, { auth, transports: ["websocket"], forceNew: true, reconnection: false }) as Client;
+function connect(auth: Record<string, string> = {}, extraHeaders: Record<string, string> = {}): Client {
+  const c = io(url, { auth, extraHeaders, transports: ["websocket"], forceNew: true, reconnection: false }) as Client;
   c.raw = [];
   c.notices = [];
   c.on("snapshot", (v) => {

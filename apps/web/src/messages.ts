@@ -26,6 +26,7 @@ export const errorText: Record<ErrorCode | "offline", string> = {
   room_not_found: "No room with that code. Check the TV.",
   session_expired: "Your seat is gone. Join again.",
   slow_down: "Too many tries. Wait a few seconds.",
+  host_only: "Only the host can open a room. Sign in on this screen first.",
   server_full: "Too many rooms are open. Try again soon.",
   offline: "Can't reach the game. Check your Wi-Fi and try again.",
 };

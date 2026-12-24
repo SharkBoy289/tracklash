@@ -21,6 +21,7 @@
     "check": "tsx scripts/check.ts",
     "ship": "tsx scripts/ship.ts",
     "claim": "tsx scripts/claim.ts",
+    "host-password": "tsx scripts/host-password.ts",
     "bots": "tsx apps/server/src/bots.ts"
   },
   "devDependencies": {

@@ -4,6 +4,7 @@ import { Art, Countdown } from "./Countdown.tsx";
 import { nameAt } from "./sounds.ts";
 import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
+import { forgetShare, sharedLink } from "./share.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
 type Run = (request: Promise<unknown>) => Promise<boolean>;
@@ -32,7 +33,8 @@ function Write({ view, socket, run }: { view: RoomView; socket: RoomSocket; run:
 const isLink = (text: string) => /https?:\/\/|\bspotify:[a-z]+:/i.test(text);
 
 function PickSong({ socket, run }: { socket: RoomSocket; run: Run }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => sharedLink() ?? "");
+  useEffect(forgetShare, []);
   const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
   const [chosen, setChosen] = useState<SearchHit | null>(null);
   const [busy, setBusy] = useState(false);

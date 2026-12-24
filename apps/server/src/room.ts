@@ -3,6 +3,7 @@ import { initialRoom, nextDeadline, wake, reduce, type RoomError, type RoomEvent
 import { MAX_NAME_LENGTH, type RoomView, type Session } from "@tracklash/protocol";
 import type { Clock } from "./clock.ts";
 import type { Jukebox } from "./jukebox.ts";
+import { complain } from "./log.ts";
 import { sanitizeUserText } from "./vendor/matah.ts";
 import { viewFor } from "./view.ts";
 
@@ -147,14 +148,14 @@ export class Room {
         this.connections.delete(effect.id);
         connection?.removed();
       }
-      else if (effect.type === "pause") this.jukebox.pause().catch((e) => console.error("pause failed", e));
+      else if (effect.type === "pause") this.jukebox.pause().catch((e) => complain("pause failed", e));
       else {
         const askedAt = this.clock.now();
         this.jukebox.play(effect.uri, effect.positionMs).then(() => {
           const lateMs = this.clock.now() - askedAt;
           if (lateMs > 100) this.act({ type: "play_started", uri: effect.uri, lateMs });
         }, (e) => {
-          console.error("play failed", e);
+          complain("play failed", e);
           this.act({ type: "play_failed", uri: effect.uri });
         });
       }

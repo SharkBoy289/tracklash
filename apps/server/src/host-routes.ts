@@ -1,38 +1,28 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { HostAccess } from "./host-access.ts";
 import type { HostMusic } from "./host-music.ts";
 import type { Jukebox } from "./jukebox.ts";
+import { complain } from "./log.ts";
 
-const LOOPBACK_PEERS = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const TEST_CLIP_MS = 8_000;
-
-/**
- * True only for a browser on the host's own computer.
- * The Host check stops DNS rebinding, the Origin check stops other websites, and a forwarded request came from elsewhere.
- */
-export function fromHostComputer(req: FastifyRequest): boolean {
-  if (!LOOPBACK_PEERS.has(req.socket.remoteAddress ?? "")) return false;
-  if (req.headers["x-forwarded-for"] || req.headers.forwarded) return false;
-  const host = req.headers.host ?? "";
-  if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) return false;
-  return req.headers.origin === undefined || req.headers.origin === `http://${host}`;
-}
 
 const clientIdBody = z.object({ clientId: z.string().trim().regex(/^[0-9a-f]{32}$/i) });
 const outputBody = z.object({ id: z.string().min(1).max(200), name: z.string().min(1).max(200) });
 
 /** Everything that touches the host's Spotify account. */
-export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Jukebox) {
+export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Jukebox, access: HostAccess) {
   app.register(async (api) => {
     api.addHook("onRequest", async (req, reply) => {
       reply.header("cache-control", "no-store");
-      if (!fromHostComputer(req)) return reply.code(403).send({ error: "Only the computer running the game can do this." });
+      const refusal = access.refusal(req.raw);
+      if (refusal) return reply.code(refusal.code).send({ error: refusal.error });
     });
     const run = <T>(work: (req: FastifyRequest) => Promise<T> | T) => async (req: FastifyRequest, reply: FastifyReply) => {
       try {
         return (await work(req)) ?? { ok: true };
       } catch (e) {
-        console.error("host music:", (e as Error).message);
+        complain("host music", e);
         return reply.code(e instanceof z.ZodError ? 400 : 502).send({ error: e instanceof z.ZodError ? "That doesn't look right." : (e as Error).message });
       }
     };
@@ -40,12 +30,28 @@ export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Juke
     api.post("/client", run((req) => music.setClientId(clientIdBody.parse(req.body).clientId)));
     api.get("/login", async (req, reply) => {
       try {
-        return reply.redirect(await music.startLogin(`http://${req.headers.host}/tv`));
+        // A link on another website must not be able to start a login.
+        if (access.origin && req.headers["sec-fetch-site"] === "cross-site") throw new Error("The login was started from another website.");
+        const home = access.origin ?? `http://${req.headers.host}`;
+        return reply.redirect(await music.startLogin(`${home}/tv`, access.session(req.headers)));
       } catch (e) {
-        console.error("Spotify login can't start:", (e as Error).message);
+        complain("Spotify login can't start", e);
         return reply.redirect("/tv?spotify=failed");
       }
     });
+    // Only on the internet. At home the login comes back to its own small server, on the address registered with Spotify.
+    if (access.origin) {
+      api.get("/callback", async (req, reply) => {
+        reply.header("referrer-policy", "no-referrer");
+        try {
+          await music.finishLogin(new URL(req.url, access.origin!).searchParams, access.session(req.headers));
+          return reply.redirect("/tv");
+        } catch (e) {
+          complain("Spotify login failed", e);
+          return reply.redirect("/tv?spotify=failed");
+        }
+      });
+    }
     api.post("/token", run(async () => ({ token: await music.token() })));
     api.post("/devices", run(() => music.devices()));
     api.post("/output", run((req) => music.setOutput(outputBody.parse(req.body))));
@@ -57,7 +63,7 @@ export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Juke
       await jukebox.play(song.uri, 43_000);
       setTimeout(() => {
         // A game that started meanwhile looks after its own music.
-        if (!jukebox.busy) jukebox.pause().catch((e) => console.error("pause failed", e));
+        if (!jukebox.busy) jukebox.pause().catch((e) => complain("pause failed", e));
       }, TEST_CLIP_MS);
       return { title: song.title, artist: song.artist };
     }));
