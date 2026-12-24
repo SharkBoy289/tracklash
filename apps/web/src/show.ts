@@ -1,23 +1,35 @@
 import { lineFor } from "@tracklash/content/lines";
-import type { RoomView } from "@tracklash/protocol";
+import type { RevealCard, RoomView } from "@tracklash/protocol";
 
 /** Seconds into the winner screen when the champion lands. Phones keep the secret until then. */
 export const CHAMPION_AT = 3;
 
+/** How many names pop up on a card before its points land. */
+export const chips = (card: RevealCard) => card.votes.length + (card.fooled?.length ?? 0);
+
 /** Songs without a single point come out together, on one card. */
-export const openers = ({ reveal, phase }: RoomView) =>
-  phase === "reveal" && reveal && reveal.cards.length > 1 && reveal.cards.every((c) => c.points === 0) ? reveal.cards : null;
+export const openers = ({ reveal, phase, settings }: RoomView) =>
+  settings.mode !== "who" && phase === "reveal" && reveal && reveal.cards.length > 1 && reveal.cards.every((c) => c.points === 0) ? reveal.cards : null;
+
+export const MODE_NAMES = { classic: "Classic", player_prompts: "Your own prompts", who: "Who picked it?", clash: "Head to head" } as const;
 
 /** What a phone shows while people wait in the lobby. */
 export function rules({ mode }: RoomView["settings"]): string[] {
+  if (mode === "who") return ["The TV shows a prompt about you, like \"a song you'd defend in court\".", "Secretly pick your song. The TV plays them all.", "Guess who picked each one. Points for being right, and points for fooling people."];
+  if (mode === "clash") return ["You get two prompts, and a different rival for each.", "Pick a song for both. Your rivals do the same.", "The TV plays each pair, and everybody else picks the winner. The last round is for everyone, and it counts triple."];
   return mode === "player_prompts"
     ? ["Everyone writes a prompt. The TV shows one each round.", "Secretly pick the song that fits it best. The TV plays them all.", "Vote for your favorite and guess who wrote the prompt. The writer's vote counts double."]
     : ["The TV shows a prompt, like \"a song for a breakup\".", "Secretly pick the song that fits it best. The TV plays them all.", "Vote for your favorite. Every vote is worth points, and the last round counts triple."];
 }
 
 /** Round one teaches the game at the moment each rule matters. The jokes start after that. */
-function lesson({ phase, round, playing, reveal }: RoomView): string | null {
+function lesson({ phase, round, playing, reveal, settings, duel }: RoomView): string | null {
   if (round?.number !== 1) return null;
+  if (settings.mode === "clash" && phase === "prompt") return "Everyone gets two prompts. Somebody here got the same one.";
+  if (settings.mode === "clash" && phase === "vote" && duel?.number === 1) return "Two songs, one winner. The two rivals just have to watch.";
+  if (settings.mode === "who" && phase === "listen" && playing!.number === 1) return "Every song belongs to somebody in this room. Keep a straight face.";
+  if (settings.mode === "who" && phase === "reveal" && reveal?.cards.length === 1 && reveal.kind === "votes") return "100 points for a right guess. 50 for every friend you fool.";
+  if (settings.mode === "clash" && (duel?.number ?? 1) > 1) return null;
   if (phase === "prompt") return "Pick a song that fits. Keep it secret.";
   if (phase === "listen" && playing!.number === 1) return "Listen to them all. Don't say which one is yours.";
   if (phase === "reveal" && reveal?.kind === "votes" && reveal.cards.filter((c) => c.points > 0).length === 1) return "Every vote is worth points. Get them all for a bonus.";
@@ -46,6 +58,11 @@ export function captionFor(view: RoomView): string | null {
   if (openers(view)) return reveal.hidden ? "No votes. Great stage presence." : "Not one vote. The songs would like a word.";
   const card = reveal.cards.at(-1)!;
   const step = n * 3 + reveal.cards.length;
+  if (card.fooled) {
+    if (card.sweep) return "Nobody had a clue. Who are you, really?";
+    if (card.votes.length && !card.fooled.length) return "Everybody knew. You contain exactly one multitude.";
+    return card.fooled.length > card.votes.length ? "That one worked." : lineFor("reveal", code, step);
+  }
   if (card.sweep) return lineFor("sweep", code, step);
   if (reveal.kind === "votes" && card.points === 0) return lineFor("silence", code, step);
   if (reveal.kind === "votes" && reveal.hidden === 0 && reveal.cards.at(-2)?.points === card.points) return "A tie. Awkward for everyone.";

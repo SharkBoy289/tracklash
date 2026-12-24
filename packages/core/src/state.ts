@@ -16,8 +16,12 @@ export type Phase = "lobby" | "write" | "prompt" | "pick" | "listen" | "vote" | 
 export type Pack = "family" | "spicy";
 
 export interface Settings {
-  /** "player_prompts": everyone writes a prompt, and its author's vote counts double. */
-  mode: "classic" | "player_prompts";
+  /**
+   * "player_prompts": everyone writes a prompt, and its author's vote counts double.
+   * "who": no votes. Everyone guesses who picked each song.
+   * "clash": two players answer the same prompt, and the others choose between their songs.
+   */
+  mode: "classic" | "player_prompts" | "who" | "clash";
   pack: Pack;
   extendedTimers: boolean;
   shortClips: boolean;
@@ -41,6 +45,13 @@ export interface Member {
   removed?: true;
 }
 
+/** One prompt that only two players answer. */
+export interface Duel {
+  promptId: string;
+  text: string;
+  players: [string, string];
+}
+
 export interface Round {
   promptId: string;
   text: string;
@@ -48,6 +59,8 @@ export interface Round {
   authorId: string | null;
   multiplier: number;
   final: boolean;
+  /** Head to head: everybody is in two of these. */
+  duels?: Duel[];
 }
 
 export interface Pick {
@@ -56,6 +69,8 @@ export interface Pick {
   /** Set when the player chose where their clip starts. */
   startMs?: number;
   failed: boolean;
+  /** Which duel this song is for. */
+  duel?: number;
 }
 
 export interface Vote {
@@ -72,6 +87,8 @@ export interface ResultEntry {
   audienceRank: number | null;
   sweep: boolean;
   points: number;
+  /** Who Picked It?: the players who guessed wrong. `votes` holds the ones who were right. */
+  fooled?: string[];
 }
 
 export interface RoundResult {
@@ -80,6 +97,8 @@ export interface RoundResult {
   entries: ResultEntry[];
   /** Players who guessed the prompt's author. */
   guessedRight: string[];
+  /** Points for being right about somebody else's song. */
+  detective?: Record<string, number>;
 }
 
 /** One played song, remembered for the awards and the list of tonight's songs. */
@@ -90,6 +109,7 @@ export interface Played {
   votes: number;
   points: number;
   failed: boolean;
+  fooled: number;
 }
 
 export interface Tally {
@@ -111,6 +131,11 @@ export interface Game {
   /** Voter id to song indexes, best first. */
   ballots: Record<string, number[]>;
   guesses: Record<string, string>;
+  /** Who Picked It?: player id to song index to the player they suspect. */
+  suspects: Record<string, Record<number, string>>;
+  /** Head to head: every song of the round, until its duel comes up. */
+  hand: Pick[];
+  duel: number;
   result: RoundResult | null;
   shown: number;
   tally: Record<string, Tally>;
@@ -162,8 +187,20 @@ export const connectedPlayers = (s: RoomState) => players(s).filter((m) => m.dis
 export const canStart = (s: RoomState) => s.phase === "lobby" && connectedPlayers(s).length >= MIN_PLAYERS;
 export const currentRound = (g: Game): Round => g.rounds[g.round]!;
 
+/** The duel on the TV, or undefined outside one. */
+export const duelNow = (g: Game): Duel | undefined => g.rounds[g.round]?.duels?.[g.duel];
+/** The prompt everybody can see. While people pick for their duels, there is none. */
+export const promptNow = (g: Game): string => duelNow(g)?.text ?? currentRound(g).text;
+/** The duels this player still owes a song. Always empty outside head to head. */
+export const owes = (g: Game, id: string): number[] =>
+  (currentRound(g).duels ?? []).flatMap((d, i) => (d.players.includes(id) && !g.hand.some((p) => p.playerId === id && p.duel === i) ? [i] : []));
+/** The songs this player has to put a name to. */
+export const cases = (g: Game, id: string): number[] => g.picks.flatMap((p, i) => (p.playerId === id ? [] : [i]));
+
 /** How many songs this voter ranks: one, or up to three in the final. Never their own. */
 export function ballotSize(g: Game, voterId: string): number {
+  // In a duel, the two rivals watch.
+  if (duelNow(g)?.players.includes(voterId)) return 0;
   const options = g.picks.filter((p) => p.playerId !== voterId).length;
   return Math.min(currentRound(g).final ? 3 : 1, options);
 }

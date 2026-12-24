@@ -4,8 +4,12 @@ import { captionFor, CHAMPION_AT } from "./show.ts";
 import { Art } from "./Countdown.tsx";
 
 /** One song most people loved, and one nobody voted for. Both get a moment. */
-export function awards(tonight: NonNullable<RoomView["tonight"]>) {
+export function awards(tonight: NonNullable<RoomView["tonight"]>, mode: RoomView["settings"]["mode"] = "classic") {
   const played = tonight.filter((s) => !s.failed);
+  if (mode === "who") {
+    const most = (key: "votes" | "fooled") => played.reduce<(typeof played)[number] | null>((best, s) => (s[key] > (best?.[key] ?? 0) ? s : best), null);
+    return { favorite: most("fooled"), bravest: most("votes") };
+  }
   const favorite = played.reduce<(typeof played)[number] | null>((best, s) => (s.votes > (best?.votes ?? 0) ? s : best), null);
   const bravest = played.findLast((s) => s.votes === 0 && s.points === 0) ?? null;
   return { favorite, bravest };
@@ -29,7 +33,8 @@ export function steps(view: RoomView) {
 export function Podium({ view }: { view: RoomView }) {
   const names = view.champions ?? [];
   const caption = captionFor(view);
-  const { favorite, bravest } = awards(view.tonight ?? []);
+  const { favorite, bravest } = awards(view.tonight ?? [], view.settings.mode);
+  const titles = view.settings.mode === "who" ? ["Best disguise", "Open book"] : ["Crowd favorite", "Bravest pick"];
   const all = steps(view);
   // A step has room for two names. Bigger ties, and people without points, are listed below instead.
   const fits = all.findIndex((g, i) => i > 0 && (i > 2 || g.length > 2 || g[0]!.score === 0));
@@ -58,7 +63,7 @@ export function Podium({ view }: { view: RoomView }) {
         </ol>
         {below.length > 0 && <p className="below late" style={at(4)}>{below.map((p) => (p.score ? `${p.name} ${p.score}` : p.name)).join("  ·  ")}</p>}
         <div className="awards">
-          {([["Crowd favorite", favorite, 5], ["Bravest pick", bravest, 6.5]] as const).map(([title, song, when]) => song && (
+          {([[titles[0], favorite, 5], [titles[1], bravest, 6.5]] as const).map(([title, song, when]) => song && (
             <div key={title} className="award late slam-in" style={at(when)}>
               <Art url={song.artUrl} />
               <p><small>{title}</small><b>{song.title}</b>{song.pickedBy}</p>

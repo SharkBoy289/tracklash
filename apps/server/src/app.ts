@@ -3,7 +3,7 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { clipStartMs, LONGEST_CLIP_MS, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
 import {
-  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
+  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, resumeRequest, searchRequest, settingsRequest, suspectRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -218,6 +218,7 @@ export async function createApp(options: AppOptions) {
     socket.on("player:kick", parsed(kickRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "kick", id, targetId: req.id }))));
     socket.on("player:settings", parsed(settingsRequest, (settings, ack: Ack<null>) => act(ack, (id) => ({ type: "settings", id, settings }))));
     socket.on("player:vote", parsed(voteRequest, ({ songs }, ack: Ack<null>) => act(ack, (id) => ({ type: "vote", id, songs }))));
+    socket.on("player:suspect", parsed(suspectRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "suspect", id, ...req }))));
     socket.on("player:guess", parsed(guessRequest, ({ authorId }, ack: Ack<null>) => act(ack, (id) => ({ type: "guess", id, authorId }))));
     socket.on("player:write", parsed(writeRequest, ({ text }, ack: Ack<null>) =>
       act(ack, (id) => ({ type: "write", id, text: sanitizeUserText(text, MAX_PROMPT_LENGTH) }))));
@@ -237,14 +238,14 @@ export async function createApp(options: AppOptions) {
         refuse(ack, "music_down");
       }
     }));
-    socket.on("player:pick", parsed(pickRequest, async ({ uri, startMs }, ack: Ack<null>) => {
+    socket.on("player:pick", parsed(pickRequest, async ({ uri, startMs, duel }, ack: Ack<null>) => {
       if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
       const track = await jukebox.track(uri).catch((e) => {
         complain("track lookup failed", e);
         return undefined;
       });
       if (!track) return refuse(ack, track === null ? "song_not_found" : "music_down");
-      act(ack, (id) => ({ type: "pick", id, track, startMs }));
+      act(ack, (id) => ({ type: "pick", id, track, startMs, duel }));
     }));
 
     socket.on("disconnect", leave);

@@ -7,7 +7,7 @@ const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const joinRequest = z.object({ code: roomCode, name: z.string().max(200) });
 export const resumeRequest = z.object({ code: roomCode, token });
 export const settingsRequest = z.strictObject({
-  mode: z.enum(["classic", "player_prompts"]),
+  mode: z.enum(["classic", "player_prompts", "who", "clash"]),
   pack: z.enum(["family", "spicy"]),
   extendedTimers: z.boolean(),
   shortClips: z.boolean(),
@@ -15,7 +15,8 @@ export const settingsRequest = z.strictObject({
 /** Sent while connecting, so a returning screen has its seat before its first message. */
 export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });
 export const searchRequest = z.object({ /** Long enough for a whole pasted share message. */ query: z.string().trim().min(1).max(500) });
-export const pickRequest = z.object({ uri: z.string().min(1).max(300), /** Where the clip starts. Left out: the game chooses. */ startMs: z.int().min(0).max(24 * 3_600_000).optional() });
+export const pickRequest = z.object({ uri: z.string().min(1).max(300), /** Where the clip starts. Left out: the game chooses. */ startMs: z.int().min(0).max(24 * 3_600_000).optional(), /** Head to head: which of your prompts it answers. */ duel: z.int().min(0).max(20).optional() });
+export const suspectRequest = z.object({ song: z.int().min(0).max(50), playerId: z.string().max(60) });
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
 export const guessRequest = z.object({ authorId: z.string().max(60) });
 export const kickRequest = z.object({ id: z.string().max(60) });
@@ -57,6 +58,8 @@ export interface RevealCard extends SongCard {
   pickedBy: string;
   votes: { name: string; rank: number; double: boolean }[];
   audienceRank: number | null;
+  /** Who Picked It?: who guessed wrong. Then `votes` holds the people who were right. */
+  fooled: string[] | null;
   sweep: boolean;
   points: number;
 }
@@ -82,7 +85,9 @@ export interface RoomView {
   reveal: { kind: RoundResult["kind"]; cards: RevealCard[]; hidden: number; author: { name: string; guessedBy: string[] } | null } | null;
   champions: string[] | null;
   /** Every song of the game, once it is over. */
-  tonight: (SongCard & { uri: string; round: number; pickedBy: string; votes: number; points: number; failed: boolean })[] | null;
+  tonight: (SongCard & { uri: string; round: number; pickedBy: string; votes: number; points: number; failed: boolean; fooled: number })[] | null;
+  /** Head to head: which pair of songs is on. */
+  duel: { number: number; total: number } | null;
   /** While the first song plays: how early the last player locked in. */
   spareMs: number | null;
   /** Only sent to phones. */
@@ -100,6 +105,11 @@ export interface You {
   ballotSize: number;
   canGuess: boolean;
   guess: string | null;
+  /** Head to head, while picking: your prompts, and what you locked in for each. */
+  tasks: { duel: number; text: string; locked: SongCard | null }[] | null;
+  /** Who Picked It?: the songs to put a name to, and your guesses so far. */
+  cases: number[];
+  suspects: Record<number, string>;
   /** VIP only: enough players are done to stop waiting for the rest. */
   canHurry: boolean;
   /** VIP only: who is watching, so they can be removed. */
@@ -122,6 +132,7 @@ export interface ClientEvents {
   "player:search": Request<typeof searchRequest, SearchHit[]>;
   "player:pick": Request<typeof pickRequest, null>;
   "player:vote": Request<typeof voteRequest, null>;
+  "player:suspect": Request<typeof suspectRequest, null>;
   "player:guess": Request<typeof guessRequest, null>;
   "player:write": Request<typeof writeRequest, null>;
   /** No reply: a lost tap doesn't matter. */

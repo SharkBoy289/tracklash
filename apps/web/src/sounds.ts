@@ -1,6 +1,6 @@
 import type { RoomView } from "@tracklash/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CHAMPION_AT, soundFor, type Sound } from "./show.ts";
+import { CHAMPION_AT, chips, soundFor, type Sound } from "./show.ts";
 
 /** Pausing Spotify takes a moment to reach the speaker. Stay quiet until the song is surely over (policy III.7). */
 const TAIL_MS = 3_000;
@@ -85,7 +85,8 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
     if (before.current?.phase === "listen" || view.phase === "listen") hush(TAIL_MS);
     const sound = soundFor(before.current, view);
     before.current = view;
-    if (sound) play(sound, sound === "lock" ? view.players.filter((p) => p.done).length : view.reveal?.cards.at(-1)?.votes.length ?? 0);
+    const last = view.reveal?.cards.at(-1);
+    if (sound) play(sound, sound === "lock" ? view.players.filter((p) => p.done).length : last ? chips(last) : 0);
   }, [view, play]);
 
   const phase = view?.phase;

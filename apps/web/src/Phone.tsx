@@ -15,19 +15,20 @@ function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: RoomVie
   const s = view.settings;
   return (
     <div className="settings">
-      <label>Prompts
-        <select value={s.mode === "player_prompts" ? "ours" : s.pack} onChange={(e) => {
-          const v = e.target.value;
-          onChange(v === "ours" ? { ...s, mode: "player_prompts" } : { ...s, mode: "classic", pack: v as "family" | "spicy" });
-        }}>
-          <option value="family">Family</option>
-          <option value="spicy">Spicy (18+)</option>
-          <option value="ours">We write our own</option>
+      <label>Game
+        <select value={s.mode} onChange={(e) => onChange({ ...s, mode: e.target.value as typeof s.mode })}>
+          <option value="classic">Classic: best song wins</option>
+          <option value="player_prompts">We write the prompts</option>
+          <option value="who">Who picked it?</option>
+          <option value="clash">Head to head</option>
         </select>
       </label>
-      {s.mode === "player_prompts" && (
-        <label className="check"><input type="checkbox" checked={s.pack === "spicy"} onChange={(e) => onChange({ ...s, pack: e.target.checked ? "spicy" : "family" })} /> Allow explicit songs</label>
-      )}
+      <label>Prompts and songs
+        <select value={s.pack} onChange={(e) => onChange({ ...s, pack: e.target.value as "family" | "spicy" })}>
+          <option value="family">Family</option>
+          <option value="spicy">Spicy (18+)</option>
+        </select>
+      </label>
       <label className="check"><input type="checkbox" checked={s.shortClips} onChange={(e) => onChange({ ...s, shortClips: e.target.checked })} /> Short song clips (15 seconds)</label>
       <label className="check"><input type="checkbox" checked={s.extendedTimers} onChange={(e) => onChange({ ...s, extendedTimers: e.target.checked })} /> Longer timers</label>
     </div>

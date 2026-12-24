@@ -2,7 +2,7 @@ import { startOf, sameSong, type Track } from "./music.ts";
 import { seededRng, shuffle } from "./rng.ts";
 import { addToTally, scoreRound, validBallot } from "./scoring.ts";
 import {
-  audience, ballotSize, canStart, connectedPlayers, currentRound, MAX_AUDIENCE, MAX_PLAYERS, players, AWAY_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
+  audience, ballotSize, canStart, cases, connectedPlayers, currentRound, duelNow, MAX_AUDIENCE, MAX_PLAYERS, owes, players, AWAY_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
   type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings,
 } from "./state.ts";
 
@@ -13,7 +13,8 @@ export type RoomEvent =
   | { type: "settings"; id: string; settings: Settings }
   | { type: "start"; id: string; seed: number; pool: PoolPrompt[] }
   | { type: "write"; id: string; text: string }
-  | { type: "pick"; id: string; track: Track; startMs?: number }
+  | { type: "pick"; id: string; track: Track; startMs?: number; duel?: number }
+  | { type: "suspect"; id: string; song: number; playerId: string }
   | { type: "vote"; id: string; songs: number[] }
   | { type: "guess"; id: string; authorId: string }
   | { type: "play_failed"; uri: string }
@@ -53,6 +54,10 @@ const TIMES = {
   pick: [75_000, 120_000],
   finalPick: [90_000, 135_000],
   card: [2_000, 5_000],
+  duelPick: [120_000, 180_000],
+  duelCard: [5_000, 9_000],
+  duelVote: [12_000, 25_000],
+  suspects: [45_000, 75_000],
   vote: [20_000, 40_000],
   finalVote: [30_000, 60_000],
   reveal: [3_000, 6_000],
@@ -91,12 +96,28 @@ function draw(pool: PoolPrompt[], count: number, used: string[], seed: number): 
   return out;
 }
 
+/** Everybody meets two rivals each round: the players stand in a ring, and every neighbouring pair shares a prompt. */
+function clashRounds(s: RoomState, pool: PoolPrompt[], seed: number): Round[] {
+  const ids = players(s).map((p) => p.id);
+  const count = ids.length <= 4 ? 2 : 1;
+  const prompts = draw(pool.filter((p) => !p.final), ids.length * count, s.usedPrompts, seed);
+  return Array.from({ length: count }, (_, r) => {
+    const ring = shuffle(ids, seededRng(seed + 10 + r));
+    const duels = ring.map((id, i) => {
+      const { id: promptId, text } = prompts[r * ids.length + i]!;
+      return { promptId, text, players: [id, ring[(i + 1) % ring.length]!] as [string, string] };
+    });
+    return { promptId: `clash:${r}`, text: "Two prompts each. One rival each.", authorId: null, multiplier: r + 1, final: false, duels };
+  });
+}
+
 function classicRounds(s: RoomState, pool: PoolPrompt[], seed: number): Round[] {
   const multipliers = players(s).length <= 5 ? [1, 2, 2] : [1, 2];
   const normal = draw(pool.filter((p) => !p.final), multipliers.length, s.usedPrompts, seed);
   const last = draw(pool.filter((p) => p.final), 1, s.usedPrompts, seed + 1);
+  const clash = s.settings.mode === "clash" ? clashRounds(s, pool, seed) : null;
   return [
-    ...normal.map((p, i) => ({ promptId: p.id, text: p.text, authorId: null, multiplier: multipliers[i]!, final: false })),
+    ...(clash ?? normal.map((p, i) => ({ promptId: p.id, text: p.text, authorId: null, multiplier: multipliers[i]!, final: false }))),
     ...last.map((p) => ({ promptId: p.id, text: p.text, authorId: null, multiplier: 3, final: true })),
   ];
 }
@@ -109,9 +130,19 @@ function writtenRounds(s: RoomState, game: Game): Round[] {
 }
 
 function enterRound(s: RoomState, now: number, round: number): RoomState {
-  const promptId = s.game!.rounds[round]!.promptId;
-  const next = phase(s, now, "prompt", time(s, "prompt"), { round, picks: [], ballots: {}, guesses: {}, result: null, shown: 0, spareMs: null });
-  return { ...next, usedPrompts: [...s.usedPrompts, promptId] };
+  const { promptId, duels } = s.game!.rounds[round]!;
+  const next = phase(s, now, "prompt", time(s, "prompt"), { round, picks: [], ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1, result: null, shown: 0, spareMs: null });
+  return { ...next, usedPrompts: [...s.usedPrompts, ...(duels ? duels.map((d) => d.promptId) : [promptId])] };
+}
+
+/** Moves to the next duel that has a song, or to the scores. */
+function enterDuel(s: RoomState, now: number, from: number): RoomState {
+  const { hand, seed, round } = s.game!;
+  const { duels } = currentRound(s.game!);
+  const duel = duels!.findIndex((_, i) => i >= from && hand.some((p) => p.duel === i));
+  if (duel < 0) return phase(s, now, "scores", time(s, "scores"));
+  const picks = shuffle(hand.filter((p) => p.duel === duel), seededRng(seed + 1000 * (round + 1) + duel));
+  return phase(s, now, "listen", time(s, "duelCard"), { duel, picks, listen: { song: 0, stage: "card" }, ballots: {}, result: null, shown: 0 });
 }
 
 /** The last card also shows who wrote the prompt, which needs a moment of its own. */
@@ -121,17 +152,17 @@ function enterReveal(s: RoomState, now: number): RoomState {
   const result = scoreRound(s);
   const tally = addToTally(s.game!.tally, result, currentRound(s.game!).final);
   const { picks, round } = s.game!;
-  const played = result.entries.map((e) => ({ round: round + 1, track: picks[e.song]!.track, playerId: e.playerId, votes: e.votes.length, points: e.points, failed: picks[e.song]!.failed }));
+  const played = result.entries.map((e) => ({ round: round + 1, track: picks[e.song]!.track, playerId: e.playerId, votes: e.votes.length, points: e.points, failed: picks[e.song]!.failed, fooled: e.fooled?.length ?? 0 }));
   // Songs without a single point share one card. One by one, that gets long and a little cruel.
   const total = result.entries.length;
-  const silent = result.entries.filter((e) => e.points === 0).length;
+  const silent = s.settings.mode === "who" ? 0 : result.entries.filter((e) => e.points === 0).length;
   const shown = Math.min(Math.max(1, silent), total);
   const next = phase(s, now, "reveal", null, { result, tally, shown, played: [...s.game!.played, ...played] });
   return { ...next, deadline: now + (shown === total ? lastRevealMs(s) : time(s, silent > 1 ? "openingActs" : "reveal")) };
 }
 
 const clipLength = (s: RoomState, song: number) =>
-  Math.min(clipMs(players(s).length, currentRound(s.game!).final, s.settings.shortClips), s.game!.picks[song]!.track.durationMs);
+  Math.min(duelNow(s.game!) ? (s.settings.shortClips ? 10_000 : 15_000) : clipMs(players(s).length, currentRound(s.game!).final, s.settings.shortClips), s.game!.picks[song]!.track.durationMs);
 
 function playSong(s: RoomState, song: number, elapsedMs: number): Effect {
   const { track, startMs } = s.game!.picks[song]!;
@@ -149,8 +180,9 @@ function advance(s: RoomState, now: number): Result {
     case "write":
       return ok(enterRound({ ...s, game: { ...game, rounds: writtenRounds(s, game) } }, now, 0));
     case "prompt":
-      return ok(phase(s, now, "pick", time(s, currentRound(game).final ? "finalPick" : "pick")));
+      return ok(phase(s, now, "pick", time(s, pickTime(game))));
     case "pick": {
+      if (currentRound(game).duels && game.hand.length) return ok(enterDuel(s, now, 0));
       if (!game.picks.length) return ok(enterReveal(s, now));
       const picks = shuffle(game.picks, seededRng(game.seed + 100 + game.round));
       return ok(phase(s, now, "listen", time(s, "card"), { picks, listen: { song: 0, stage: "card" } }));
@@ -163,7 +195,7 @@ function advance(s: RoomState, now: number): Result {
       const pause: Effect[] = [{ type: "pause" }];
       if (song + 1 < game.picks.length) return ok(phase(s, now, "listen", time(s, "card"), { listen: { song: song + 1, stage: "card" } }), pause);
       if (game.picks.length === 1) return ok(enterReveal(s, now), pause);
-      return ok(phase(s, now, "vote", time(s, currentRound(game).final ? "finalVote" : "vote")), pause);
+      return ok(phase(s, now, "vote", time(s, voteTime(s))), pause);
     }
     case "vote":
       return ok(enterReveal(s, now));
@@ -173,6 +205,7 @@ function advance(s: RoomState, now: number): Result {
         const shown = game.shown + 1;
         return ok(phase(s, now, "reveal", shown === total ? lastRevealMs(s) : time(s, "reveal"), { shown }));
       }
+      if (currentRound(game).duels) return ok(enterDuel(s, now, game.duel + 1));
       return ok(phase(s, now, "scores", time(s, "scores")));
     }
     case "scores":
@@ -186,8 +219,9 @@ function advance(s: RoomState, now: number): Result {
 export function acted(s: RoomState, id: string): boolean {
   const game = s.game!;
   if (s.phase === "write") return game.written[id] !== undefined;
-  if (s.phase === "pick") return game.picks.some((x) => x.playerId === id);
+  if (s.phase === "pick") return currentRound(game).duels ? !owes(game, id).length : game.picks.some((x) => x.playerId === id);
   if (s.phase !== "vote") return false;
+  if (s.settings.mode === "who") return cases(game, id).every((song) => game.suspects[id]?.[song] !== undefined);
   const { authorId } = currentRound(game);
   return (game.ballots[id]?.length ?? 0) >= ballotSize(game, id) && (authorId === null || authorId === id || game.guesses[id] !== undefined);
 }
@@ -205,12 +239,15 @@ export function canHurry(s: RoomState): boolean {
   return done > 0 && done * 2 >= here.length;
 }
 
+const pickTime = (g: Game) => (currentRound(g).duels ? "duelPick" : currentRound(g).final ? "finalPick" : "pick");
+const voteTime = (s: RoomState) => (s.settings.mode === "who" ? "suspects" : duelNow(s.game!) ? "duelVote" : currentRound(s.game!).final ? "finalVote" : "vote");
+
 /** How long the phases that wait for people last, or null for the others. */
 function waitMs(s: RoomState): number | null {
   if (!s.game) return null;
   if (s.phase === "write") return time(s, "write");
-  if (s.phase === "pick") return time(s, currentRound(s.game).final ? "finalPick" : "pick");
-  if (s.phase === "vote") return time(s, currentRound(s.game).final ? "finalVote" : "vote");
+  if (s.phase === "pick") return time(s, pickTime(s.game));
+  if (s.phase === "vote") return time(s, voteTime(s));
   return null;
 }
 
@@ -323,9 +360,13 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (state.phase !== "lobby") return fail("wrong_phase");
       if (!isVip) return fail("not_vip");
       if (!canStart(state)) return fail("not_enough_players");
-      const pool = event.pool.filter((p) => p.pack === state.settings.pack);
+      const inPack = event.pool.filter((p) => p.pack === state.settings.pack);
+      // Guessing who picked a song is only fun when the song says something about them.
+      const personal = inPack.filter((p) => p.type === "personal");
+      const enough = personal.filter((p) => p.final).length > 0 && personal.filter((p) => !p.final).length >= MIN_ROUNDS;
+      const pool = state.settings.mode === "who" && enough ? personal : inPack;
       const fresh: Game = {
-        seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, ballots: {}, guesses: {},
+        seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1,
         result: null, shown: 0, played: [], spareMs: null,
         tally: Object.fromEntries(players(state).map((p) => [p.id, { score: 0, finalPoints: 0, votes: 0, sweeps: 0 }])),
       };
@@ -341,15 +382,27 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     case "pick": {
       if (!game || state.phase !== "pick") return fail("wrong_phase");
       if (member.role !== "player") return fail("players_only");
-      if (game.picks.some((p) => p.playerId === member.id)) return fail("already_picked");
+      const { duels } = currentRound(game);
+      const duel = duels && (event.duel ?? owes(game, member.id)[0] ?? -1);
+      if (duel === undefined ? game.picks.some((p) => p.playerId === member.id) : !owes(game, member.id).includes(duel)) return fail("already_picked");
+      const rivals = duels ? game.hand.filter((p) => p.duel === duel) : game.picks;
       if (state.settings.pack === "family" && event.track.explicit) return fail("explicit");
-      if (game.picks.some((p) => sameSong(p.track, event.track))) return fail("jinx");
-      return ok(settle({ ...state, game: { ...game, picks: [...game.picks, { playerId: member.id, track: event.track, startMs: event.startMs, failed: false }] } }, now));
+      if (rivals.some((p) => sameSong(p.track, event.track))) return fail("jinx");
+      const pick = { playerId: member.id, track: event.track, startMs: event.startMs, failed: false, duel };
+      if (duels) return ok(settle({ ...state, game: { ...game, hand: [...game.hand, pick] } }, now));
+      return ok(settle({ ...state, game: { ...game, picks: [...game.picks, pick] } }, now));
     }
     case "vote":
-      if (!game || state.phase !== "vote") return fail("wrong_phase");
+      if (!game || state.phase !== "vote" || state.settings.mode === "who") return fail("wrong_phase");
       if (!validBallot(game, member.id, event.songs)) return fail("bad_vote");
       return ok(settle({ ...state, game: { ...game, ballots: { ...game.ballots, [member.id]: event.songs } } }, now));
+    case "suspect": {
+      if (!game || state.phase !== "vote" || state.settings.mode !== "who") return fail("wrong_phase");
+      if (member.role !== "player") return fail("players_only");
+      if (!cases(game, member.id).includes(event.song) || event.playerId === member.id || !players(state).some((p) => p.id === event.playerId)) return fail("bad_guess");
+      const mine = { ...game.suspects[member.id], [event.song]: event.playerId };
+      return ok(settle({ ...state, game: { ...game, suspects: { ...game.suspects, [member.id]: mine } } }, now));
+    }
     case "guess": {
       if (!game || state.phase !== "vote") return fail("wrong_phase");
       if (member.role !== "player") return fail("players_only");

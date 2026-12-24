@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { Board } from "./Board.tsx";
 import { Art, Countdown, Progress, useSecondsLeft } from "./Countdown.tsx";
 import { AllIn, RoundCard, Takeover, Words } from "./Moments.tsx";
+import { DuelCard, Verdict } from "./Modes.tsx";
 import { Podium } from "./Podium.tsx";
-import { captionFor, everyoneIn, openers } from "./show.ts";
+import { captionFor, chips, everyoneIn, openers } from "./show.ts";
 import { nameAt, OPENER_NAMES_AT, pointsAt } from "./sounds.ts";
 
 const MEDALS = ["", "🥇", "🥈", "🥉"];
@@ -70,12 +71,12 @@ function Reveal({ view }: { view: RoomView }) {
         <div>
           <h1>{card.title}</h1>
           <p className="big">{card.artist}</p>
-          <p className="picker">picked by <b className={`c${seat}`}><span style={{ animationDelay: `${nameAt(card.votes.length)}s` }}>{card.pickedBy}</span><i style={{ animationDelay: `${nameAt(card.votes.length)}s` }} /></b></p>
-          {reveal.kind === "walkover" ? <p>The only song in. Wins by default.</p> : <Votes card={card} />}
-          <p className="points" style={{ animationDelay: `${pointsAt(card.votes.length)}s` }}>+{card.points}{card.sweep && <span className="sweep">TRACKLASH!</span>}</p>
+          <p className="picker">picked by <b className={`c${seat}`}><span style={{ animationDelay: `${nameAt(chips(card))}s` }}>{card.pickedBy}</span><i style={{ animationDelay: `${nameAt(chips(card))}s` }} /></b></p>
+          {reveal.kind === "walkover" ? <p>The only song in. Wins by default.</p> : card.fooled ? <Verdict card={card} /> : <Votes card={card} />}
+          <p className="points" style={{ animationDelay: `${pointsAt(chips(card))}s` }}>+{card.points}{card.sweep && <span className="sweep">{card.fooled ? "FOOLED!" : "TRACKLASH!"}</span>}</p>
         </div>
       </div>
-      <Author view={view} at={pointsAt(card.votes.length) + (card.sweep ? 2.7 : 1.6)} />
+      <Author view={view} at={pointsAt(chips(card)) + (card.sweep ? 2.7 : 1.6)} />
     </div>
   );
 }
@@ -90,6 +91,8 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
     if (phase !== "scores") return;
     return () => setLastBoard(Object.fromEntries(players.map((p) => [p.id, p.score ?? 0])));
   }, [phase, players]);
+  const clash = view.settings.mode === "clash" && !round?.final;
+  const duelIntro = view.duel && playing?.stage === "card" && playing.number === 1;
   const vip = view.players.find((p) => p.isVip)?.name ?? "the VIP";
   const caption = captionFor(view);
   const waiting = view.players.filter((p) => !p.removed && !p.done);
@@ -102,7 +105,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
   return (
     <main className="tv game">
       <header>
-        <span>{round ? `${round.final ? "Final round" : `Round ${round.number} of ${round.total}`}${round.multiplier > 1 ? ` · points ×${round.multiplier}` : ""}` : "Your prompts"}</span>
+        <span>{round ? `${round.final ? "Final round" : `Round ${round.number} of ${round.total}`}${round.multiplier > 1 ? ` · points ×${round.multiplier}` : ""}${view.duel ? ` · duel ${view.duel.number} of ${view.duel.total}` : ""}` : "Your prompts"}</span>
         <span className="mini-code">{view.code}</span>
         {["write", "pick", "vote"].includes(phase) && <Countdown endsAt={endsAt} />}
       </header>
@@ -112,10 +115,11 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
         <div className="stage">
           {round!.byPlayer && <p className="big">One of you wrote this…</p>}
           <h1 className={`prompt ${round!.text.length > 64 ? "longest" : round!.text.length > 36 ? "long" : ""}`} data-testid="prompt">{phase === "prompt" ? <Words text={round!.text} /> : round!.text}</h1>
-          {phase === "pick" && <p className="big">Find a song on your phone</p>}
+          {phase === "pick" && <p className="big">{clash ? "Your prompts are on your phone" : "Find a song on your phone"}</p>}
         </div>
       )}
-      {phase === "listen" && playing && (
+      {phase === "listen" && playing && duelIntro && <DuelCard key={view.duel!.number} view={view} />}
+      {phase === "listen" && playing && !duelIntro && (
         <div className="stage">
           <p className="small-prompt">{round!.text}</p>
           <div className="now" key={playing.number}>
@@ -132,13 +136,13 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
       {phase === "vote" && (
         <div className="stage">
           <p className="small-prompt">{round!.text}</p>
-          <h1 className="headline small">{round!.final ? "Rank your top three" : "Which song fits best?"}</h1>
+          <h1 className="headline small">{view.settings.mode === "who" ? "Who picked what?" : view.duel ? "Which one wins?" : round!.final ? "Rank your top three" : "Which song fits best?"}</h1>
           <ul className="ballot">{view.songs!.map((s, i) => <li key={i}><Art url={s.artUrl} /><span><b>{s.title}</b>{s.artist}</span></li>)}</ul>
         </div>
       )}
       {phase === "reveal" && <Reveal view={view} />}
       {phase === "scores" && <div className="stage"><h1 className="headline small">Scores</h1><Board view={view} before={round!.number === 1 ? {} : lastBoard} /></div>}
-      {phase === "prompt" && <RoundCard key={round!.number} round={round!} />}
+      {phase === "prompt" && <RoundCard key={round!.number} round={round!} mode={view.settings.mode} />}
       {everyoneIn(view) && !view.paused && <AllIn voting={phase === "vote"} />}
       {phase === "reveal" && view.reveal!.cards.at(-1)?.sweep && <Takeover card={view.reveal!.cards.at(-1)!} />}
 
@@ -150,7 +154,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
       )}
       <footer>
         {["write", "pick", "vote"].includes(phase) && <><Seats view={view} hurry={hurry} /><span>{callout}</span></>}
-        {caption && <p className="caption" key={caption} style={phase === "reveal" && view.reveal?.cards.length ? { animationDelay: `${(openers(view) ? OPENER_NAMES_AT : nameAt(view.reveal.cards.at(-1)!.votes.length)) + 0.35}s` } : undefined}>{caption}</p>}
+        {caption && <p className="caption" key={caption} style={phase === "reveal" && view.reveal?.cards.length ? { animationDelay: `${(openers(view) ? OPENER_NAMES_AT : nameAt(chips(view.reveal.cards.at(-1)!))) + 0.35}s` } : undefined}>{caption}</p>}
       </footer>
     </main>
   );

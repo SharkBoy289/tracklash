@@ -73,7 +73,7 @@ test("phones explain the game while people wait, in the mode the VIP chose", asy
   await ana.getByLabel("Short song clips").click();
   await expect(ana.getByLabel("Short song clips")).toBeChecked();
   await expect(tv.getByText("short clips")).toBeVisible();
-  await ana.getByLabel("Prompts").selectOption("ours");
+  await ana.getByLabel("Game").selectOption("player_prompts");
   await expect(bo.getByText("guess who wrote the prompt")).toBeVisible();
   await ana.getByRole("button", { name: "Everybody's in" }).click();
   await expect(tv.locator(".game")).toBeVisible();

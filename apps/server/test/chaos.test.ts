@@ -108,11 +108,12 @@ it.concurrent.each(seeds)("game %i survives and reaches a winner", { timeout: 60
     if (view.phase === "pick") {
       secrets.set(tag, { owner: p.name, phase: "pick" });
       const found = await say(p, (c) => c.emitWithAck("player:search", { query: chance(0.1) ? "same song" : tag }));
-      if (found?.ok) await say(p, (c) => c.emitWithAck("player:pick", { uri: found.data[0]!.uri }));
+      if (found?.ok) await say(p, (c) => c.emitWithAck("player:pick", { uri: found.data[0]!.uri, duel: view.you!.tasks?.find((t) => !t.locked)?.duel }));
     }
     if (view.phase === "vote" && view.songs) {
       const songs = view.songs.map((_, i) => i).filter((i) => i !== view.you!.mySong).sort(() => rng() - 0.5).slice(0, view.you.ballotSize);
       if (songs.length) await say(p, (c) => c.emitWithAck("player:vote", { songs }));
+      for (const song of view.you.cases) if (chance(0.8)) await say(p, (c) => c.emitWithAck("player:suspect", { song, playerId: any(view.players).id }));
       if (view.you.canGuess) await say(p, (c) => c.emitWithAck("player:guess", { authorId: any(view.players).id }));
     }
   };
@@ -168,7 +169,7 @@ it.concurrent.each(seeds)("game %i survives and reaches a winner", { timeout: 60
   try {
     await openTv();
     for (let i = 0; i < 3 + Math.floor(rng() * 6); i++) await arrive(`P${i}`);
-    await say(people[0]!, (c) => c.emitWithAck("player:settings", { mode: chance(0.5) ? "player_prompts" : "classic", pack: "family", extendedTimers: false, shortClips: chance(0.5) }));
+    await say(people[0]!, (c) => c.emitWithAck("player:settings", { mode: any(["classic", "player_prompts", "who", "clash"] as const), pack: "family", extendedTimers: false, shortClips: chance(0.5) }));
     expect(await say(people[0]!, (c) => c.emitWithAck("player:start"))).toEqual({ ok: true, data: null });
     await vi.waitFor(() => expect(tv.view!.phase).not.toBe("lobby"));
 

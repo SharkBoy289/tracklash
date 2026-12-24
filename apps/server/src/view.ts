@@ -1,5 +1,5 @@
 import {
-  acted, audience, ballotSize, canHurry, canStart, champions, currentRound, MAX_PLAYERS, MIN_PLAYERS, players, type Game, type RoomState, type Track,
+  acted, audience, ballotSize, canHurry, canStart, cases, champions, currentRound, duelNow, MAX_PLAYERS, MIN_PLAYERS, players, promptNow, type Game, type RoomState, type Track,
 } from "@tracklash/core";
 import type { RevealCard, RoomView, SongCard, You } from "@tracklash/protocol";
 
@@ -17,8 +17,14 @@ function you(s: RoomState, id: string): You | null {
     locked: g && mine >= 0 ? card(g.picks[mine]!.track) : null,
     wrote: g?.written[id] ?? null,
     mySong: voting && mine >= 0 ? mine : null,
+    tasks: g && s.phase === "pick" && currentRound(g).duels ? currentRound(g).duels!.flatMap((d, duel) => {
+      const done = g.hand.find((p) => p.playerId === id && p.duel === duel);
+      return d.players.includes(id) ? [{ duel, text: d.text, locked: done ? card(done.track) : null }] : [];
+    }) : null,
+    cases: voting && s.settings.mode === "who" && me.role === "player" ? cases(g, id) : [],
+    suspects: voting ? (g.suspects[id] ?? {}) : {},
     ballot: g?.ballots[id] ?? [],
-    ballotSize: voting ? ballotSize(g, id) : 0,
+    ballotSize: voting && s.settings.mode !== "who" ? ballotSize(g, id) : 0,
     canGuess: voting && me.role === "player" && authorId !== null && authorId !== id,
     guess: g?.guesses[id] ?? null,
     canHurry: id === s.vipId && canHurry(s),
@@ -38,7 +44,7 @@ function reveal(s: RoomState, g: Game): RoomView["reveal"] {
     cards: result.entries.slice(0, g.shown).map((e): RevealCard => {
       const pick = g.picks[e.song]!;
       return {
-        ...card(pick.track), failed: pick.failed, pickedBy: name(e.playerId), audienceRank: e.audienceRank, sweep: e.sweep, points: e.points,
+        ...card(pick.track), failed: pick.failed, pickedBy: name(e.playerId), audienceRank: e.audienceRank, fooled: e.fooled?.map(name) ?? null, sweep: e.sweep, points: e.points,
         votes: e.votes.map((v) => ({ name: name(v.voterId), rank: v.rank, double: v.voterId === authorId })),
       };
     }),
@@ -71,11 +77,12 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     canStart: canStart(s),
-    round: round && { number: g!.round + 1, total: g!.rounds.length, text: round.text, multiplier: round.multiplier, final: round.final, byPlayer: round.authorId !== null },
+    round: round && { number: g!.round + 1, total: g!.rounds.length, text: promptNow(g!), multiplier: round.multiplier, final: round.final, byPlayer: round.authorId !== null },
     playing: g && s.phase === "listen" ? { ...card(g.picks[g.listen.song]!.track), number: g.listen.song + 1, total: g.picks.length, stage: g.listen.stage } : null,
     songs: g && s.phase === "vote" ? g.picks.map((p) => card(p.track)) : null,
     reveal: g && s.phase === "reveal" ? reveal(s, g) : null,
-    tonight: g && s.phase === "winner" ? g.played.map((p) => ({ ...card(p.track), uri: p.track.uri, round: p.round, pickedBy: s.members.find((m) => m.id === p.playerId)?.name ?? "?", votes: p.votes, points: p.points, failed: p.failed })) : null,
+    tonight: g && s.phase === "winner" ? g.played.map((p) => ({ ...card(p.track), uri: p.track.uri, round: p.round, pickedBy: s.members.find((m) => m.id === p.playerId)?.name ?? "?", votes: p.votes, points: p.points, failed: p.failed, fooled: p.fooled })) : null,
+    duel: g && duelNow(g) && ["listen", "vote", "reveal"].includes(s.phase) ? { number: g.duel + 1, total: currentRound(g).duels!.length } : null,
     spareMs: g && s.phase === "listen" && g.listen.song === 0 ? g.spareMs : null,
     champions: winners && winners.map((w) => s.members.find((m) => m.id === w)?.name ?? "?"),
     you: you(s, id),

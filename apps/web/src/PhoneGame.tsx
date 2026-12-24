@@ -2,16 +2,17 @@ import type { Reply, RoomView, SearchHit } from "@tracklash/protocol";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Art, Countdown } from "./Countdown.tsx";
 import { CrowdButtons } from "./Crowd.tsx";
-import { CHAMPION_AT, openers } from "./show.ts";
+import { CHAMPION_AT, chips, openers } from "./show.ts";
 import { Tonight } from "./Tonight.tsx";
 import { nameAt, OPENER_NAMES_AT } from "./sounds.ts";
 import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
+import { Suspects } from "./Modes.tsx";
 import { Preview, StartSlider } from "./Preview.tsx";
 import { forgetShare, sharedLink } from "./share.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
-type Run = (request: Promise<unknown>) => Promise<boolean>;
+export type Run = (request: Promise<unknown>) => Promise<boolean>;
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 function Write({ view, socket, run }: { view: RoomView; socket: RoomSocket; run: Run }) {
@@ -55,7 +56,7 @@ function useDraft(key: string) {
   return [song, keep] as const;
 }
 
-function PickSong({ socket, run, draftKey }: { socket: RoomSocket; run: Run; draftKey: string }) {
+function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Run; draftKey: string; duel?: number }) {
   const [query, setQuery] = useState(() => sharedLink() ?? "");
   useEffect(forgetShare, []);
   const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
@@ -96,7 +97,7 @@ function PickSong({ socket, run, draftKey }: { socket: RoomSocket; run: Run; dra
   if (chosen) {
     const lock = async () => {
       setBusy(true);
-      if (!(await run(socket.timeout(8000).emitWithAck("player:pick", { uri: chosen.uri, ...(startMs !== null && { startMs }) })))) setChosen(null);
+      if (!(await run(socket.timeout(8000).emitWithAck("player:pick", { uri: chosen.uri, ...(startMs !== null && { startMs }), duel })))) setChosen(null);
       setBusy(false);
     };
     return (
@@ -187,15 +188,18 @@ function MyReveal({ view }: { view: RoomView }) {
   const group = openers(view);
   const card = group ? group.find((c) => c.pickedBy === you!.name) : reveal?.cards.at(-1);
   const mine = card !== undefined && you!.role === "player" && card.pickedBy === you!.name;
-  const at = group ? OPENER_NAMES_AT : card ? nameAt(card.votes.length) : 0;
+  const at = group ? OPENER_NAMES_AT : card ? nameAt(chips(card)) : 0;
   useEffect(() => {
     if (!mine) return;
     const timer = setTimeout(() => navigator.vibrate?.(60), at * 1000);
     return () => clearTimeout(timer);
   }, [mine, at]);
+  const caught = card?.fooled && card.votes.some((v) => v.name === you!.name);
+  if (caught) return <p className="big yours-line" style={{ animationDelay: `${at}s` }}>You knew it! +{100 * view.round!.multiplier}</p>;
+  if (card?.fooled?.includes(you!.name)) return <p className="big yours-line" style={{ animationDelay: `${at}s` }}>They got you.</p>;
   if (!mine) return null;
   const voters = card.votes.map((v) => v.name);
-  const line = reveal!.kind === "walkover" ? "The only song in. That counts." : card.sweep ? "Everyone. Literally everyone." : card.points === 0 ? "The TV loved it." : voters.length ? `Thank ${voters.join(", ")}.` : "The audience is with you.";
+  const line = reveal!.kind === "walkover" ? "The only song in. That counts." : card.fooled ? (card.sweep ? "You fooled everybody." : card.fooled.length ? `You fooled ${card.fooled.join(", ")}.` : voters.length ? "Everybody knew." : "Nobody even tried.") : card.sweep ? "Everyone. Literally everyone." : card.points === 0 ? "The TV loved it." : voters.length ? `Thank ${voters.join(", ")}.` : "The audience is with you.";
   return (
     <div className={`yours c${players.findIndex((p) => p.id === you!.id)}`} data-testid="yours" style={{ animationDelay: `${at}s` }}>
       <p className="big">That was you.</p>
@@ -225,6 +229,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
   const vipButton = (label: string, event: "player:next" | "player:again", cls = "quiet") =>
     you.isVip && !view.paused && <button className={cls} onClick={() => run(socket.timeout(5000).emitWithAck(event))}>{label}</button>;
   const myScore = view.players.find((p) => p.id === you.id)?.score ?? 0;
+  const task = you.tasks?.find((t) => !t.locked);
   const rank = view.players.filter((p) => (p.score ?? 0) > myScore).length + 1;
 
   return (
@@ -236,17 +241,23 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
       {view.paused && (
         <p className="paused" role="status">{view.paused === "music" ? "The music stopped working. Check the sound on the TV." : view.paused === "restart" ? "The game had a hiccup. Nothing is lost." : "Paused"}{!you.isVip && ` ${view.players.find((p) => p.isVip)?.name} can continue.`}</p>
       )}
-      {round && ["prompt", "pick", "listen", "vote"].includes(phase) && <p className="phone-prompt">{round.text}</p>}
+      {round && !(view.settings.mode === "clash" && !round.final && ["prompt", "pick"].includes(phase)) && ["prompt", "pick", "listen", "vote"].includes(phase) && <p className="phone-prompt">{round.text}</p>}
       {/* Above the content: on a phone, the bottom of the page is under the keyboard. */}
       {error && <p role="alert" className="error">{error}</p>}
 
       {phase === "write" && (player ? <Write view={view} socket={socket} run={run} /> : <p className="big">The players are writing prompts.</p>)}
-      {phase === "prompt" && <p className="big">Get ready to pick a song…</p>}
+      {phase === "prompt" && <p className="big">{view.settings.mode === "clash" && !round!.final ? "Two prompts are coming. Look here, not at the TV." : "Get ready to pick a song…"}</p>}
       {phase === "pick" && (!player ? <p className="big">The players are picking. You vote next.</p>
+        : you.tasks ? (task
+          ? <><p>Prompt {you.tasks.indexOf(task) + 1} of {you.tasks.length}. {you.tasks.indexOf(task) ? "A new rival for this one." : "One rival got the same prompt."}</p><p className="phone-prompt">{task.text}</p><PickSong key={`${round!.number} ${task.duel}`} draftKey={`${view.code} ${round!.number} ${task.text}`} duel={task.duel} socket={socket} run={run} /></>
+          : <div className="confirm"><h2>Locked in ✓</h2>{you.tasks.map((t) => <p key={t.duel}><b>{t.locked!.title}</b><br />{t.text}</p>)}</div>)
         : you.locked ? <div className="confirm"><Art url={you.locked.artUrl} /><h2>Locked in ✓</h2><p>{you.locked.title}</p><p>{you.locked.artist}</p></div>
         : <PickSong key={round!.number} draftKey={`${view.code} ${round!.number} ${round!.text}`} socket={socket} run={run} />)}
       {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{view.playing!.stage === "clip" && !view.paused && <CrowdButtons socket={socket} />}{vipButton("Next song", "player:next")}</>}
-      {phase === "vote" && <Ballot key={round!.number} view={view} socket={socket} run={run} />}
+      {phase === "vote" && (view.settings.mode === "who"
+        ? (player ? <Suspects view={view} socket={socket} run={run} /> : <p className="big">The players are guessing who picked what.</p>)
+        : view.duel && you.mySong !== null ? <><h1>You're up</h1><p className="big">The others are choosing between you and your rival. Look innocent.</p></>
+        : <Ballot key={`${round!.number} ${view.duel?.number}`} view={view} socket={socket} run={run} />)}
       {phase === "reveal" && <><h1>Look at the TV</h1><MyReveal key={view.reveal?.cards.length} view={view} />{vipButton("Next", "player:next")}</>}
       {phase === "scores" && <>{player && <><h1>{view.players.find((p) => p.id === you.id)?.score} points</h1><p className="big">You're #{rank}</p></>}{vipButton("Next round", "player:next")}</>}
       {you.isVip && phase !== "winner" && <HostControls view={view} socket={socket} />}

@@ -21,16 +21,17 @@ function bot(url: string, code: string, name: string) {
   const act = async (view: RoomView) => {
     const you = view.you!;
     if (view.phase === "write" && you.role === "player") await retry(() => socket.emitWithAck("player:write", { text: any(LINES) }));
-    if (view.phase === "pick" && you.role === "player" && !you.locked) {
+    if (view.phase === "pick" && you.role === "player" && !you.locked) for (const duel of you.tasks ? you.tasks.filter((t) => !t.locked).map((t) => t.duel) : [undefined]) {
       await retry(async () => {
         const found = await socket.emitWithAck("player:search", { query: any(TUNES) });
         const options = found.ok ? found.data.filter((t) => t.allowed) : [];
-        return options.length ? socket.emitWithAck("player:pick", { uri: any(options).uri }) : found;
+        return options.length ? socket.emitWithAck("player:pick", { uri: any(options).uri, duel }) : found;
       });
     }
     if (view.phase === "vote") {
       const songs = view.songs!.map((_, i) => i).filter((i) => i !== you.mySong).sort(() => Math.random() - 0.5);
       if (you.ballotSize) await retry(() => socket.emitWithAck("player:vote", { songs: songs.slice(0, you.ballotSize) }));
+      for (const song of you.cases) await retry(() => socket.emitWithAck("player:suspect", { song, playerId: any(view.players.filter((p) => p.id !== you.id)).id }));
       if (you.canGuess) await retry(() => socket.emitWithAck("player:guess", { authorId: any(view.players.filter((p) => p.id !== you.id)).id }));
     }
   };
@@ -43,7 +44,7 @@ function bot(url: string, code: string, name: string) {
     else socket.disconnect();
   });
   socket.on("snapshot", (view) => {
-    const step = `${view.phase}:${view.round?.number}`;
+    const step = `${view.phase}:${view.round?.number}:${view.duel?.number}`;
     if (step === last) return;
     last = step;
     setTimeout(() => void act(view).catch(console.error), 800 + Math.random() * 2500);

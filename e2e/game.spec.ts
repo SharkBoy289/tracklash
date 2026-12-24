@@ -88,7 +88,7 @@ test("friends write the prompts, then guess who wrote each one", async ({ browse
   const phones: Page[] = [];
   for (const n of ["Ana", "Bo", "Cy"]) phones.push(await join(browser, serverUrl, code, n));
   const ana = phones[0]!;
-  await ana.getByLabel("Prompts").selectOption("ours");
+  await ana.getByLabel("Game").selectOption("player_prompts");
   await expect(tv.getByText("Your own prompts")).toBeVisible();
   await ana.getByRole("button", { name: "Everybody's in" }).click();
   for (const [i, p] of phones.entries()) {
@@ -130,7 +130,7 @@ test("eight players with long names and titles still fit", async ({ browser, ser
   const { tv, code } = await openRoom(browser, serverUrl);
   await tv.setViewportSize({ width: 1280, height: 720 });
   const phones = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((i) => join(browser, serverUrl, code, `Maximilian ${i}`)));
-  const vip = (await Promise.all(phones.map(async (p) => ((await p.getByLabel("Prompts").count()) ? p : null)))).find(Boolean)!;
+  const vip = (await Promise.all(phones.map(async (p) => ((await p.getByLabel("Game").count()) ? p : null)))).find(Boolean)!;
   await vip.getByRole("button", { name: "Everybody's in" }).click();
   await expect(tv.getByTestId("prompt")).toBeVisible();
   await skip(tv, 4_000);

@@ -1,14 +1,16 @@
 import type { RevealCard, RoomView } from "@tracklash/protocol";
 import { Confetti } from "./Confetti.tsx";
+import { chips } from "./show.ts";
 import { takeoverAt } from "./sounds.ts";
 
 /** Full-screen beats that interrupt the show. They only decorate: everything they say is also on the screen below. */
-export function RoundCard({ round }: { round: NonNullable<RoomView["round"]> }) {
+export function RoundCard({ round, mode }: { round: NonNullable<RoomView["round"]>; mode: RoomView["settings"]["mode"] }) {
   return (
     <div className={`beat round-card ${round.final ? "last" : `c${(round.number - 1) % 8}`}`} data-testid="round-card" aria-hidden="true">
       <div>
         <p className="shout">{round.final ? "Last track" : `Round ${round.number}`}</p>
-        {round.final ? <p className="under">Triple points. Rank your top three.</p> : round.multiplier > 1 && <p className="under">{round.multiplier === 2 ? "Double" : "Triple"} points</p>}
+        {round.final ? <p className="under">Triple points.{mode !== "who" && " Rank your top three."}</p> : round.multiplier > 1 && <p className="under">{round.multiplier === 2 ? "Double" : "Triple"} points</p>}
+        {!round.final && mode === "clash" && <p className="under">Head to head</p>}
       </div>
     </div>
   );
@@ -27,11 +29,11 @@ export function AllIn({ voting }: { voting: boolean }) {
 
 export function Takeover({ card }: { card: RevealCard }) {
   return (
-    <div className="beat takeover" data-testid="takeover" aria-hidden="true" style={{ animationDelay: `${takeoverAt(card.votes.length)}s` }}>
+    <div className="beat takeover" data-testid="takeover" aria-hidden="true" style={{ animationDelay: `${takeoverAt(chips(card))}s` }}>
       <Confetti />
       <div>
-        <p className="shout" style={{ animationDelay: `${takeoverAt(card.votes.length)}s` }}>Tracklash!</p>
-        <p className="under">Every vote in the room. Bonus points.</p>
+        <p className="shout" style={{ animationDelay: `${takeoverAt(chips(card))}s` }}>{card.fooled ? "Fooled!" : "Tracklash!"}</p>
+        <p className="under">{card.fooled ? "Nobody saw that coming." : "Every vote in the room. Bonus points."}</p>
       </div>
     </div>
   );

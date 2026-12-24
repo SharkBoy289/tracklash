@@ -3,6 +3,7 @@ import { AUTHOR_VOTE_WEIGHT, ballotSize, currentRound, players, type Game, type 
 export const POINTS_PER_VOTE = 100;
 export const SWEEP_BONUS = 250;
 export const GUESS_BONUS = 50;
+export const FOOLED_POINTS = 50;
 
 const rankValue = (rank: number, final: boolean) => (final ? 4 - rank : 1);
 
@@ -32,6 +33,20 @@ export function scoreRound(s: RoomState): RoundResult {
     return { kind: "walkover", entries: [entry], guessedRight };
   }
 
+  if (s.settings.mode === "who") {
+    const detective: Record<string, number> = {};
+    const entries = picks.map((pick, song): ResultEntry => {
+      const said = Object.entries(game.suspects).flatMap(([id, by]) => (id !== pick.playerId && by[song] !== undefined ? [{ id, right: by[song] === pick.playerId }] : []));
+      const votes = said.filter((g) => g.right).map((g) => ({ voterId: g.id, rank: 1 }));
+      const fooled = said.filter((g) => !g.right).map((g) => g.id);
+      for (const v of votes) detective[v.voterId] = (detective[v.voterId] ?? 0) + POINTS_PER_VOTE * round.multiplier;
+      return { song, playerId: pick.playerId, votes, audienceRank: null, sweep: fooled.length >= 2 && !votes.length, points: FOOLED_POINTS * fooled.length * round.multiplier, fooled };
+    });
+    // The best disguise comes last.
+    entries.sort((a, b) => a.points - b.points || a.song - b.song);
+    return { kind: "votes", entries, guessedRight, detective };
+  }
+
   const playerIds = new Set(players(s).map((p) => p.id));
   const crowd = audienceBallot(game, new Set(s.members.filter((m) => m.role === "audience").map((m) => m.id)));
   const ballots = Object.entries(game.ballots).filter(([id, songs]) => playerIds.has(id) && songs.length > 0);
@@ -58,6 +73,10 @@ export function addToTally(tally: Record<string, Tally>, result: RoundResult, fi
     if (final) t.finalPoints += e.points;
     t.votes += e.votes.length;
     if (e.sweep) t.sweeps += 1;
+  }
+  for (const [id, points] of Object.entries(result.detective ?? {})) {
+    row(id).score += points;
+    if (final) row(id).finalPoints += points;
   }
   for (const id of result.guessedRight) row(id).score += GUESS_BONUS;
   return next;

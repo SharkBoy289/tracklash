@@ -7,9 +7,9 @@ const player = (id: string, done = false): RoomView["players"][number] => ({ id,
 const view = (over: Partial<RoomView>): RoomView => ({
   code: "ABCD", phase: "lobby", endsInMs: null, phaseMs: null, paused: null, settings: { mode: "classic", pack: "family", extendedTimers: false, shortClips: false },
   players: [player("a")], audienceCount: 0, minPlayers: 3, maxPlayers: 8, canStart: false,
-  round: { number: 1, total: 4, text: "x", multiplier: 1, final: false, byPlayer: false }, playing: null, songs: null, reveal: null, champions: null, tonight: null, spareMs: null, you: null, ...over,
+  round: { number: 1, total: 4, text: "x", multiplier: 1, final: false, byPlayer: false }, playing: null, songs: null, reveal: null, champions: null, tonight: null, spareMs: null, duel: null, you: null, ...over,
 });
-const card = (over: Partial<RevealCard> = {}): RevealCard => ({ title: "t", artist: "a", artUrl: null, failed: false, pickedBy: "a", votes: [], audienceRank: null, sweep: false, points: 100, ...over });
+const card = (over: Partial<RevealCard> = {}): RevealCard => ({ title: "t", artist: "a", artUrl: null, failed: false, pickedBy: "a", votes: [], audienceRank: null, fooled: null, sweep: false, points: 100, ...over });
 const reveal = (...cards: RevealCard[]) => view({ phase: "reveal", reveal: { kind: "votes", cards, hidden: 1, author: null } });
 const listen = (n: number) => view({ phase: "listen", playing: { title: "t", artist: "a", artUrl: null, number: n, total: 3, stage: "clip" } });
 
@@ -84,7 +84,7 @@ describe("the end of the reveal and the game", () => {
     expect(names(["a", "b"])).toEqual(["ab", "cd", "e"]);
   });
   it("gives awards only for songs that played", () => {
-    const song = (title: string, votes: number, failed = false) => ({ title, artist: "", artUrl: null, uri: title, round: 1, pickedBy: "a", votes, points: votes * 100, failed });
+    const song = (title: string, votes: number, failed = false) => ({ title, artist: "", artUrl: null, uri: title, round: 1, pickedBy: "a", votes, points: votes * 100, failed, fooled: 0 });
     expect(awards([song("x", 1), song("y", 2), song("z", 0), song("broken", 0, true)])).toMatchObject({ favorite: { title: "y" }, bravest: { title: "z" } });
     expect(awards([song("only", 0, true)])).toEqual({ favorite: null, bravest: null });
   });
