@@ -1,0 +1,40 @@
+# See docs/going-online.md. Change the first two lines to yours.
+app = "tracklash-CHANGE-ME"
+primary_region = "sjc" # The one nearest the living room: fly platform regions
+
+kill_signal = "SIGTERM"
+kill_timeout = 15
+
+[build]
+  dockerfile = "Dockerfile"
+
+# Open games and the encrypted Spotify login.
+[[mounts]]
+  source = "tracklash_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Games live in this one machine's memory, so it must never sleep and never get a twin.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    grace_period = "15s"
+    interval = "30s"
+    timeout = "5s"
+
+[deploy]
+  strategy = "rolling"
+
+[[restart]]
+  policy = "always"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
