@@ -54,7 +54,6 @@ export const lines = {
   scores: [
     "Here's where everyone stands. Some of you may want to sit.",
     "Plenty of game left. Plenty of songs, too.",
-    "Close enough to be rude about it.",
     "The scoreboard has no opinions. It just knows.",
     "If you're behind, that's called a storyline.",
   ],

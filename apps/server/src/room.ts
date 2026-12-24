@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { initialRoom, nextDeadline, wake, reduce, type RoomError, type RoomEvent, type RoomState } from "@tracklash/core";
-import { MAX_NAME_LENGTH, type RoomView, type Session } from "@tracklash/protocol";
+import { initialRoom, nextDeadline, players, wake, reduce, type RoomError, type RoomEvent, type RoomState } from "@tracklash/core";
+import { MAX_NAME_LENGTH, type Reaction, type RoomView, type Session } from "@tracklash/protocol";
 import type { Clock } from "./clock.ts";
 import type { Jukebox } from "./jukebox.ts";
 import { sanitizeUserText } from "./vendor/matah.ts";
@@ -11,6 +11,7 @@ export const TV = "tv";
 /** How the room reaches a connected screen. */
 export interface Connection {
   snapshot(view: RoomView): void;
+  reaction?(reaction: Reaction): void;
   replaced(): void;
   removed(): void;
   ended(): void;
@@ -90,6 +91,14 @@ export class Room {
     const error = this.apply(event);
     if (!error) this.broadcast();
     return error;
+  }
+
+  /** Passes a tap on to the TV. It is no part of the game, so nothing is saved and nobody else hears about it. */
+  react(id: string, kind: Reaction["kind"]): void {
+    const poke = kind === "poke";
+    const seat = players(this.state).findIndex((p) => p.id === id);
+    if (poke ? this.state.phase !== "lobby" || seat < 0 : !this.inSong) return;
+    this.connections.get(TV)?.reaction?.({ kind, seat: poke ? seat : null });
   }
 
   /** True while a game with somebody watching needs the speakers. */

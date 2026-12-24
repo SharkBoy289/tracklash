@@ -1,5 +1,6 @@
 import type { RoomView, Session } from "@tracklash/protocol";
 import { useState, type FormEvent } from "react";
+import { PokeButton } from "./Crowd.tsx";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
@@ -116,6 +117,7 @@ export function Phone() {
         <p className="big">You're in! Waiting for {view.players.find((p) => p.isVip)?.name} to start.</p>
       )}
       {error && <p role="alert" className="error">{error}</p>}
+      {seat >= 0 && <PokeButton socket={socket} />}
       <section className="rules">
         <h2>How it works</h2>
         <ol>{rules(view.settings).map((r) => <li key={r}>{r}</li>)}</ol>

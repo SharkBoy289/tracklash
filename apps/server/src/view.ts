@@ -75,6 +75,8 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     playing: g && s.phase === "listen" ? { ...card(g.picks[g.listen.song]!.track), number: g.listen.song + 1, total: g.picks.length, stage: g.listen.stage } : null,
     songs: g && s.phase === "vote" ? g.picks.map((p) => card(p.track)) : null,
     reveal: g && s.phase === "reveal" ? reveal(s, g) : null,
+    tonight: g && s.phase === "winner" ? g.played.map((p) => ({ ...card(p.track), uri: p.track.uri, round: p.round, pickedBy: s.members.find((m) => m.id === p.playerId)?.name ?? "?", votes: p.votes, points: p.points, failed: p.failed })) : null,
+    spareMs: g && s.phase === "listen" && g.listen.song === 0 ? g.spareMs : null,
     champions: winners && winners.map((w) => s.members.find((m) => m.id === w)?.name ?? "?"),
     you: you(s, id),
   };

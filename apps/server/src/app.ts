@@ -3,7 +3,7 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { clipStartMs, LONGEST_CLIP_MS, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
 import {
-  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
+  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, resumeRequest, searchRequest, settingsRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -82,8 +82,11 @@ export async function createApp(options: AppOptions) {
   io.on("connection", (socket: Socket<ClientEvents, ServerEvents>) => {
     let seat: { room: Room; id: string } | null = null;
     const bucket = new TokenBucket(40, 10);
+    /** Taps have their own limit, so an excited thumb can't block somebody's vote. */
+    const taps = new TokenBucket(4, 4);
     const connection: Connection = {
       snapshot: (view) => socket.emit("snapshot", view),
+      reaction: (reaction) => void socket.volatile.emit("reaction", reaction),
       replaced: () => {
         seat = null;
         socket.emit("replaced");
@@ -190,6 +193,10 @@ export async function createApp(options: AppOptions) {
     socket.on("player:guess", parsed(guessRequest, ({ authorId }, ack: Ack<null>) => act(ack, (id) => ({ type: "guess", id, authorId }))));
     socket.on("player:write", parsed(writeRequest, ({ text }, ack: Ack<null>) =>
       act(ack, (id) => ({ type: "write", id, text: sanitizeUserText(text, MAX_PROMPT_LENGTH) }))));
+    socket.on("player:react", (req) => {
+      const tap = reactRequest.safeParse(req);
+      if (tap.success && seat && seat.id !== TV && taps.take()) seat.room.react(seat.id, tap.data.kind);
+    });
     socket.on("player:search", parsed(searchRequest, async ({ query }, ack: Ack<SearchHit[]>) => {
       if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
       const { room } = seat;

@@ -68,7 +68,8 @@ it.concurrent.each(seeds)("game %i survives and reaches a winner", { timeout: 60
       for (const [secret, s] of secrets) {
         if (view.phase === s.phase && owner !== s.owner && text.includes(secret)) log.push(`LEAK ${secret} of ${s.owner} to ${owner ?? "tv"} during ${view.phase}`);
       }
-      if (view.phase !== "reveal" && text.includes("pickedBy")) log.push(`LEAK pickedBy during ${view.phase}`);
+      // By the winner screen, every song has been revealed.
+      if (view.phase !== "reveal" && view.phase !== "winner" && text.includes("pickedBy")) log.push(`LEAK pickedBy during ${view.phase}`);
       if (view.phase !== "scores" && view.phase !== "winner" && view.players.some((p) => p.score !== null)) log.push(`LEAK scores during ${view.phase}`);
     });
     c.on("removed", () => {

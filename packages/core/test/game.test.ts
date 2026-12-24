@@ -417,3 +417,35 @@ it("never breaks under random play, and always reaches a winner", () => {
     { numRuns: 400 },
   );
 });
+
+describe("songs without points and the end of the game", () => {
+  const voted = (n: number, votes: Record<string, string>) => {
+    const t = table(n);
+    pickAll(t, players(t.state).map((p) => p.id));
+    t.until("vote");
+    for (const [voter, of] of Object.entries(votes)) expect(t.send({ type: "vote", id: voter, songs: [t.songOf(of)] })).toBeUndefined();
+    t.until("reveal");
+    return t;
+  };
+  it("shows all songs without points together, then the rest one by one", () => {
+    const t = voted(4, { p1: "p0", p2: "p0", p3: "p1" });
+    expect(t.game.shown).toBe(2);
+    t.clock();
+    expect(t.game.shown).toBe(3);
+  });
+  it("shows everything at once when nobody votes, and a single zero alone", () => {
+    expect(voted(3, {}).game.shown).toBe(3);
+    expect(voted(3, { p0: "p1", p1: "p0", p2: "p0" }).game.shown).toBe(1);
+  });
+  it("remembers every song of the game, and how early the last pick came", () => {
+    const t = table(3);
+    for (let round = 0; round < 4; round++) {
+      pickAll(t, ["p0", "p1", "p2"]);
+      expect(t.game.spareMs).toBeGreaterThan(70_000);
+      t.until("scores");
+      t.clock();
+    }
+    expect(t.state.phase).toBe("winner");
+    expect(t.game.played.map((p) => p.round)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
+  });
+});

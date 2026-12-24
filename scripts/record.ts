@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:net";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, devices, type Page } from "@playwright/test";
@@ -40,6 +41,14 @@ async function play(phone: Page, i: number, step: number) {
   }, { i, step });
 }
 
+/** Old versions print the port they were given, so 0 won't do. */
+const freePort = () => new Promise<number>((done) => {
+  const probe = createServer().listen(0, () => {
+    const { port } = probe.address() as { port: number };
+    probe.close(() => done(port));
+  });
+});
+
 await main(HELP, { mode: { type: "string" } }, async ([which, ...extra], { mode }) => {
   if (!which || extra.length) throw new Error("say what to film, for example: pnpm record v0.5");
   const folder = which === "now" ? process.cwd() : checkoutVersion(which);
@@ -47,7 +56,7 @@ await main(HELP, { mode: { type: "string" } }, async ([which, ...extra], { mode 
   const raw = join(films, `raw-${which}-${process.pid}`);
   mkdirSync(raw, { recursive: true });
   const server = spawn(process.execPath, ["--import", "tsx", "src/main.ts"], {
-    cwd: join(folder, "apps/server"), env: { ...process.env, PORT: "0", SPOTIFY: "fake", TRACKLASH_TEST_CLOCK: "1" }, stdio: ["ignore", "pipe", "inherit"],
+    cwd: join(folder, "apps/server"), env: { ...process.env, PORT: String(await freePort()), SPOTIFY: "fake", TRACKLASH_TEST_CLOCK: "1" }, stdio: ["ignore", "pipe", "inherit"],
   });
   const browser = await chromium.launch();
   try {

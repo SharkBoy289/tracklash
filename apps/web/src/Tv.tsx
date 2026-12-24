@@ -1,6 +1,7 @@
 import type { Session } from "@tracklash/protocol";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
+import { Crowd, usePokes } from "./Crowd.tsx";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { errorText } from "./messages.ts";
 import { useSounds, wakeSounds } from "./sounds.ts";
@@ -26,6 +27,8 @@ export function Tv() {
     if (singing) return stopSong;
   }, [singing]);
   const effects = useSounds(view, endsAt);
+  const { play } = effects;
+  usePokes(socket, useCallback((seat) => (seat === "all" ? play("allin") : play("poke", seat)), [play]));
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState(location.origin);
   const [qr, setQr] = useState<string | null>(null);
@@ -73,6 +76,7 @@ export function Tv() {
     return (
       <>
         {connected ? <MusicBanner {...music} /> : <p className="banner">Reconnecting…</p>}
+        {view.phase === "listen" && <Crowd socket={socket} />}
         <TvGame view={view} endsAt={endsAt} />
       </>
     );

@@ -80,12 +80,39 @@ describe("a whole game over real sockets", () => {
     }
     const guesser = phones.find((p) => p.view!.you!.canGuess)!;
     expect(await guesser.emitWithAck("player:guess", { authorId: authors[0]!.view!.you!.id })).toEqual(done);
+    for (const p of phones) await p.emitWithAck("player:vote", { songs: [p.view!.you!.mySong === 0 ? 1 : 0] });
     await reach("reveal", all);
     expect(tv.view!.reveal!.author).toBeNull();
     await vi.waitFor(() => {
       if (tv.view!.reveal!.hidden) h.clock.advance(1000);
       expect(tv.view!.reveal!.author).toEqual({ name: authors[0]!.view!.you!.name, guessedBy: [guesser.view!.you!.name] });
     });
+  });
+
+  it("passes taps on to the TV only: pokes in the lobby, faces during a song, never too many", async () => {
+    const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
+    const seen: { kind: string; seat: number | null }[] = [];
+    let leaked = 0;
+    tv.on("reaction", (r) => void seen.push(r));
+    for (const p of phones) p.on("reaction", () => void leaked++);
+    phones[1]!.emit("player:react", { kind: "fire" });
+    phones[1]!.emit("player:react", { kind: "poke" });
+    await vi.waitFor(() => expect(seen).toEqual([{ kind: "poke", seat: 1 }]));
+    await phones[0]!.emitWithAck("player:start");
+    await reach("pick", [tv]);
+    for (const [i, p] of phones.entries()) await lockIn(p, `tune ${i}`);
+    await vi.waitFor(() => {
+      if (tv.view!.playing?.stage !== "clip") h.clock.advance(1000);
+      expect(tv.view!.playing?.stage).toBe("clip");
+    });
+    for (let i = 0; i < 30; i++) phones[2]!.emit("player:react", { kind: "laugh" });
+    phones[2]!.emit("player:react", { kind: "poke" });
+    phones[2]!.emit("player:react", "nonsense" as never);
+    await expect(phones[2]!.emitWithAck("player:pause")).resolves.toMatchObject({ ok: false });
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThan(1));
+    expect(seen.length).toBeLessThanOrEqual(6);
+    expect(seen.slice(1).every((r) => r.kind === "laugh" && r.seat === null)).toBe(true);
+    expect(leaked).toBe(0);
   });
 
   it("waits for the host when the speakers are broken, then carries on once they're fixed", async () => {

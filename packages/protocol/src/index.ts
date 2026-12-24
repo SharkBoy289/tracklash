@@ -19,6 +19,9 @@ export const pickRequest = z.object({ uri: z.string().min(1).max(300), /** Where
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
 export const guessRequest = z.object({ authorId: z.string().max(60) });
 export const kickRequest = z.object({ id: z.string().max(60) });
+/** Taps that only show up on the TV for a moment. "poke" is for the lobby, the rest are for songs. */
+export const REACTIONS = ["fire", "laugh", "shock", "poke"] as const;
+export const reactRequest = z.object({ kind: z.enum(REACTIONS) });
 export const writeRequest = z.object({ text: z.string().max(500) });
 
 export const MAX_NAME_LENGTH = 12;
@@ -78,6 +81,10 @@ export interface RoomView {
   songs: SongCard[] | null;
   reveal: { kind: RoundResult["kind"]; cards: RevealCard[]; hidden: number; author: { name: string; guessedBy: string[] } | null } | null;
   champions: string[] | null;
+  /** Every song of the game, once it is over. */
+  tonight: (SongCard & { uri: string; round: number; pickedBy: string; votes: number; points: number; failed: boolean })[] | null;
+  /** While the first song plays: how early the last player locked in. */
+  spareMs: number | null;
   /** Only sent to phones. */
   you: You | null;
 }
@@ -117,10 +124,20 @@ export interface ClientEvents {
   "player:vote": Request<typeof voteRequest, null>;
   "player:guess": Request<typeof guessRequest, null>;
   "player:write": Request<typeof writeRequest, null>;
+  /** No reply: a lost tap doesn't matter. */
+  "player:react": (req: z.input<typeof reactRequest>) => void;
+}
+
+export interface Reaction {
+  kind: (typeof REACTIONS)[number];
+  /** Which seat poked. Always null during songs, because those taps are anonymous. */
+  seat: number | null;
 }
 
 export interface ServerEvents {
   snapshot: (view: RoomView) => void;
+  /** Only sent to the TV. */
+  reaction: (reaction: Reaction) => void;
   /** Another tab or phone took over this seat. */
   replaced: () => void;
   /** The VIP took this phone out of the room. */

@@ -1,6 +1,6 @@
 import type { RoomView } from "@tracklash/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { soundFor, type Sound } from "./show.ts";
+import { CHAMPION_AT, soundFor, type Sound } from "./show.ts";
 
 /** Pausing Spotify takes a moment to reach the speaker. Stay quiet until the song is surely over (policy III.7). */
 const TAIL_MS = 3_000;
@@ -36,13 +36,14 @@ function note(freq: number, at: number, length: number, volume = 0.12, type: Osc
 export const pointsAt = (votes: number) => 0.3 + votes * 0.15 + 0.2;
 
 export const nameAt = (votes: number) => pointsAt(votes) + 0.35;
+export const OPENER_NAMES_AT = 1.3;
 export const takeoverAt = (votes: number) => pointsAt(votes) + 0.9;
 
 const LADDER = [0, 2, 4, 7, 9, 12, 14, 16];
 const thump = (at: number) => note(131, at, 0.18, 0.2, "sine");
 
 /** `n` is the number of votes on the card, of players done, or of seconds left. */
-const effects: Record<Sound | "tick", (n: number) => void> = {
+const effects: Record<Sound | "tick" | "poke", (n: number) => void> = {
   join: () => [NOTE.E4, NOTE.C5].forEach((f, i) => note(f, i * 0.08, 0.2)),
   lock: (done) => note(NOTE.C5 * 2 ** (LADDER[Math.max(0, done - 1) % 8]! / 12), 0, 0.2, 0.1),
   allin: () => [NOTE.C5, NOTE.E5, NOTE.G5].forEach((f) => note(f, 0, 0.4, 0.08)),
@@ -59,7 +60,13 @@ const effects: Record<Sound | "tick", (n: number) => void> = {
     [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f) => note(f, takeoverAt(votes), 0.9, 0.09, "sawtooth"));
     thump(nameAt(votes));
   },
-  win: () => [NOTE.C4, NOTE.E4, NOTE.G4, NOTE.C5, NOTE.G4, NOTE.C5].forEach((f, i) => note(f, i * 0.14, i === 5 ? 1.2 : 0.2, 0.12)),
+  // Two steps of the podium, a silence, then the champion.
+  win: () => {
+    [0.5, 1.3].forEach(thump);
+    [NOTE.C4, NOTE.E4, NOTE.G4, NOTE.C5, NOTE.G4, NOTE.C5].forEach((f, i) => note(f, CHAMPION_AT + i * 0.14, i === 5 ? 1.2 : 0.2, 0.12));
+  },
+  openers: () => [NOTE.G4, NOTE.E4, NOTE.C4].forEach((f, i) => note(f, 0.7 + i * 0.2, 0.18)),
+  poke: (seat) => note(NOTE.C5 * 2 ** (LADDER[seat % 8]! / 12), 0, 0.12, 0.05),
 };
 
 /** Plays the show's effects for the TV. Returns the on/off switch. */
@@ -68,7 +75,7 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
   const before = useRef<RoomView | null>(null);
   const live = useRef(on);
 
-  const play = useCallback((sound: Sound | "tick", n = 0) => {
+  const play = useCallback((sound: Sound | "tick" | "poke", n = 0) => {
     if (!live.current || context?.state !== "running" || performance.now() < quietUntil) return;
     effects[sound](n);
   }, []);
@@ -98,5 +105,5 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
     setOn(!on);
     wakeSounds();
   };
-  return { on, toggle };
+  return { on, toggle, play };
 }

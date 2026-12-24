@@ -11,7 +11,7 @@ const LONGEST = [0, 1, 2].map((i) => `WHENEVER GRANDMOTHER WINS ANOTHER ENORMOUS
 
 /** Every phase must fit its screen: no sideways scrolling on phones, nothing cut off on the TV. */
 async function look(info: TestInfo, name: string, tv: Page, phone: Page) {
-  await tv.waitForTimeout(name.includes("author") ? 4_200 : /reveal|longest|scores/.test(name) ? 2_600 : 900);
+  await tv.waitForTimeout(name.includes("author") ? 4_200 : name.includes("winner") ? 7_000 : /reveal|longest|scores/.test(name) ? 2_600 : 900);
   if (name.includes("scores")) await expect(tv.getByTestId("scores"), "looked too late").toBeVisible();
   await tv.screenshot({ path: info.outputPath(`${name}-tv.png`) });
   await phone.screenshot({ path: info.outputPath(`${name}-phone.png`) });
@@ -150,7 +150,10 @@ test("eight players with long names and titles still fit", async ({ browser, ser
     await expect(first).toHaveAttribute("aria-pressed", "true");
   }));
   await skip(tv, 1_000);
-  await skip(tv, 7 * 3_000);
+  // Six songs without a vote share the first card.
+  await look(info, "8-reveal-openers", tv, phones[0]!);
+  await skip(tv, 1_000);
+  await skip(tv, 3_000);
   await look(info, "8-reveal", tv, phones[0]!);
   await skip(tv, 2_400);
   await look(info, "8-scores", tv, phones[0]!);

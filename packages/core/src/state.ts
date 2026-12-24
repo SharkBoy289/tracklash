@@ -82,6 +82,16 @@ export interface RoundResult {
   guessedRight: string[];
 }
 
+/** One played song, remembered for the awards and the list of tonight's songs. */
+export interface Played {
+  round: number;
+  track: Track;
+  playerId: string;
+  votes: number;
+  points: number;
+  failed: boolean;
+}
+
 export interface Tally {
   score: number;
   finalPoints: number;
@@ -104,6 +114,9 @@ export interface Game {
   result: RoundResult | null;
   shown: number;
   tally: Record<string, Tally>;
+  played: Played[];
+  /** How much time was left when the last player locked in. Null if the clock ran out. */
+  spareMs: number | null;
 }
 
 export interface RoomState {

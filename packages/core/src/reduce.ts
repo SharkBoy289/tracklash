@@ -56,6 +56,7 @@ const TIMES = {
   vote: [20_000, 40_000],
   finalVote: [30_000, 60_000],
   reveal: [3_000, 6_000],
+  openingActs: [3_500, 7_000],
   lastReveal: [5_000, 10_000],
   scores: [5_000, 12_000],
 } as const;
@@ -109,7 +110,7 @@ function writtenRounds(s: RoomState, game: Game): Round[] {
 
 function enterRound(s: RoomState, now: number, round: number): RoomState {
   const promptId = s.game!.rounds[round]!.promptId;
-  const next = phase(s, now, "prompt", time(s, "prompt"), { round, picks: [], ballots: {}, guesses: {}, result: null, shown: 0 });
+  const next = phase(s, now, "prompt", time(s, "prompt"), { round, picks: [], ballots: {}, guesses: {}, result: null, shown: 0, spareMs: null });
   return { ...next, usedPrompts: [...s.usedPrompts, promptId] };
 }
 
@@ -119,8 +120,14 @@ const lastRevealMs = (s: RoomState) => time(s, "lastReveal") + (currentRound(s.g
 function enterReveal(s: RoomState, now: number): RoomState {
   const result = scoreRound(s);
   const tally = addToTally(s.game!.tally, result, currentRound(s.game!).final);
-  const next = phase(s, now, "reveal", null, { result, tally, shown: Math.min(1, result.entries.length) });
-  return { ...next, deadline: now + (result.entries.length > 1 ? time(s, "reveal") : lastRevealMs(s)) };
+  const { picks, round } = s.game!;
+  const played = result.entries.map((e) => ({ round: round + 1, track: picks[e.song]!.track, playerId: e.playerId, votes: e.votes.length, points: e.points, failed: picks[e.song]!.failed }));
+  // Songs without a single point share one card. One by one, that gets long and a little cruel.
+  const total = result.entries.length;
+  const silent = result.entries.filter((e) => e.points === 0).length;
+  const shown = Math.min(Math.max(1, silent), total);
+  const next = phase(s, now, "reveal", null, { result, tally, shown, played: [...s.game!.played, ...played] });
+  return { ...next, deadline: now + (shown === total ? lastRevealMs(s) : time(s, silent > 1 ? "openingActs" : "reveal")) };
 }
 
 const clipLength = (s: RoomState, song: number) =>
@@ -211,7 +218,8 @@ function waitMs(s: RoomState): number | null {
 function settle(s: RoomState, now: number): RoomState {
   if (s.deadline === null || !everyoneActed(s)) return s;
   const back = players(s).filter((m) => !m.removed && m.disconnectedAt !== null && !acted(s, m.id)).map((m) => m.disconnectedAt! + AWAY_MS);
-  return { ...s, deadline: Math.min(s.deadline, Math.max(now, ...back) + GRACE_MS) };
+  const spareMs = s.phase === "pick" && !back.length ? s.deadline - now : null;
+  return { ...s, deadline: Math.min(s.deadline, Math.max(now, ...back) + GRACE_MS), game: { ...s.game!, spareMs: s.game!.spareMs ?? spareMs } };
 }
 /** Somebody who still has something to do came back, so nobody rushes them. */
 function unhurry(s: RoomState, id: string): RoomState {
@@ -318,7 +326,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       const pool = event.pool.filter((p) => p.pack === state.settings.pack);
       const fresh: Game = {
         seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, ballots: {}, guesses: {},
-        result: null, shown: 0,
+        result: null, shown: 0, played: [], spareMs: null,
         tally: Object.fromEntries(players(state).map((p) => [p.id, { score: 0, finalPoints: 0, votes: 0, sweeps: 0 }])),
       };
       const started = { ...state, game: fresh };
