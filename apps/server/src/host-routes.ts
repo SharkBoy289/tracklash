@@ -64,16 +64,24 @@ export function hostRoutes(app: FastifyInstance, music: HostMusic, jukebox: Juke
     api.post("/devices", run(() => music.devices()));
     api.post("/output", run((req) => music.setOutput(outputBody.parse(req.body))));
     api.post("/disconnect", run(() => music.disconnect()));
+    let testEnds: NodeJS.Timeout | null = null;
+    const endTest = async () => {
+      if (!testEnds) return;
+      clearTimeout(testEnds);
+      testEnds = null;
+      // Once a game plays its own songs, it looks after them itself.
+      if (!jukebox.user?.inSong) await jukebox.pause();
+    };
     api.post("/test", run(async () => {
       if (jukebox.busy) throw new Error("A game is playing right now.");
       const [song] = await jukebox.search("Never Gonna Give You Up Rick Astley");
       if (!song) throw new Error("Spotify found no test song.");
       await jukebox.play(song.uri, 43_000);
-      setTimeout(() => {
-        // Once a game plays its own songs, it looks after them itself.
-        if (!jukebox.user?.inSong) jukebox.pause().catch((e) => complain("pause failed", e));
-      }, music.testClipMs);
-      return { title: song.title, artist: song.artist };
+      if (testEnds) clearTimeout(testEnds);
+      testEnds = setTimeout(() => void endTest().catch((e) => complain("pause failed", e)), music.testClipMs);
+      return { title: song.title, artist: song.artist, ms: music.testClipMs };
     }));
+    // Without a test running this does nothing, so it can't stop somebody's own music.
+    api.post("/test/stop", run(endTest));
   }, { prefix: "/api/host/spotify" });
 }

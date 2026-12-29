@@ -47,7 +47,7 @@ async function hostCookie(): Promise<string> {
   expect(reply.statusCode).toBe(200);
   return String(reply.headers["set-cookie"]).split(";")[0]!;
 }
-const HOST_ROUTES = [["GET", ""], ["GET", "/login"], ["GET", "/callback?code=a&state=b"], ["POST", "/client"], ["POST", "/token"], ["POST", "/devices"], ["POST", "/output"], ["POST", "/disconnect"], ["POST", "/test"]] as const;
+const HOST_ROUTES = [["GET", ""], ["GET", "/login"], ["GET", "/callback?code=a&state=b"], ["POST", "/client"], ["POST", "/token"], ["POST", "/devices"], ["POST", "/output"], ["POST", "/disconnect"], ["POST", "/test"], ["POST", "/test/stop"]] as const;
 
 describe("a stranger on the internet", () => {
   it("can't read or change anything about Spotify, from anywhere and with any header", async () => {

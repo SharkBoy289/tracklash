@@ -5,6 +5,12 @@ const base: HostMusicStatus = {
   mode: "fake", hasClientId: false, connected: false, reconnectBy: null, output: null, redirectUri: "http://127.0.0.1:8888/callback",
 };
 
+/** A real home: far more speakers than fit on the screen. */
+const MANY = [
+  { id: "a", name: "Living Room TV", type: "TV" }, { id: "b", name: "Kitchen speaker", type: "Speaker" }, { id: "c", name: "Xbox", type: "GameConsole" },
+  ...Array.from({ length: 15 }, (_, i) => ({ id: `s${i}`, name: i ? `Bedroom ${i} speaker` : "A speaker with a name that is much too long to fit on one line", type: i % 4 ? "Speaker" : "Computer" })),
+];
+
 /** The server's side is covered by host-music.test.ts. Here the browser gets canned answers, so no Spotify is involved. */
 test("the music panel walks the host through connecting, beside a full lobby", async ({ browser, serverUrl }, info) => {
   const { tv, code } = await openRoom(browser, serverUrl);
@@ -16,8 +22,8 @@ test("the music panel walks the host through connecting, beside a full lobby", a
     const path = new URL(r.request().url()).pathname.split("/spotify")[1]!;
     sent.push(`${path} ${r.request().postData() ?? ""}`);
     if (path === "/login") return r.fulfill({ contentType: "text/html", body: "spotify login" });
-    if (path === "/devices") return r.fulfill({ json: [{ id: "a", name: "Living Room TV" }, { id: "b", name: "Kitchen speaker" }] });
-    if (path === "/test") return r.fulfill({ json: { title: "Test Song" } });
+    if (path === "/devices") return r.fulfill({ json: MANY });
+    if (path === "/test") return r.fulfill({ json: { title: "Test Song", ms: 60_000 } });
     if (path === "/output") status = { ...status, output: JSON.parse(r.request().postData()!) };
     return r.fulfill({ json: { ok: true } });
   });
@@ -51,9 +57,21 @@ test("the music panel walks the host through connecting, beside a full lobby", a
   await expect(tv.getByTestId("room-code")).toHaveText(code);
   await tv.getByRole("button", { name: "Living Room TV" }).click();
   await expect(tv.getByText("Playing on Living Room TV.")).toBeVisible();
-  await tv.getByRole("button", { name: "Test the sound" }).click();
-  await expect(tv.getByText("Playing 8 seconds of Test Song.")).toBeVisible();
+  await expect(tv.getByRole("button", { name: "Living Room TV Connected" })).toHaveAttribute("aria-pressed", "true");
   await check("connected");
+  await tv.getByRole("button", { name: "Test the sound" }).click();
+  await expect(tv.getByText("Test Song")).toBeVisible();
+  await check("testing");
+  await tv.getByRole("button", { name: "Stop" }).click();
+  await expect(tv.getByRole("button", { name: "Test the sound" })).toBeEnabled();
+  expect(sent.at(-1)).toContain("/test/stop");
+  // Moving to another speaker mid-test stops the song on the old one first.
+  await tv.getByRole("button", { name: "Test the sound" }).click();
+  await tv.getByRole("button", { name: "Bedroom 14 speaker" }).click();
+  await expect(tv.getByText("Playing on Bedroom 14 speaker.")).toBeVisible();
+  expect(sent.slice(-2).map((x) => x.split(" ")[0])).toEqual(["/test/stop", "/output"]);
+  await tv.getByRole("button", { name: "Living Room TV" }).click();
+  await expect(tv.getByText("Playing on Living Room TV.")).toBeVisible();
   await tv.getByRole("button", { name: "Close" }).click();
   await expect(tv.getByRole("button", { name: "Playing on Living Room TV" })).toBeVisible();
   await tv.screenshot({ path: info.outputPath("9-ready-tv.png") });

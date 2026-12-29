@@ -266,6 +266,26 @@ describe("around the edges of a game", () => {
     await until("the pause", (v) => v.paused === "speaker");
   });
 
+  it("stops the test song on request, and a new test then plays its full time", async () => {
+    await post("/output", LIVING_ROOM);
+    expect((await post("/test")).status).toBe(200);
+    expect((await post("/test/stop")).status).toBe(200);
+    expect(spotify.state.playing).toBeNull();
+    await new Promise((r) => setTimeout(r, 200));
+    await post("/test");
+    // The first test would have ended by now.
+    await new Promise((r) => setTimeout(r, 200));
+    expect(spotify.state.playing).not.toBeNull();
+    await vi.waitFor(() => expect(spotify.state.playing).toBeNull(), { timeout: 2_000 });
+  });
+
+  it("leaves music alone that isn't a test", async () => {
+    await post("/output", LIVING_ROOM);
+    spotify.state.playing = "spotify:track:somebodys";
+    await post("/test/stop");
+    expect(spotify.state.playing).toBe("spotify:track:somebodys");
+  });
+
   it("stops the test song even when a game started meanwhile", async () => {
     await post("/output", LIVING_ROOM);
     expect((await post("/test")).status).toBe(200);
