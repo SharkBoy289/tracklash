@@ -53,12 +53,18 @@ test("effects play, but never during a song or right after one, and can be turne
   expect(notes.filter((n) => n.at >= 0 && n.at < 2_900)).toEqual([]);
 
   const second = await openRoom(browser, serverUrl);
-  await second.tv.getByRole("button", { name: "Effects on" }).click();
+  // Two switches that do exactly what they say. The lobby music belongs to the TV, the effects to the VIP's phone.
+  await second.tv.getByRole("button", { name: "Lobby music on" }).click();
+  await expect(second.tv.getByRole("button", { name: "Lobby music off" })).toBeVisible();
+  const vip = await join(browser, serverUrl, second.code, "Eve");
+  await vip.getByText("Advanced").click();
+  await vip.getByLabel("Sound effects").click();
+  await expect(second.tv.getByText("no sound effects")).toBeVisible();
   await second.tv.evaluate(() => {
     window.heard = [];
     OscillatorNode.prototype.start = () => void window.heard.push({ phase: "off", at: 0 });
   });
   await join(browser, serverUrl, second.code, "Dee");
-  await expect(second.tv.getByTestId("seat")).toHaveCount(1);
+  await expect(second.tv.getByTestId("seat")).toHaveCount(2);
   expect(await second.tv.evaluate(() => window.heard)).toEqual([]);
 });

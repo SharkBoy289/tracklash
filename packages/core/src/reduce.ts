@@ -53,28 +53,33 @@ const AUTHOR_MS = 2_000;
 const MIN_ROUNDS = 3;
 const MAX_LATE_MS = 10_000;
 
-const TIMES = {
-  write: [90_000, 150_000],
+/** Screens to read: normal, and slow. */
+const SCREENS = {
   prompt: [4_000, 8_000],
-  pick: [75_000, 120_000],
-  finalPick: [90_000, 135_000],
   card: [2_000, 5_000],
-  duelPick: [120_000, 180_000],
   duelCard: [5_000, 9_000],
-  duelVote: [12_000, 25_000],
-  suspects: [45_000, 75_000],
-  vote: [20_000, 40_000],
-  finalVote: [30_000, 60_000],
   reveal: [3_000, 6_000],
   openingActs: [3_500, 7_000],
   lastReveal: [5_000, 10_000],
   scores: [5_000, 12_000],
 } as const;
+/** Phases that wait for people, as a part of the time the VIP chose. */
+const WAITS = {
+  write: ["writeSeconds", 1],
+  pick: ["pickSeconds", 1],
+  finalPick: ["pickSeconds", 1.2],
+  duelPick: ["pickSeconds", 1.6],
+  vote: ["voteSeconds", 1],
+  finalVote: ["voteSeconds", 1.5],
+  duelVote: ["voteSeconds", 0.6],
+  suspects: ["voteSeconds", 2.25],
+} as const;
 
 export const LONGEST_CLIP_MS = 35_000;
-export function clipMs(playerCount: number, final: boolean, short = false): number {
-  if (short) return final ? 10_000 : 15_000;
-  if (final) return 15_000;
+/** `brief`: the final and duels, where songs come close together. */
+export function clipMs(playerCount: number, brief: boolean, seconds: number | null = null): number {
+  if (seconds !== null) return Math.round(brief ? (seconds * 2) / 3 : seconds) * 1_000;
+  if (brief) return 15_000;
   return playerCount <= 4 ? LONGEST_CLIP_MS : playerCount <= 6 ? 25_000 : 20_000;
 }
 
@@ -86,7 +91,11 @@ const phase = (s: RoomState, now: number, name: RoomState["phase"], ms: number |
   paused: null,
   game: s.game && { ...s.game, ...game },
 });
-const time = (s: RoomState, key: keyof typeof TIMES) => TIMES[key][s.settings.extendedTimers ? 1 : 0];
+function time(s: RoomState, key: keyof typeof SCREENS | keyof typeof WAITS): number {
+  if (key in SCREENS) return SCREENS[key as keyof typeof SCREENS][s.settings.slowScreens ? 1 : 0];
+  const [setting, part] = WAITS[key as keyof typeof WAITS];
+  return Math.round(s.settings[setting] * part * 1_000);
+}
 
 /** Unseen prompts first, never the same type twice running, at most one constraint a game. */
 function draw(pool: PoolPrompt[], count: number, used: string[], seed: number): PoolPrompt[] {
@@ -116,8 +125,12 @@ function clashRounds(s: RoomState, pool: PoolPrompt[], seed: number): Round[] {
   });
 }
 
+const normalRounds = (s: RoomState) => (s.settings.rounds !== null ? s.settings.rounds - 1 : players(s).length <= 5 ? 3 : 2);
+
 function classicRounds(s: RoomState, pool: PoolPrompt[], seed: number): Round[] {
-  const multipliers = players(s).length <= 5 ? [1, 2, 2] : [1, 2];
+  // The first half counts once, the rest double.
+  const count = normalRounds(s);
+  const multipliers = Array.from({ length: count }, (_, i) => (i < Math.max(1, Math.floor(count / 2)) ? 1 : 2));
   const normal = draw(pool.filter((p) => !p.final), multipliers.length, s.usedPrompts, seed);
   const last = draw(pool.filter((p) => p.final), 1, s.usedPrompts, seed + 1);
   const clash = s.settings.mode === "clash" ? clashRounds(s, pool, seed) : null;
@@ -175,7 +188,7 @@ function enterReveal(s: RoomState, now: number): RoomState {
 }
 
 const clipLength = (s: RoomState, song: number) =>
-  Math.min(duelNow(s.game!) ? (s.settings.shortClips ? 10_000 : 15_000) : clipMs(players(s).length, currentRound(s.game!).final, s.settings.shortClips), s.game!.picks[song]!.track.durationMs);
+  Math.min(clipMs(players(s).length, duelNow(s.game!) !== undefined || currentRound(s.game!).final, s.settings.clipSeconds), s.game!.picks[song]!.track.durationMs);
 
 function playSong(s: RoomState, song: number, elapsedMs: number): Effect {
   const { track, startMs } = s.game!.picks[song]!;
@@ -424,7 +437,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       // Guessing who picked a song is only fun when the song says something about them.
       const personal = inPack.filter((p) => p.type === "personal");
       const unseen = personal.filter((p) => !state.usedPrompts.includes(p.id));
-      const enough = unseen.some((p) => p.final) && unseen.filter((p) => !p.final).length >= MIN_ROUNDS;
+      const enough = unseen.some((p) => p.final) && unseen.filter((p) => !p.final).length >= Math.max(MIN_ROUNDS, normalRounds(state));
       const pool = state.settings.mode === "who" && enough ? personal : inPack;
       const fresh: Game = {
         seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1,

@@ -1,10 +1,9 @@
 import type { RoomView } from "@tracklash/protocol";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { CHAMPION_AT, chips, soundFor, type Sound } from "./show.ts";
 
 /** Pausing Spotify takes a moment to reach the speaker. Stay quiet until the song is surely over (policy III.7). */
 const TAIL_MS = 3_000;
-const KEY = "tracklash:effects";
 const NOTE = { C4: 262, E4: 330, G4: 392, C5: 523, E5: 659, G5: 784, C6: 1047 };
 
 let context: AudioContext | null = null;
@@ -72,11 +71,14 @@ const effects: Record<Sound | "tick" | "poke", (n: number) => void> = {
   poke: (seat) => note(NOTE.C5 * 2 ** (LADDER[seat % 8]! / 12), 0, 0.12, 0.05),
 };
 
-/** Plays the show's effects for the TV. Returns the on/off switch. */
+/** Plays the show's effects for the TV, unless the VIP turned them off. */
 export function useSounds(view: RoomView | null, endsAt: number | null) {
-  const [on, setOn] = useState(() => localStorage.getItem(KEY) !== "off");
   const before = useRef<RoomView | null>(null);
-  const live = useRef(on);
+  const live = useRef(true);
+  const on = view?.settings.effects ?? true;
+  useEffect(() => {
+    live.current = on;
+  }, [on]);
 
   const play = useCallback((sound: Sound | "tick" | "poke", n = 0) => {
     if (!live.current || context?.state !== "running" || performance.now() < quietUntil) return;
@@ -103,11 +105,5 @@ export function useSounds(view: RoomView | null, endsAt: number | null) {
     return () => timers.forEach(clearTimeout);
   }, [endsAt, phase, everyoneDone, play]);
 
-  const toggle = () => {
-    live.current = !on;
-    localStorage.setItem(KEY, on ? "off" : "on");
-    setOn(!on);
-    wakeSounds();
-  };
-  return { on, toggle, play };
+  return play;
 }

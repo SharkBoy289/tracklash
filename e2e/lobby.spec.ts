@@ -45,17 +45,23 @@ test("a full lobby fits on the TV, and the ninth phone is audience", async ({ br
   await last!.screenshot({ path: info.outputPath("phone.png") });
 });
 
-test("a room full of bots, and the bot buttons, fit on a small TV", async ({ browser, serverUrl }) => {
+test("a room full of bots, and the bot buttons, fit on a small TV", async ({ browser, serverUrl }, info) => {
   const { tv, code } = await openRoom(browser, serverUrl);
   await tv.setViewportSize({ width: 1280, height: 720 });
   await tv.getByRole("button", { name: "Fill the room with bots" }).click();
   await expect(tv.getByTestId("seat")).toHaveCount(8);
   await expect(tv.getByRole("button", { name: "+ Add a bot" })).toBeHidden();
-  await join(browser, serverUrl, code, "Maximilian 1");
-  await expect(tv.getByTestId("seat").filter({ hasText: "Maximilian 1" })).toBeVisible();
   await tv.getByRole("button", { name: "Remove Biscuit" }).click();
   await expect(tv.getByRole("button", { name: "+ Add a bot" })).toBeInViewport({ ratio: 1 });
   await expect(tv.locator(".options")).toBeInViewport({ ratio: 1 });
+  await tv.getByRole("button", { name: "+ Add a bot" }).click();
+  await expect(tv.getByTestId("seat")).toHaveCount(8);
+  const ana = await join(browser, serverUrl, code, "Ana");
+  await expect(tv.getByTestId("seat").filter({ hasText: "Ana" })).toBeVisible();
+  await expect(tv.getByRole("button", { name: /bot|Remove/ })).toHaveCount(0);
+  await ana.getByRole("button", { name: "Remove Moxie" }).click();
+  await expect(tv.getByTestId("seat")).toHaveCount(7);
+  await ana.screenshot({ path: info.outputPath("vip-bots.png"), fullPage: true });
 });
 
 test("clear messages for a wrong code and a taken name", async ({ browser, serverUrl }) => {
@@ -82,10 +88,18 @@ test("phones explain the game while people wait, in the mode the VIP chose", asy
   await expect(ana.getByRole("button", { name: "Everybody's in" })).toBeInViewport({ ratio: 1 });
   await ana.screenshot({ path: info.outputPath("11-vip-phone.png") });
   await bo.screenshot({ path: info.outputPath("11-waiting-phone.png") });
-  // The box ticks once the server has said yes, so click and wait instead of check().
-  await ana.getByLabel("Short song clips").click();
-  await expect(ana.getByLabel("Short song clips")).toBeChecked();
-  await expect(tv.getByText("short clips")).toBeVisible();
+  await ana.getByLabel("Song length").selectOption("15");
+  await ana.getByLabel("Time to pick").selectOption("120");
+  await expect(tv.getByText("15 s songs · 2 min to pick")).toBeVisible();
+  await ana.getByText("Advanced").click();
+  await ana.getByLabel("Rounds").selectOption("2");
+  await ana.getByLabel("Time to vote").selectOption("45");
+  await expect(tv.getByText("2 rounds")).toBeVisible();
+  await ana.screenshot({ path: info.outputPath("11-vip-advanced.png"), fullPage: true });
+  expect(await ana.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await ana.getByRole("button", { name: "Back to normal" }).click();
+  await expect(tv.getByText("2 rounds")).toBeHidden();
+  await expect(ana.getByLabel("Time to vote")).toHaveValue("20");
   await ana.getByLabel("Game").selectOption("player_prompts");
   await expect(bo.getByText("guess who wrote the prompt")).toBeVisible();
   await ana.getByRole("button", { name: "Everybody's in" }).click();

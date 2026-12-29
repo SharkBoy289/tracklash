@@ -1,5 +1,5 @@
 import { lineFor } from "@tracklash/content/lines";
-import type { RevealCard, RoomView } from "@tracklash/protocol";
+import { DEFAULT_SETTINGS, type RevealCard, type RoomView } from "@tracklash/protocol";
 
 /** Seconds into the winner screen when the champion lands. Phones keep the secret until then. */
 export const CHAMPION_AT = 3;
@@ -12,6 +12,23 @@ export const openers = ({ reveal, phase, settings }: RoomView) =>
   settings.mode !== "who" && phase === "reveal" && reveal && reveal.cards.length > 1 && reveal.cards.every((c) => c.points === 0) ? reveal.cards : null;
 
 export const MODE_NAMES = { classic: "Classic", player_prompts: "Your own prompts", who: "Who picked it?", clash: "Head to head" } as const;
+
+export function duration(seconds: number): string {
+  const min = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return [min && `${min} min`, rest && `${rest} s`].filter(Boolean).join(" ");
+}
+
+/** For the TV: only what the VIP changed. */
+export function timing(s: RoomView["settings"]): string {
+  const parts = [
+    s.clipSeconds !== null && `${s.clipSeconds} s songs`,
+    s.pickSeconds !== DEFAULT_SETTINGS.pickSeconds && `${duration(s.pickSeconds)} to pick`,
+    !s.effects && "no sound effects",
+    s.rounds !== null && (s.mode === "classic" || s.mode === "who") && `${s.rounds} rounds`,
+  ];
+  return parts.filter(Boolean).map((p) => ` · ${p}`).join("");
+}
 
 /** What a phone shows while people wait in the lobby. */
 export function rules({ mode }: RoomView["settings"]): string[] {

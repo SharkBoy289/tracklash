@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Pause, Phase, Role, RoomError, RoundResult, Settings } from "@tracklash/core";
 
+export { DEFAULT_SETTINGS } from "@tracklash/core";
 export const roomCode = z.string().trim().toUpperCase().regex(/^[A-Z]{4}$/);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
@@ -9,8 +10,13 @@ export const resumeRequest = z.object({ code: roomCode, token });
 export const settingsRequest = z.strictObject({
   mode: z.enum(["classic", "player_prompts", "who", "clash"]),
   pack: z.enum(["family", "spicy"]),
-  extendedTimers: z.boolean(),
-  shortClips: z.boolean(),
+  clipSeconds: z.int().min(10).max(60).nullable(),
+  pickSeconds: z.int().min(30).max(300),
+  voteSeconds: z.int().min(10).max(120),
+  writeSeconds: z.int().min(30).max(300),
+  rounds: z.int().min(2).max(8).nullable(),
+  slowScreens: z.boolean(),
+  effects: z.boolean(),
 }) satisfies z.ZodType<Settings>;
 /** Sent while connecting, so a returning screen has its seat before its first message. */
 export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });

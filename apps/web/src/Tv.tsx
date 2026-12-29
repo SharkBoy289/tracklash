@@ -6,7 +6,7 @@ import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { HostSignIn, useHostAccess } from "./HostSignIn.tsx";
 import { LoginWarning, needsHold, SoundHold, useSpeakerReport } from "./SoundHold.tsx";
 import { errorText } from "./messages.ts";
-import { MODE_NAMES } from "./show.ts";
+import { MODE_NAMES, timing } from "./show.ts";
 import { useSounds, wakeSounds } from "./sounds.ts";
 import { stopSong } from "./speaker.ts";
 import { TvGame } from "./TvGame.tsx";
@@ -36,9 +36,8 @@ export function Tv() {
   useEffect(() => {
     if (singing) return stopSong;
   }, [singing]);
-  const effects = useSounds(view, endsAt);
-  const { play } = effects;
-  useTunes(view, effects.on);
+  const play = useSounds(view, endsAt);
+  const lobbyMusic = useTunes(view);
   usePokes(socket, useCallback((seat) => (seat === "all" ? play("allin") : play("poke", seat)), [play]));
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState(location.origin);
@@ -129,7 +128,7 @@ export function Tv() {
             return p ? (
               <li key={p.id} className={`seat c${i} ${p.connected ? "" : "away"}`} data-testid="seat">
                 <span>{p.name}</span>
-                {p.bot && <button className="seat-remove" aria-label={`Remove ${p.name}`} title={`Remove ${p.name}`} onClick={() => bots(socket.timeout(5000).emitWithAck("bots:remove", { id: p.id }))}>×</button>}
+                {p.bot && !vip && <button className="seat-remove" aria-label={`Remove ${p.name}`} title={`Remove ${p.name}`} onClick={() => bots(socket.timeout(5000).emitWithAck("bots:remove", { id: p.id }))}>×</button>}
                 {(p.isVip || !p.connected) && <small>{p.connected ? "VIP" : "reconnecting…"}</small>}
               </li>
             ) : (
@@ -140,12 +139,13 @@ export function Tv() {
         <p className="big" data-testid="hint">
           {!vip ? "Join with your phone to be the host" : missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
-        {(free > 0 || error) && <div className="bot-row">
-          {free > 0 && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>}
-          {free > 1 && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
+        {/* Once there is a host, their phone is the remote. */}
+        {((free > 0 && !vip) || error) && <div className="bot-row">
+          {free > 0 && !vip && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>}
+          {free > 1 && !vip && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
           {error && <p role="alert" className="error">{error}</p>}
         </div>}
-        <div className="options"><p>{MODE_NAMES[view.settings.mode]}{view.settings.pack === "spicy" ? " · spicy" : " · family"}{view.settings.shortClips && " · short clips"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
+        <div className="options"><p>{MODE_NAMES[view.settings.mode]}{view.settings.pack === "spicy" ? " · spicy" : " · family"}{timing(view.settings)}</p><button className="music-button" onClick={lobbyMusic.toggle}>Lobby music {lobbyMusic.on ? "on" : "off"}</button><MusicButton {...music} /></div>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>
     </main>

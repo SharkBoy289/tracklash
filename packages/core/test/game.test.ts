@@ -74,14 +74,25 @@ describe("round structure", () => {
     expect(t.game.rounds.map((r) => r.promptId).filter((id) => first.includes(id))).toEqual([]);
   });
 
-  it("extended timers lengthen picking and voting", () => {
-    const wait = (extendedTimers: boolean, phase: "pick" | "vote") => {
-      const t = table(3, { extendedTimers });
+  it("gives people the time the VIP chose, and more in the final", () => {
+    const wait = (settings: Partial<Settings>, phase: "pick" | "vote") => {
+      const t = table(3, settings);
       if (phase === "vote") pickAll(t, ["p0", "p1", "p2"]);
       t.until(phase);
       return t.state.deadline! - t.now;
     };
-    for (const p of ["pick", "vote"] as const) expect(wait(true, p)).toBeGreaterThan(wait(false, p));
+    expect([wait({}, "pick"), wait({}, "vote")]).toEqual([75_000, 20_000]);
+    expect([wait({ pickSeconds: 120 }, "pick"), wait({ voteSeconds: 45 }, "vote")]).toEqual([120_000, 45_000]);
+    const last = table(3, { pickSeconds: 100, rounds: 2 });
+    while (!currentRound(last.game).final || last.state.phase !== "pick") last.clock();
+    expect(last.state.deadline! - last.now).toBe(120_000);
+  });
+
+  it("plays as many rounds as the VIP chose, and the last one is the final", () => {
+    const rounds = (n: number | null) => table(3, { rounds: n }).game.rounds.map((r) => (r.final ? "final" : r.multiplier));
+    expect(rounds(null)).toEqual([1, 2, 2, "final"]);
+    expect(rounds(2)).toEqual([1, "final"]);
+    expect(rounds(6)).toEqual([1, 1, 2, 2, 2, "final"]);
   });
 });
 
@@ -130,7 +141,7 @@ describe("picking", () => {
   });
 
   it("waits a minute for a player who left to find a song in the Spotify app", () => {
-    const t = table(3, { extendedTimers: true });
+    const t = table(3, { pickSeconds: 120 });
     t.until("pick");
     const full = t.state.deadline;
     t.send({ type: "disconnect", id: "p2" });
@@ -190,9 +201,9 @@ describe("listening", () => {
     t.send({ type: "play_failed", uri });
     expect(t.game.listen.song).toBe(1);
   });
-  it("plays 15 seconds of each song, 10 in the final, when the VIP wants short clips", () => {
-    const lengths = (shortClips: boolean) => {
-      const t = table(3, { shortClips });
+  it("plays each song for as long as the VIP chose, and two thirds of that in the final", () => {
+    const lengths = (clipSeconds: number | null) => {
+      const t = table(3, { clipSeconds });
       const seen = new Set<string>();
       while (t.state.phase !== "winner") {
         if (t.state.phase === "pick" && !t.game.picks.length) pickAll(t, ["p0", "p1", "p2"]);
@@ -201,8 +212,9 @@ describe("listening", () => {
       }
       return [...seen];
     };
-    expect(lengths(true)).toEqual(["normal 15", "final 10"]);
-    expect(lengths(false)).toEqual(["normal 35", "final 15"]);
+    expect(lengths(15)).toEqual(["normal 15", "final 10"]);
+    expect(lengths(60)).toEqual(["normal 60", "final 40"]);
+    expect(lengths(null)).toEqual(["normal 35", "final 15"]);
   });
   it("plays the whole clip even when Spotify starts it late", () => {
     const t = table(3);

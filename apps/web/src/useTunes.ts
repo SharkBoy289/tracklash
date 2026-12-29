@@ -1,5 +1,6 @@
 import type { RoomView } from "@tracklash/protocol";
 import { useEffect, useState } from "react";
+import { wakeSounds } from "./sounds.ts";
 import { startTheme, startTune, tuneFor } from "./tunes.ts";
 
 export interface GameConfig {
@@ -21,12 +22,23 @@ export function useDemo(): boolean {
   return demo;
 }
 
+const KEY = "tracklash:lobby-music";
+
 /** The lobby theme, and in the demo also the made-up songs. With real Spotify, only Spotify plays songs. */
-export function useTunes(view: RoomView | null, on: boolean) {
+export function useTunes(view: RoomView | null) {
+  const [on, setOn] = useState(() => localStorage.getItem(KEY) !== "off");
   const demo = useDemo();
   const lobby = view?.phase === "lobby";
   useEffect(() => (on && lobby ? startTheme() : undefined), [on, lobby]);
   const song = demo && view?.playing?.stage === "clip" && !view.paused ? `${view.playing.title} ${view.playing.artist}` : null;
-  // Not tied to the effects switch: without its songs the demo makes no sense.
+  // Not tied to the switch: without its songs the demo makes no sense.
   useEffect(() => (song ? startTune(tuneFor(song)) : undefined), [song]);
+  return {
+    on,
+    toggle: () => {
+      localStorage.setItem(KEY, on ? "off" : "on");
+      setOn(!on);
+      wakeSounds();
+    },
+  };
 }

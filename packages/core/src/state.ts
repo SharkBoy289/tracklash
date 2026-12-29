@@ -25,9 +25,23 @@ export interface Settings {
    */
   mode: "classic" | "player_prompts" | "who" | "clash";
   pack: Pack;
-  extendedTimers: boolean;
-  shortClips: boolean;
+  /** How long each song plays. Null: the game decides, shorter when more people play. The final and duels play two thirds of it. */
+  clipSeconds: number | null;
+  /** The other waits of the same kind (a final, a duel) stretch along with these. */
+  pickSeconds: number;
+  voteSeconds: number;
+  writeSeconds: number;
+  /** With the final. Null: the game decides. Only for the modes where the game writes the prompts for everybody. */
+  rounds: number | null;
+  /** More time to read what the TV shows. */
+  slowScreens: boolean;
+  /** Beeps, chimes and drumrolls on the TV. Never the songs, never the lobby music. */
+  effects: boolean;
 }
+
+export const DEFAULT_SETTINGS: Settings = {
+  mode: "classic", pack: "family", clipSeconds: null, pickSeconds: 75, voteSeconds: 20, writeSeconds: 90, rounds: null, slowScreens: false, effects: true,
+};
 
 export interface PoolPrompt {
   id: string;
@@ -183,7 +197,7 @@ export const initialRoom = (): RoomState => ({
   paused: null,
   members: [],
   vipId: null,
-  settings: { mode: "classic", pack: "family", extendedTimers: false, shortClips: false },
+  settings: DEFAULT_SETTINGS,
   game: null,
   usedPrompts: [],
 });

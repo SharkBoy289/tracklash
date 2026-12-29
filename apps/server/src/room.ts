@@ -103,7 +103,7 @@ export class Room {
 
   /** Visitors who only want a look shouldn't wait through half-minute songs. */
   shortClips(): void {
-    this.state = { ...this.state, settings: { ...this.state.settings, shortClips: true } };
+    this.state = { ...this.state, settings: { ...this.state.settings, clipSeconds: 15 } };
   }
 
   mayManageBots(id: string): boolean {

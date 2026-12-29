@@ -1,39 +1,16 @@
-import type { RoomView, Session } from "@tracklash/protocol";
+import type { Session } from "@tracklash/protocol";
 import { useState, type FormEvent } from "react";
 import { PokeButton } from "./Crowd.tsx";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
+import { VipSettings } from "./VipSettings.tsx";
 import { SharedSong } from "./SharedSong.tsx";
 import { rules } from "./show.ts";
 import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
 
 const linkCode = (new URLSearchParams(location.search).get("code") ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
-
-function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: RoomView["settings"]) => void }) {
-  const s = view.settings;
-  return (
-    <div className="settings">
-      <label>Game
-        <select value={s.mode} onChange={(e) => onChange({ ...s, mode: e.target.value as typeof s.mode })}>
-          <option value="classic">Classic: best song wins</option>
-          <option value="player_prompts">We write the prompts</option>
-          <option value="who">Who picked it?</option>
-          <option value="clash">Head to head</option>
-        </select>
-      </label>
-      <label>Prompts and songs
-        <select value={s.pack} onChange={(e) => onChange({ ...s, pack: e.target.value as "family" | "spicy" })}>
-          <option value="family">Family</option>
-          <option value="spicy">Spicy (18+)</option>
-        </select>
-      </label>
-      <label className="check"><input type="checkbox" checked={s.shortClips} onChange={(e) => onChange({ ...s, shortClips: e.target.checked })} /> Short song clips (15 seconds)</label>
-      <label className="check"><input type="checkbox" checked={s.extendedTimers} onChange={(e) => onChange({ ...s, extendedTimers: e.target.checked })} /> Longer timers</label>
-    </div>
-  );
-}
 
 export function Phone() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("player", linkCode);

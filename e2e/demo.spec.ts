@@ -51,7 +51,9 @@ for (const [name, viewport] of [["laptop", { width: 1440, height: 810 }], ["phon
     await phone.getByRole("button", { name: "+ Add a bot" }).click();
     await expect(tv.getByTestId("seat")).toHaveCount(5);
     await shot("2-lobby");
-    await tv.getByRole("button", { name: "Remove Pickle" }).click();
+    // The phone is the remote now, so the TV has no buttons for bots.
+    await expect(tv.getByRole("button", { name: /bot|Remove/ })).toHaveCount(0);
+    await phone.getByRole("button", { name: "Remove Pickle" }).click();
     await expect(tv.getByTestId("seat")).toHaveCount(4);
     await expect.poll(heard).toBeGreaterThan(0.05);
     console.log("theme", await heard());

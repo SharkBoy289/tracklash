@@ -272,3 +272,14 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .stage:has(.ballot li:nth-child(5)) .ballot { font-size: 0.9em; row-gap: 0.6em; }
 .game footer .chips:has(li:nth-child(6)) { font-size: 0.78em; }
 .votes:has(span:nth-child(6)) { font-size: 0.66em; }
+
+.settings .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.9rem; }
+.settings .pair select { min-width: 0; width: 100%; }
+.advanced summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
+.advanced summary::before { content: "▸"; margin-right: 0.6rem; } .advanced[open] summary::before { content: "▾"; }
+.advanced > div { display: grid; gap: 0.9rem; } .advanced .fine { font-size: 0.95rem; opacity: 0.75; } .advanced .quiet:disabled { opacity: 0.4; }
+
+.bots { display: grid; gap: 0.7rem; }
+.bots ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.bots li { display: flex; align-items: center; padding: 0 0 0 0.9rem; }
+.bots li button { width: 2.75rem; height: 2.75rem; border: 0; background: none; color: inherit; font: inherit; font-size: 1.4rem; font-weight: 900; line-height: 1; cursor: pointer; }
