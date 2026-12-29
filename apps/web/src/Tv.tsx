@@ -140,7 +140,7 @@ export function Tv() {
         <p className="big" data-testid="hint">
           {!vip ? "Join with your phone to be the host" : missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
-        <div className="options bots">
+        <div className="bot-row">
           <button className="music-button" disabled={!free} onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>
           {free > 1 && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
           {error && <p role="alert" className="error">{error}</p>}

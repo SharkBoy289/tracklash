@@ -36,7 +36,7 @@ body, h1, p, ul { margin: 0; padding: 0; }
 .seat-remove { position: absolute; top: 0.2em; right: 0.3em; width: 1.6em; height: 1.6em; border: 0; border-radius: 50%; background: #1b103322; color: inherit; font: inherit; font-weight: 900; line-height: 1; cursor: pointer; }
 .seat-remove:hover { background: var(--ink); color: var(--paper); }
 .bot-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.6rem; }
-.options.bots { justify-content: flex-start; }
+.bot-row { display: flex; flex-wrap: wrap; gap: 0.4em 1.2em; align-items: center; }
 .seat.empty { background: #ffffff0f; animation: none; }
 .seat.away { opacity: 0.5; }
 @keyframes slam { from { transform: scale(1.35) rotate(-3deg); opacity: 0; } }
