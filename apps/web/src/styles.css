@@ -264,3 +264,11 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .sound-settings button:disabled { cursor: default; } .music button.test-button:disabled { opacity: 0.45; }
 .sound-settings button:focus-visible { outline: 2px solid #7ab8ff; outline-offset: -2px; } .music button.test-button:focus-visible, .settings-head button:focus-visible { outline-offset: 2px; }
 .test-progress { position: absolute; inset: auto 0 0; height: 3px; background: #4cd07d; transform-origin: left; animation: drain linear reverse both; }
+
+/* A crowded vote: eight songs, eight names and a long prompt, also in the wider fonts of Windows and Linux. */
+.stage:has(.ballot li:nth-child(5)) { gap: 0.6em; }
+.stage:has(.ballot li:nth-child(5)) .headline { font-size: 2.1em; }
+.stage:has(.ballot li:nth-child(5)) .small-prompt { font-size: 1.1em; }
+.stage:has(.ballot li:nth-child(5)) .ballot { font-size: 0.9em; row-gap: 0.6em; }
+.game footer .chips:has(li:nth-child(6)) { font-size: 0.78em; }
+.votes:has(span:nth-child(6)) { font-size: 0.66em; }

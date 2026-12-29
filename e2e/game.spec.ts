@@ -129,6 +129,8 @@ test("friends write the prompts, then guess who wrote each one", async ({ browse
 test("eight players with long names and titles still fit", async ({ browser, serverUrl }, info) => {
   const { tv, code } = await openRoom(browser, serverUrl);
   await tv.setViewportSize({ width: 1280, height: 720 });
+  // Windows and Linux don't have Apple's rounded font. Verdana is about as wide as what they use instead.
+  await tv.addStyleTag({ content: ":root { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
   const phones = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((i) => join(browser, serverUrl, code, `Maximilian ${i}`)));
   const vip = (await Promise.all(phones.map(async (p) => ((await p.getByLabel("Game").count()) ? p : null)))).find(Boolean)!;
   await vip.getByRole("button", { name: "Everybody's in" }).click();
@@ -143,6 +145,7 @@ test("eight players with long names and titles still fit", async ({ browser, ser
   await skip(tv, 2_000);
   await look(info, "8-listen", tv, phones[0]!);
   await skip(tv, 8 * 22_000 - 2_000);
+  await tv.locator(".small-prompt").evaluate((el, text) => void (el.firstChild!.nodeValue = text), LONGEST[0]!);
   await look(info, "8-vote", tv, phones[0]!);
   await Promise.all(phones.map(async (p) => {
     const first = p.locator(".choices button:enabled").first();
