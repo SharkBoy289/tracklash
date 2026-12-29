@@ -33,6 +33,8 @@ export class FakeSpotify implements MusicProvider {
     }
   }
   async play(uri: string, positionMs: number): Promise<void> {
+    // A public demo runs for months.
+    if (this.calls.length > 1_000) this.calls.length = 0;
     this.calls.push(`play ${uri} @${positionMs}`);
   }
   async pause(): Promise<void> {

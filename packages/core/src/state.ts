@@ -45,6 +45,8 @@ export interface Member {
   disconnectedAt: number | null;
   /** The VIP removed them mid-game. They keep their score until it ends, but never get the seat back. */
   removed?: true;
+  /** Played by the server itself. Never the VIP. */
+  bot?: true;
 }
 
 /** One prompt that only two players answer. */

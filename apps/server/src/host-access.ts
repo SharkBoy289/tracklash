@@ -34,6 +34,8 @@ export interface HostAccessOptions {
   publicUrl?: string | null;
   passwordHash?: PasswordHash | null;
   behindFly?: boolean;
+  /** Everybody may open rooms. There is no Spotify account to protect. */
+  demo?: boolean;
   now?: () => number;
 }
 
@@ -73,7 +75,7 @@ export class HostAccess {
 
   /** At home anybody in the room may open one. On the internet that would let strangers use the server. */
   mayOpenRoom(req: Asker): boolean {
-    return !this.origin || (req.headers.origin === this.origin && this.session(req.headers) !== null);
+    return !this.origin || (req.headers.origin === this.origin && (this.options.demo === true || this.session(req.headers) !== null));
   }
 
   /** The id of the signed-in host's session, or null. */
@@ -89,7 +91,7 @@ export class HostAccess {
   }
 
   status(req: Asker): HostAccessStatus {
-    return { needed: this.origin !== null, ready: this.options.passwordHash != null, signedIn: this.session(req.headers) !== null, yourAddress: this.address(req) };
+    return { needed: this.origin !== null && !this.options.demo, ready: this.options.passwordHash != null, signedIn: this.session(req.headers) !== null, yourAddress: this.address(req) };
   }
 
   /** The cookie to set, or why not. */

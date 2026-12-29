@@ -23,7 +23,7 @@ corepack enable pnpm && pnpm install
 pnpm play     # TV: http://127.0.0.1:3100/tv, phones: scan the QR code on the same Wi-Fi
 ```
 
-Playing alone? Join with your phone first, then add fake friends: `pnpm bots CODE 3`.
+Playing alone? Click **+ Add a bot** on the TV page. Or try everything on one screen, without Spotify: `DEMO=1 PORT=3500 pnpm play`, then open http://127.0.0.1:3500/demo.
 
 `pnpm dev` runs with live reload, `pnpm verify` runs lint, types and tests, and `pnpm e2e` plays the game in real browsers. Tests always use fake music.
 

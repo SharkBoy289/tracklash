@@ -11,7 +11,7 @@ describe("settings", () => {
     for (const name of ["PUBLIC_URL", "HOST_PASSWORD_HASH", "SPOTIFY_TOKEN_KEY"]) expect(() => readConfig({ ...ready, [name]: "" }), name).toThrow(name);
     expect(readConfig({ NODE_ENV: "production", SPOTIFY: "fake" })).toMatchObject({ fake: true, publicUrl: null });
   });
-  it("needs nothing at home", () => expect(readConfig({})).toEqual({ fake: false, port: 3100, publicUrl: null, passwordHash: null, behindFly: false }));
+  it("needs nothing at home", () => expect(readConfig({})).toEqual({ fake: false, demo: false, port: 3100, publicUrl: null, passwordHash: null, behindFly: false }));
   it("is always public on Fly, even if the address was forgotten", () =>
     expect(readConfig({ FLY_APP_NAME: "my-game", SPOTIFY: "fake" })).toMatchObject({ publicUrl: "https://my-game.fly.dev", behindFly: true }));
   it.each(["http://game.example.com", "game.example.com", "https://game.example.com/tv", "https://u:p@game.example.com"])("refuses %s as the address", (url) =>

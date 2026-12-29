@@ -20,6 +20,9 @@ export const suspectRequest = z.object({ song: z.int().min(0).max(50), playerId:
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
 export const guessRequest = z.object({ authorId: z.string().max(60) });
 export const kickRequest = z.object({ id: z.string().max(60) });
+/** The TV or the VIP fills empty seats with computer players. */
+export const addBotsRequest = z.object({ count: z.int().min(1).max(8) });
+export const removeBotRequest = z.object({ id: z.string().max(60) });
 /** Taps that only show up on the TV for a moment. "poke" is for the lobby, the rest are for songs. */
 export const REACTIONS = ["fire", "laugh", "shock", "poke"] as const;
 export const reactRequest = z.object({ kind: z.enum(REACTIONS) });
@@ -74,7 +77,7 @@ export interface RoomView {
   /** The sound returned, and the show goes on by itself in a moment. */
   soundBack: boolean;
   settings: Settings;
-  players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; done: boolean; score: number | null }[];
+  players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; bot: boolean; done: boolean; score: number | null }[];
   audienceCount: number;
   minPlayers: number;
   maxPlayers: number;
@@ -133,6 +136,8 @@ export interface ClientEvents {
   "player:pause": (ack: Ack<null>) => void;
   "player:resume_show": (ack: Ack<null>) => void;
   "player:kick": Request<typeof kickRequest, null>;
+  "bots:add": Request<typeof addBotsRequest, null>;
+  "bots:remove": Request<typeof removeBotRequest, null>;
   "player:settings": Request<typeof settingsRequest, null>;
   "player:search": Request<typeof searchRequest, SearchHit[]>;
   "player:pick": Request<typeof pickRequest, null>;

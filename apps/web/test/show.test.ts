@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { awards, steps } from "../src/Podium.tsx";
 import { captionFor, openers, rules, soundFor } from "../src/show.ts";
 
-const player = (id: string, done = false): RoomView["players"][number] => ({ id, name: id, isVip: false, connected: true, removed: false, done, score: null });
+const player = (id: string, done = false): RoomView["players"][number] => ({ id, name: id, isVip: false, connected: true, removed: false, bot: false, done, score: null });
 const view = (over: Partial<RoomView>): RoomView => ({
   code: "ABCD", phase: "lobby", endsInMs: null, phaseMs: null, paused: null, soundBack: false, settings: { mode: "classic", pack: "family", extendedTimers: false, shortClips: false },
   players: [player("a")], audienceCount: 0, minPlayers: 3, maxPlayers: 8, canStart: false,

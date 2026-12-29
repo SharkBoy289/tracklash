@@ -14,6 +14,9 @@ let quietUntil = 0;
 export function hush(ms: number) {
   quietUntil = Math.max(quietUntil, performance.now() + ms);
 }
+export const isHushed = () => performance.now() < quietUntil;
+/** Null until the browser allows sound. */
+export const audio = () => (context?.state === "running" ? context : null);
 /** Browsers only allow sound after a click, so call this from one. */
 export function wakeSounds() {
   context ??= new AudioContext();

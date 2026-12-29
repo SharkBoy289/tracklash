@@ -1,4 +1,4 @@
-import type { Session } from "@tracklash/protocol";
+import type { Reply, Session } from "@tracklash/protocol";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { Crowd, usePokes } from "./Crowd.tsx";
@@ -12,10 +12,15 @@ import { stopSong } from "./speaker.ts";
 import { TvGame } from "./TvGame.tsx";
 import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
+import { gameConfig, useTunes } from "./useTunes.ts";
+
+/** Inside the demo page, which has the start button and wants to know the room code. */
+const inDemo = window.parent !== window && new URLSearchParams(location.search).has("demo");
+const tellDemo = (message: object) => window.parent.postMessage(message, location.origin);
 
 /** Phones can't open 127.0.0.1, so on a laptop we point them at its Wi-Fi address. */
 async function joinOrigin(): Promise<string> {
-  const { publicUrl, lanAddress } = await (await fetch("/api/config")).json();
+  const { publicUrl, lanAddress } = await gameConfig();
   if (publicUrl) return publicUrl.replace(/\/$/, "");
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   return loopback && lanAddress ? `${location.protocol}//${lanAddress}:${location.port}` : location.origin;
@@ -33,6 +38,7 @@ export function Tv() {
   }, [singing]);
   const effects = useSounds(view, endsAt);
   const { play } = effects;
+  useTunes(view, effects.on);
   usePokes(socket, useCallback((seat) => (seat === "all" ? play("allin") : play("poke", seat)), [play]));
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState(location.origin);
@@ -51,6 +57,18 @@ export function Tv() {
   }, [socket, remember]);
 
   const code = view?.code;
+  useEffect(() => {
+    if (!inDemo || !connected) return;
+    window.tracklashOpenRoom = () => void create();
+    tellDemo({ type: "tracklash:ready" });
+  }, [connected, create]);
+  useEffect(() => {
+    if (inDemo && code) tellDemo({ type: "tracklash:code", code });
+  }, [code]);
+  const bots = async (request: Promise<Reply<null>>) => {
+    const reply = await ask(request);
+    setError(reply.ok ? null : errorText[reply.error]);
+  };
   useEffect(() => {
     if (!code) return;
     void QRCode.toString(`${origin}/?code=${code}`, { type: "svg", margin: 1 }).then(setQr);
@@ -93,6 +111,7 @@ export function Tv() {
   }
 
   const vip = view.players.find((p) => p.isVip);
+  const free = view.maxPlayers - view.players.length;
   const missing = view.minPlayers - view.players.filter((p) => p.connected).length;
   return (
     <main className="tv lobby">
@@ -110,6 +129,7 @@ export function Tv() {
             return p ? (
               <li key={p.id} className={`seat c${i} ${p.connected ? "" : "away"}`} data-testid="seat">
                 <span>{p.name}</span>
+                {p.bot && <button className="seat-remove" aria-label={`Remove ${p.name}`} title={`Remove ${p.name}`} onClick={() => bots(socket.timeout(5000).emitWithAck("bots:remove", { id: p.id }))}>×</button>}
                 {(p.isVip || !p.connected) && <small>{p.connected ? "VIP" : "reconnecting…"}</small>}
               </li>
             ) : (
@@ -118,8 +138,13 @@ export function Tv() {
           })}
         </ul>
         <p className="big" data-testid="hint">
-          {missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
+          {!vip ? "Join with your phone to be the host" : missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
+        <div className="options bots">
+          <button className="music-button" disabled={!free} onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>
+          {free > 1 && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
+          {error && <p role="alert" className="error">{error}</p>}
+        </div>
         <div className="options"><p>{MODE_NAMES[view.settings.mode]}{view.settings.pack === "spicy" ? " · spicy" : " · family"}{view.settings.shortClips && " · short clips"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>

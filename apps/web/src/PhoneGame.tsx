@@ -11,6 +11,7 @@ import { Suspects } from "./Modes.tsx";
 import { Preview, StartSlider } from "./Preview.tsx";
 import { forgetShare, sharedLink } from "./share.ts";
 import { pausedText, soundPaused } from "./recovery.ts";
+import { useDemo } from "./useTunes.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
 export type Run = (request: Promise<unknown>) => Promise<boolean>;
@@ -58,6 +59,7 @@ function useDraft(key: string) {
 }
 
 function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Run; draftKey: string; duel?: number }) {
+  const demo = useDemo();
   const [query, setQuery] = useState(() => sharedLink() ?? "");
   useEffect(forgetShare, []);
   const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
@@ -119,9 +121,9 @@ function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Ru
   const shown = typed.length >= 2 && result?.query === typed ? result : null;
   return (
     <div className="search">
-      <input type="search" aria-label="Search for a song" placeholder="Song, artist or link" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
-      {canPaste && !typed && <button className="quiet" onClick={() => navigator.clipboard.readText().then(setQuery, () => {})}>Paste a Spotify link</button>}
-      {!typed && <p>Got the song open in Spotify? Tap Share, then Copy link, and paste it here.</p>}
+      <input type="search" aria-label="Search for a song" placeholder={demo ? "Type any song title" : "Song, artist or link"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
+      {canPaste && !typed && !demo && <button className="quiet" onClick={() => navigator.clipboard.readText().then(setQuery, () => {})}>Paste a Spotify link</button>}
+      {!typed && <p>{demo ? "Make one up! The demo invents the song, and a tune to go with it." : "Got the song open in Spotify? Tap Share, then Copy link, and paste it here."}</p>}
       {shown?.problem && <p role="alert" className="error">{shown.problem}</p>}
       {typed.length >= 2 && !shown && <p>{isLink(typed) ? "Opening the link…" : "Searching…"}</p>}
       {shown?.hits.length === 0 && !shown.problem && <p>No songs found. Try fewer words.</p>}

@@ -1,5 +1,28 @@
 # Putting the game online
 
+There are two ways, and they can live side by side:
+
+| | Demo | The real game |
+|---|---|---|
+| For | A portfolio, or anybody curious | Your own parties |
+| Who can open a room | Everybody | Only you, with a password |
+| Songs | Made up, played by the page itself | Your Spotify Premium |
+| Settings | `fly.demo.toml` | `fly.toml` |
+| Asleep when unused | Yes, wakes in a few seconds | No |
+
+## The demo
+
+It holds no secrets and saves nothing. Sign up at https://fly.io (add a card, or it stops when the free trial ends), run `fly auth login`, and then:
+
+```bash
+fly apps create tracklash-demo
+fly deploy --config fly.demo.toml --ha=false
+```
+
+If the name is taken, choose another and put it in `fly.demo.toml`. The address is `https://tracklash-demo.fly.dev`.
+
+# The real game, with Spotify
+
 Only you can do these steps: they need your accounts, your card and your passwords. Nothing here has been done yet. At home, `pnpm play` works as before without any of it.
 
 **Estimated cost:** about $4 a month. Fly.io's price page listed $3.69 for the machine and $0.15 for 1 GB of storage in the cheapest regions on 2026-12-24; other regions cost more. It also listed $5 of free use a month once you add a card, which would cover it. Check https://docs.fly.io/about/pricing yourself first. A domain is extra, often $10 to $20 a year (a guess), and optional: `https://YOUR-APP.fly.dev` is free.

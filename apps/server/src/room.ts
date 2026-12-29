@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { initialRoom, nextDeadline, players, wake, reduce, type RoomError, type RoomEvent, type RoomState, type SoundTrouble } from "@tracklash/core";
+import { initialRoom, nextDeadline, players, wake, reduce, type RoomError, type RoomEvent, type RoomState, type SoundTrouble, type Track } from "@tracklash/core";
 import { MAX_NAME_LENGTH, type Reaction, type RoomView, type Session } from "@tracklash/protocol";
+import { BOT_NAMES, stepOf, takeTurn, thinkingMs, type Moves } from "./bot-brain.ts";
 import type { Clock } from "./clock.ts";
 import type { Jukebox } from "./jukebox.ts";
 import { complain } from "./log.ts";
@@ -32,6 +33,8 @@ const hash = (token: string) => createHash("sha256").update(token).digest();
 export class Room {
   private state: RoomState = initialRoom();
   private connections = new Map<string, Connection>();
+  /** Seats played by the server, each with a way to cancel what it was about to do. */
+  private bots = new Map<string, () => void>();
   /** Only hashes are kept. Tokens last as long as the seat, so a lost reply can't lock a phone out. */
   private tokens = new Map<string, Buffer>();
   private cancelTimer: (() => void) | null = null;
@@ -56,6 +59,7 @@ export class Room {
     this.state = state;
     this.tokens = new Map(saved.seats.map(([id, h]) => [id, Buffer.from(h, "hex")]));
     this.schedule();
+    for (const m of state.members) if (m.bot && !m.removed) this.seatBot(m.id);
   }
   /** True while a song is, or should be, coming out of the speakers. */
   get inSong(): boolean {
@@ -97,6 +101,55 @@ export class Room {
     return error;
   }
 
+  /** Visitors who only want a look shouldn't wait through half-minute songs. */
+  shortClips(): void {
+    this.state = { ...this.state, settings: { ...this.state.settings, shortClips: true } };
+  }
+
+  mayManageBots(id: string): boolean {
+    return id === TV || id === this.state.vipId;
+  }
+  addBots(count: number): RoomError | undefined {
+    for (let i = 0; i < count; i++) {
+      const taken = new Set(this.state.members.map((m) => m.name.toLocaleLowerCase()));
+      const name = BOT_NAMES.find((n) => !taken.has(n.toLocaleLowerCase())) ?? `Bot ${this.state.members.length + 1}`;
+      const id = randomUUID();
+      const error = this.apply({ type: "join", id, name, bot: true });
+      if (error) return i ? undefined : error;
+      this.seatBot(id);
+    }
+    return undefined;
+  }
+  /** Bots see exactly what a phone in their seat would see. */
+  private seatBot(id: string): void {
+    let last = "";
+    const act = async (event: RoomEvent) => this.act(event);
+    const moves: Moves<Track> = {
+      write: (text) => act({ type: "write", id, text }),
+      search: async (query) => (await this.jukebox.search(query)).filter((t) => !t.explicit || this.allowsExplicit),
+      pick: (track, duel) => act({ type: "pick", id, track, duel }),
+      vote: (songs) => act({ type: "vote", id, songs }),
+      suspect: (song, playerId) => act({ type: "suspect", id, song, playerId }),
+      guess: (authorId) => act({ type: "guess", id, authorId }),
+    };
+    const stop = () => {
+      this.bots.get(id)?.();
+      this.bots.delete(id);
+    };
+    this.bots.set(id, () => {});
+    this.apply({ type: "reconnect", id });
+    this.attach(id, {
+      snapshot: (view) => {
+        const step = stepOf(view);
+        if (step === last || !this.bots.has(id)) return;
+        last = step;
+        this.bots.get(id)!();
+        this.bots.set(id, this.clock.after(thinkingMs(), () => void takeTurn(view, moves).catch((e) => complain("a bot got stuck", e))));
+      },
+      replaced: stop, removed: stop, ended: stop,
+    });
+  }
+
   /** Passes a tap on to the TV. It is no part of the game, so nothing is saved and nobody else hears about it. */
   react(id: string, kind: Reaction["kind"]): void {
     const poke = kind === "poke";
@@ -129,7 +182,7 @@ export class Room {
   drop(id: string, connection: Connection): void {
     if (this.connections.get(id) !== connection) return;
     this.connections.delete(id);
-    if (this.connections.size === 0) this.emptySince = this.clock.now();
+    if (this.connections.size === this.bots.size) this.emptySince = this.clock.now();
     if (id !== TV) this.apply({ type: "disconnect", id });
     this.broadcast();
   }
@@ -138,6 +191,8 @@ export class Room {
   close(willReturn = false): void {
     this.closed = true;
     this.cancelTimer?.();
+    for (const cancel of this.bots.values()) cancel();
+    this.bots.clear();
     if (!willReturn) for (const c of this.connections.values()) c.ended();
     this.connections.clear();
   }
@@ -151,7 +206,8 @@ export class Room {
 
   private attach(id: string, connection: Connection): void {
     this.connections.set(id, connection);
-    this.emptySince = null;
+    // A room with only bots in it is an empty room.
+    if (!this.bots.has(id)) this.emptySince = null;
     this.broadcast();
   }
 

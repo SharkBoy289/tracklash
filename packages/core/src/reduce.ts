@@ -7,7 +7,9 @@ import {
 } from "./state.ts";
 
 export type RoomEvent =
-  | { type: "join"; id: string; name: string }
+  | { type: "join"; id: string; name: string; bot?: true }
+  /** The TV or the VIP takes a bot out. The shell checks who asked. */
+  | { type: "remove_bot"; id: string }
   | { type: "disconnect"; id: string }
   | { type: "reconnect"; id: string }
   | { type: "settings"; id: string; settings: Settings }
@@ -303,7 +305,7 @@ function unhurry(s: RoomState, id: string): RoomState {
 
 const inGame = (s: RoomState) => s.phase !== "lobby";
 const awayFor = (m: Member, now: number, ms: number) => m.disconnectedAt !== null && now - m.disconnectedAt >= ms;
-const heirTo = (s: RoomState, members: Member[]) => connectedPlayers({ ...s, members }).find((m) => m.id !== s.vipId);
+const heirTo = (s: RoomState, members: Member[]) => connectedPlayers({ ...s, members }).find((m) => m.id !== s.vipId && !m.bot);
 
 /** When the shell must send the next `tick`, or null if nothing is pending. */
 export function nextDeadline(s: RoomState): number | null {
@@ -324,7 +326,7 @@ function tick(s: RoomState, now: number): Result {
   const members = s.members.filter((m) => !gone.includes(m));
   const vip = s.members.find((m) => m.id === s.vipId);
   if (vip && awayFor(vip, now, SEAT_HOLD_MS)) {
-    const heir = heirTo(s, members) ?? (gone.includes(vip) ? members.find((m) => m.role === "player") : vip);
+    const heir = heirTo(s, members) ?? (gone.includes(vip) ? members.find((m) => m.role === "player" && !m.bot) : vip);
     state = { ...s, vipId: heir?.id ?? null };
   }
   if (gone.length) {
@@ -351,6 +353,17 @@ function backToLobby(s: RoomState, now: number): RoomState {
   return { ...s, phase: "lobby", phaseStartedAt: now, deadline: null, paused: null, game: null, members };
 }
 
+function takeOut(s: RoomState, target: Member, now: number): Result {
+  const effects: Effect[] = [{ type: "member_removed", id: target.id }];
+  // Mid-game their song and votes still count, so nobody else's round changes under them.
+  if (inGame(s) && target.role === "player") {
+    const members = s.members.map((m) => (m === target ? { ...m, disconnectedAt: m.disconnectedAt ?? now, removed: true as const } : m));
+    return { state: settle({ ...s, members }, now), effects };
+  }
+  const ballots = Object.fromEntries(Object.entries(s.game?.ballots ?? {}).filter(([id]) => id !== target.id));
+  return { state: { ...s, members: s.members.filter((m) => m !== target), game: s.game && { ...s.game, ballots } }, effects };
+}
+
 /** All game rules live here. Pure: no clock, no randomness, no I/O. */
 export function reduce(state: RoomState, event: RoomEvent, now: number): Result {
   const fail = (error: RoomError): Result => ({ state, effects: [], error });
@@ -363,10 +376,15 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     if (!event.name) return fail("name_required");
     const wanted = event.name.toLocaleLowerCase();
     if (state.members.some((m) => m.name.toLocaleLowerCase() === wanted)) return fail("name_taken");
-    const seated = state.phase === "lobby" && players(state).length < MAX_PLAYERS;
+    const full = players(state).length >= MAX_PLAYERS;
+    if (event.bot && (state.phase !== "lobby" || full)) return fail(full ? "room_full" : "wrong_phase");
+    // A person always gets a bot's seat.
+    const giveWay = state.phase === "lobby" && full ? players(state).findLast((m) => m.bot) : undefined;
+    const seated = state.phase === "lobby" && (!full || giveWay !== undefined);
     if (!seated && audience(state).length >= MAX_AUDIENCE) return fail("room_full");
-    const joined: Member = { id: event.id, name: event.name, role: seated ? "player" : "audience", disconnectedAt: null };
-    return ok({ ...state, members: [...state.members, joined], vipId: state.vipId ?? (seated ? event.id : null) });
+    const joined: Member = { id: event.id, name: event.name, role: seated ? "player" : "audience", disconnectedAt: null, ...(event.bot && { bot: true }) };
+    const members = giveWay ? state.members.map((m) => (m === giveWay ? joined : m)) : [...state.members, joined];
+    return ok({ ...state, members, vipId: state.vipId ?? (seated && !event.bot ? event.id : null) }, giveWay ? [{ type: "member_removed", id: giveWay.id }] : []);
   }
   if (event.type === "tick") return tick(state, now);
   if (event.type === "sound_lost") return loseSound(state, event.why, now);
@@ -485,14 +503,9 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (!isVip) return fail("not_vip");
       const target = state.members.find((m) => m.id === event.targetId);
       if (!target || target === member || target.removed) return fail("not_found");
-      const effects: Effect[] = [{ type: "member_removed", id: target.id }];
-      // Mid-game their song and votes still count, so nobody else's round changes under them.
-      if (inGame(state) && target.role === "player") {
-        const members = state.members.map((m) => (m === target ? { ...m, disconnectedAt: m.disconnectedAt ?? now, removed: true as const } : m));
-        return ok(settle({ ...state, members }, now), effects);
-      }
-      const ballots = Object.fromEntries(Object.entries(game?.ballots ?? {}).filter(([id]) => id !== target.id));
-      return ok({ ...state, members: state.members.filter((m) => m !== target), game: game && { ...game, ballots } }, effects);
+      return takeOut(state, target, now);
     }
+    case "remove_bot":
+      return member.bot && !member.removed ? takeOut(state, member, now) : fail("not_found");
   }
 }

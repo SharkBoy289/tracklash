@@ -7,6 +7,8 @@ export interface Config {
   publicUrl: string | null;
   passwordHash: PasswordHash | null;
   behindFly: boolean;
+  /** Everybody may open a room and play against bots. Never touches Spotify. */
+  demo: boolean;
 }
 
 const HOME = /^(127\.0\.0\.1|localhost|\[::1\])$/;
@@ -21,7 +23,8 @@ function publicOrigin(text: string): string {
 
 /** Reads the settings, and refuses to start with real Spotify on the internet until everything that protects it is there. */
 export function readConfig(env: NodeJS.ProcessEnv): Config {
-  const fake = env.SPOTIFY === "fake";
+  const demo = env.DEMO === "1";
+  const fake = demo || env.SPOTIFY === "fake";
   const address = env.PUBLIC_URL || (env.FLY_APP_NAME ? `https://${env.FLY_APP_NAME}.fly.dev` : "");
   if (!fake && env.NODE_ENV === "production") {
     const missing = [["PUBLIC_URL", address], ["HOST_PASSWORD_HASH", env.HOST_PASSWORD_HASH], ["SPOTIFY_TOKEN_KEY", env.SPOTIFY_TOKEN_KEY]].filter(([, v]) => !v).map(([name]) => name);
@@ -33,5 +36,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     publicUrl: address ? publicOrigin(address) : null,
     passwordHash: env.HOST_PASSWORD_HASH ? parsePasswordHash(env.HOST_PASSWORD_HASH) : null,
     behindFly: Boolean(env.FLY_APP_NAME),
+    demo,
   };
 }

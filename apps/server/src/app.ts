@@ -3,7 +3,7 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { clipStartMs, LONGEST_CLIP_MS, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
 import {
-  guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
+  addBotsRequest, guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -37,9 +37,13 @@ export interface AppOptions {
   passwordHash?: PasswordHash | null;
   /** Running on Fly.io, whose proxy says who is really asking. */
   behindFly?: boolean;
+  /** A public try-out: every room starts with bots, and songs are made up. */
+  demo?: boolean;
   /** Where open rooms are kept so a restart doesn't end them. Omitted: rooms live in memory only. */
   savePath?: string;
 }
+
+const DEMO_BOTS = 3;
 
 /** The address phones on the same Wi-Fi can reach. Skips VPN-style ranges. */
 export function lanAddress(cards = networkInterfaces()): string | null {
@@ -57,6 +61,7 @@ export function lanAddress(cards = networkInterfaces()): string | null {
 export async function createApp(options: AppOptions) {
   const clock = options.clock ?? realClock;
   const rng = options.rng ?? seededRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
+  if (options.demo && options.music.name !== "fake") throw new Error("The demo is open to everybody, so it can't use a real Spotify account.");
   const jukebox = new Jukebox(options.music, () => clock.now());
   const access = new HostAccess({ ...options, now: () => clock.now() });
   // No trustProxy: it reads X-Forwarded-For, which visitors can write into. HostAccess.address() finds the real address.
@@ -92,7 +97,9 @@ export async function createApp(options: AppOptions) {
       ...(access.refusal(req.raw) ? {} : { daysLeft }),
     };
   });
-  app.get("/api/config", async () => ({ publicUrl: access.origin, lanAddress: access.origin ? null : lanAddress(), music: options.music.name }));
+  app.get("/api/config", async () => ({ publicUrl: access.origin, lanAddress: access.origin ? null : lanAddress(), music: options.music.name, demo: options.demo === true }));
+  // Codes from the QR go to the phone page. A plain visit gets the demo.
+  if (options.demo) app.addHook("onRequest", async (req, reply) => (req.url === "/" ? reply.redirect("/demo") : undefined));
   sessionRoutes(app, access);
   if (host) hostRoutes(app, host, jukebox, access);
   if (options.webRoot && existsSync(options.webRoot)) {
@@ -161,6 +168,10 @@ export async function createApp(options: AppOptions) {
       leave();
       seat = { room, id: TV };
       ack({ ok: true, data: room.openTv(connection) });
+      if (options.demo) {
+        room.shortClips();
+        room.addBots(DEMO_BOTS);
+      }
     });
 
     socket.on("player:join", (req, ack) => {
@@ -223,6 +234,14 @@ export async function createApp(options: AppOptions) {
       act(ack, (id) => ({ type: "resume", id }));
     });
     socket.on("player:kick", parsed(kickRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "kick", id, targetId: req.id }))));
+    const manageBots = (ack: Ack<null>, run: (room: Room) => ErrorCode | undefined) => {
+      if (!seat?.room.mayManageBots(seat.id)) return refuse(ack, "not_vip");
+      const error = run(seat.room);
+      if (error) return refuse(ack, error);
+      ack({ ok: true, data: null });
+    };
+    socket.on("bots:add", parsed(addBotsRequest, ({ count }, ack: Ack<null>) => manageBots(ack, (room) => room.addBots(count))));
+    socket.on("bots:remove", parsed(removeBotRequest, ({ id }, ack: Ack<null>) => manageBots(ack, (room) => room.act({ type: "remove_bot", id }))));
     socket.on("player:settings", parsed(settingsRequest, (settings, ack: Ack<null>) => act(ack, (id) => ({ type: "settings", id, settings }))));
     socket.on("player:vote", parsed(voteRequest, ({ songs }, ack: Ack<null>) => act(ack, (id) => ({ type: "vote", id, songs }))));
     socket.on("player:suspect", parsed(suspectRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "suspect", id, ...req }))));

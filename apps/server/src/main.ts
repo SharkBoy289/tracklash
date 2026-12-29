@@ -20,7 +20,7 @@ if (production) {
   }
 }
 const settings = loadSettings();
-const { port, publicUrl, passwordHash, behindFly } = settings;
+const { port, publicUrl, passwordHash, behindFly, demo } = settings;
 const dataDir = process.env.TRACKLASH_DATA ?? fileURLToPath(new URL("../../../.data", import.meta.url));
 // SPOTIFY=fake never reads the saved login, so tests can't touch the host's account.
 const music = settings.fake
@@ -41,8 +41,9 @@ const { app, close } = await createApp({
   publicUrl,
   passwordHash,
   behindFly,
+  demo,
   // One file per port, so two copies of the game never overwrite each other. Port 0 is a throwaway test server.
-  savePath: port === 0 ? undefined : join(dataDir, `rooms-${port}.json`),
+  savePath: port === 0 || demo ? undefined : join(dataDir, `rooms-${port}.json`),
 });
 if (testClock) {
   app.post<{ Params: { ms: string } }>("/test/advance/:ms", async (req) => {
@@ -67,7 +68,7 @@ else {
   console.log(`Music:  ${music.name === "spotify" ? "Spotify" : "made-up songs (connect Spotify on the TV page)"}`);
   console.log(`Phones: ${publicUrl ?? `http://${lanAddress() ?? "127.0.0.1"}:${bound}`}`);
 }
-if (publicUrl && !passwordHash) complain("Nobody can open a room: HOST_PASSWORD_HASH is not set. Make one with pnpm host-password");
+if (publicUrl && !passwordHash && !demo) complain("Nobody can open a room: HOST_PASSWORD_HASH is not set. Make one with pnpm host-password");
 if (!publicUrl && passwordHash) complain("HOST_PASSWORD_HASH does nothing without PUBLIC_URL. Only this computer is the host");
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

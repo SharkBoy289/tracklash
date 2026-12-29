@@ -1,0 +1,41 @@
+# The public demo: no Spotify, no password, nothing saved. Put it online with:
+#   fly deploy --config fly.demo.toml --ha=false
+app = "tracklash-demo"
+primary_region = "sjc"
+
+kill_signal = "SIGTERM"
+kill_timeout = 15
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DEMO = "1"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Sleeps when nobody has it open, and wakes up for the next visitor. Never a second machine: rooms live in memory.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # Every open screen is one long connection.
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 400
+    hard_limit = 500
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    grace_period = "15s"
+    interval = "30s"
+    timeout = "5s"
+
+[[restart]]
+  policy = "on-failure"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
