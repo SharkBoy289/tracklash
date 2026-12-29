@@ -23,7 +23,7 @@ If the name is taken, choose another and put it in `fly.demo.toml`. The address 
 
 # The real game, with Spotify
 
-Only you can do these steps: they need your accounts, your card and your passwords. Nothing here has been done yet. At home, `pnpm play` works as before without any of it.
+**Set up on 2026-12-29** up to step 8, under an address that is not written down here on purpose. Steps 9 and 10 need the owner. Steps 1, 6, 9 and 10 can only be done by the owner. At home, `pnpm play` works as before without any of it.
 
 **Estimated cost:** about $4 a month. Fly.io's price page listed $3.69 for the machine and $0.15 for 1 GB of storage in the cheapest regions on 2026-12-24; other regions cost more. It also listed $5 of free use a month once you add a card, which would cover it. Check https://docs.fly.io/about/pricing yourself first. A domain is extra, often $10 to $20 a year (a guess), and optional: `https://YOUR-APP.fly.dev` is free.
 
@@ -82,11 +82,11 @@ Only you can do these steps: they need your accounts, your card and your passwor
 
 ## Check these first
 
-Nobody has tried them on the real thing:
+Ticked ones were checked on 2026-12-29:
 
-- [ ] **Fly itself.** The image was run only on this Mac, with made-up songs.
-- [ ] **Real addresses.** Open `https://YOUR-APP.fly.dev/api/host/session` on your phone with Wi-Fi off, then on the laptop. `yourAddress` must differ, and must not start with `172.`. If it does, everybody shares one limit on wrong passwords and room codes.
-- [ ] **Faked addresses.** `curl -H "Fly-Client-IP: 1.2.3.4" https://YOUR-APP.fly.dev/api/host/session` must not show `1.2.3.4`. Fly's documentation doesn't promise this.
+- [x] **Fly itself.** It starts, the volume is mounted, and a stranger can't open a room.
+- [ ] **Real addresses.** One connection was checked and looked right; two different ones were not. Open `https://YOUR-APP.fly.dev/api/host/session` on your phone with Wi-Fi off, then on the laptop. `yourAddress` must differ, and must not start with `172.`. If it does, everybody shares one limit on wrong passwords and room codes.
+- [x] **Faked addresses.** `curl -H "Fly-Client-IP: 1.2.3.4" https://YOUR-APP.fly.dev/api/host/session` must not show `1.2.3.4`. Fly's documentation doesn't promise this.
 - [ ] **The volume.** Open a room, run `fly apps restart YOUR-APP`, and check that the room comes back and Spotify stays connected. If the logs say "The game couldn't be saved", run `fly ssh console -C "chown node:node /data"`.
 - [ ] **Spotify's login** on the public address.
 - [ ] **Sharing on Android.** In Chrome, open the game, then menu > Add to Home screen > Install. In Spotify, tap Share on a song and pick Tracklash (it may be under More). iPhones can't do this; they paste the link.
