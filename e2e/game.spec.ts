@@ -92,6 +92,8 @@ test("friends write the prompts, then guess who wrote each one", async ({ browse
   await expect(tv.getByText("Your own prompts")).toBeVisible();
   await ana.getByRole("button", { name: "Everybody's in" }).click();
   for (const [i, p] of phones.entries()) {
+    // The settings have text boxes too, so wait until they are gone.
+    await expect(p.getByRole("button", { name: "Send it" })).toBeVisible();
     if (i === 1) await look(info, "1-write", tv, p);
     await p.getByRole("textbox").fill(LONGEST[i]!);
     await p.getByRole("button", { name: "Send it" }).click();

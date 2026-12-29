@@ -15,7 +15,18 @@ export const AUTHOR_VOTE_WEIGHT = 2;
 
 export type Role = "player" | "audience";
 export type Phase = "lobby" | "write" | "prompt" | "pick" | "listen" | "vote" | "reveal" | "scores" | "winner";
-export type Pack = "family" | "spicy";
+/** Prompts of one kind, or "mix": all of them except the spicy ones. */
+export const PACKS = ["family", "mix", "movies", "throwback", "love", "chaos", "spicy"] as const;
+export type Pack = (typeof PACKS)[number];
+
+/** What the VIP may type in. */
+export const LIMITS = {
+  clipSeconds: [5, 120],
+  pickSeconds: [15, 600],
+  voteSeconds: [10, 300],
+  writeSeconds: [15, 600],
+  rounds: [2, 10],
+} as const;
 
 export interface Settings {
   /**
@@ -37,17 +48,23 @@ export interface Settings {
   slowScreens: boolean;
   /** Beeps, chimes and drumrolls on the TV. Never the songs, never the lobby music. */
   effects: boolean;
+  /** Colors of the TV and every phone. */
+  theme: Theme;
 }
 
+/** The colors themselves are in apps/web/src/themes.css. */
+export const THEMES = ["party", "neon", "jungle", "sunset", "vinyl"] as const;
+export type Theme = (typeof THEMES)[number];
+
 export const DEFAULT_SETTINGS: Settings = {
-  mode: "classic", pack: "family", clipSeconds: null, pickSeconds: 75, voteSeconds: 20, writeSeconds: 90, rounds: null, slowScreens: false, effects: true,
+  mode: "classic", pack: "family", clipSeconds: null, pickSeconds: 75, voteSeconds: 20, writeSeconds: 90, rounds: null, slowScreens: false, effects: true, theme: "party",
 };
 
 export interface PoolPrompt {
   id: string;
   text: string;
   type: string;
-  pack: Pack;
+  pack: Exclude<Pack, "mix">;
   final: boolean;
 }
 

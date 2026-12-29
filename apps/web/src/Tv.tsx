@@ -6,7 +6,7 @@ import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { HostSignIn, useHostAccess } from "./HostSignIn.tsx";
 import { LoginWarning, needsHold, SoundHold, useSpeakerReport } from "./SoundHold.tsx";
 import { errorText } from "./messages.ts";
-import { MODE_NAMES, timing } from "./show.ts";
+import { MODE_NAMES, PACK_NAMES, timing } from "./show.ts";
 import { useSounds, wakeSounds } from "./sounds.ts";
 import { stopSong } from "./speaker.ts";
 import { TvGame } from "./TvGame.tsx";
@@ -145,7 +145,7 @@ export function Tv() {
           {free > 1 && !vip && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
           {error && <p role="alert" className="error">{error}</p>}
         </div>}
-        <div className="options"><p>{MODE_NAMES[view.settings.mode]}{view.settings.pack === "spicy" ? " · spicy" : " · family"}{timing(view.settings)}</p><button className="music-button" onClick={lobbyMusic.toggle}>Lobby music {lobbyMusic.on ? "on" : "off"}</button><MusicButton {...music} /></div>
+        <div className="options"><p>{MODE_NAMES[view.settings.mode]} · {PACK_NAMES[view.settings.pack]}{timing(view.settings)}</p><button className="music-button" onClick={lobbyMusic.toggle}>Lobby music {lobbyMusic.on ? "on" : "off"}</button><MusicButton {...music} /></div>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>
     </main>

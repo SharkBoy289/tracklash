@@ -4,6 +4,7 @@ import { Demo } from "./Demo.tsx";
 import { Phone } from "./Phone.tsx";
 import { catchShare } from "./share.ts";
 import { Tv } from "./Tv.tsx";
+import "./themes.css";
 import "./styles.css";
 import "./online.css";
 

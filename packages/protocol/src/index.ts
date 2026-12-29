@@ -1,22 +1,25 @@
 import { z } from "zod";
-import type { Pause, Phase, Role, RoomError, RoundResult, Settings } from "@tracklash/core";
+import { LIMITS, PACKS, THEMES, type Pause, type Phase, type Role, type RoomError, type RoundResult, type Settings } from "@tracklash/core";
 
-export { DEFAULT_SETTINGS } from "@tracklash/core";
+export { DEFAULT_SETTINGS, LIMITS, PACKS, THEMES } from "@tracklash/core";
 export const roomCode = z.string().trim().toUpperCase().regex(/^[A-Z]{4}$/);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+const within = (key: keyof typeof LIMITS) => z.int().min(LIMITS[key][0]).max(LIMITS[key][1]);
 
 export const joinRequest = z.object({ code: roomCode, name: z.string().max(200) });
 export const resumeRequest = z.object({ code: roomCode, token });
 export const settingsRequest = z.strictObject({
   mode: z.enum(["classic", "player_prompts", "who", "clash"]),
-  pack: z.enum(["family", "spicy"]),
-  clipSeconds: z.int().min(10).max(60).nullable(),
-  pickSeconds: z.int().min(30).max(300),
-  voteSeconds: z.int().min(10).max(120),
-  writeSeconds: z.int().min(30).max(300),
-  rounds: z.int().min(2).max(8).nullable(),
+  pack: z.enum(PACKS),
+  clipSeconds: within("clipSeconds").nullable(),
+  pickSeconds: within("pickSeconds"),
+  voteSeconds: within("voteSeconds"),
+  writeSeconds: within("writeSeconds"),
+  rounds: within("rounds").nullable(),
   slowScreens: z.boolean(),
   effects: z.boolean(),
+  theme: z.enum(THEMES),
 }) satisfies z.ZodType<Settings>;
 /** Sent while connecting, so a returning screen has its seat before its first message. */
 export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });
@@ -58,7 +61,7 @@ export interface SearchHit extends SongCard {
   durationMs: number;
   /** Where the clip starts unless the player moves it. */
   startMs: number;
-  /** Explicit songs show up in the family pack but can't be picked. */
+  /** Explicit songs show up in every pack but the spicy one but can't be picked. */
   allowed: boolean;
 }
 

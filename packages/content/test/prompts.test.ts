@@ -6,6 +6,10 @@ const TYPES: Prompt["type"][] = ["scenario", "character", "mismatch", "personal"
 const MINIMUMS = {
   family: { total: 145, final: 25, perType: 12 },
   spicy: { total: 70, final: 15, perType: 7 },
+  movies: { total: 36, final: 8, perType: 6 },
+  throwback: { total: 36, final: 8, perType: 6 },
+  love: { total: 36, final: 8, perType: 6 },
+  chaos: { total: 36, final: 8, perType: 6 },
 } as const;
 
 // Words that carry the prompt format rather than the joke.
@@ -46,7 +50,7 @@ describe("prompt packs", () => {
     expect(prompts.filter(({ text }) => text !== text.trim().replace(/\s+/g, " "))).toEqual([]);
   });
 
-  describe.each(["family", "spicy"] as const)("%s", (name) => {
+  describe.each(["family", "spicy", "movies", "throwback", "love", "chaos"] as const)("%s", (name) => {
     const pack = prompts.filter((p) => p.pack === name);
     const min = MINIMUMS[name];
 

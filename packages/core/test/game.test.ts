@@ -96,6 +96,22 @@ describe("round structure", () => {
   });
 });
 
+describe("prompt packs", () => {
+  const pool: PoolPrompt[] = (["family", "movies", "chaos", "spicy"] as const).flatMap((pack) => Array.from({ length: 12 }, (_, i) => ({ id: `${pack}-${i}`, text: `${pack} ${i}`, type: "mood", pack, final: i % 4 === 0 })));
+  const played = (pack: Settings["pack"]) => {
+    const t = new Table();
+    for (const id of ["p0", "p1", "p2"]) t.send({ type: "join", id, name: id });
+    t.state = { ...t.state, settings: { ...t.state.settings, pack, rounds: 10 } };
+    t.send({ type: "start", id: "p0", seed: 3, pool });
+    return new Set(t.game.rounds.map((r) => r.promptId.split("-")[0]));
+  };
+  it("a pack plays only its own prompts", () => expect([...played("movies")]).toEqual(["movies"]));
+  it("a bit of everything never gets spicy", () => {
+    expect(played("mix").size).toBe(3);
+    expect(played("mix").has("spicy")).toBe(false);
+  });
+});
+
 describe("picking", () => {
   it("counts only the first lock-in", () => {
     const t = table(3);

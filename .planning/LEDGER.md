@@ -86,3 +86,8 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | The game picks itself up (v0.17) | **Verified**: a browser test reloads the TV mid-song and logs Spotify out; 300 random games lose their speaker and login | A pretend Spotify only. How fast a real speaker is noticed is **unknown** |
 | Review of v0.13 to v0.17 | An agent found nine problems and reproduced six; Claude checked the code and fixed all nine, seven of them with tests that failed before | Online attacks and the phone screens were only read, not tried |
 | All four games reach a winner | **Seen** by Claude in films of whole games (30 still pictures each), three automatic phones, made-up music, songs cut short | That found four more flaws, all fixed. Nobody has judged the pace |
+| Demo with bots, lobby theme and tunes (#65) | **Verified** in browser tests; the container ran on this Mac | The owner opened it and gave feedback on the lobby. No full demo game confirmed by the owner. How the music sounds: **no verdict yet** |
+| Typed-in timers, rounds, Lobby music and Sound effects as separate switches, bots managed on the phone (#66) | **Owner asked for all of these** after using the demo; the result is **verified** in tests, **not yet seen by the owner** | |
+| Five color sets (#63) | Contrast **verified** by a test; lobbies looked at by Claude | Taste is the owner's call. Claude has not looked at every game screen in every set |
+| 144 more prompts: Movie night, Throwback, Love and heartbreak, Total chaos | Claude wrote them; **owner has not read them** | |
+| Fly.io | **Never deployed.** `fly.demo.toml` is unchecked, because checking needs a login | |

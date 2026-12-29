@@ -1,7 +1,7 @@
 export interface Prompt {
   id: string;
   text: string;
-  pack: "family" | "spicy";
+  pack: "family" | "spicy" | "movies" | "throwback" | "love" | "chaos";
   type: "scenario" | "character" | "mismatch" | "personal" | "constraint" | "mood";
   final: boolean;
 }

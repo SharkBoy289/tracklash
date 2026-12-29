@@ -1,33 +1,60 @@
-import { DEFAULT_SETTINGS, type RoomView } from "@tracklash/protocol";
-import { useEffect, useRef } from "react";
-import { duration } from "./show.ts";
+import { DEFAULT_SETTINGS, LIMITS, PACKS, THEMES, type RoomView } from "@tracklash/protocol";
+import { useEffect, useRef, useState } from "react";
+import { PACK_NAMES } from "./show.ts";
 
 type Settings = RoomView["settings"];
 
-function Choice({ label, value, options, name, onChange }: { label: string; value: number | null; options: (number | null)[]; name: (n: number | null) => string; onChange: (n: number | null) => void }) {
+type Setting = keyof typeof LIMITS;
+
+/** A number people can type, with buttons for small steps. An empty box means "the game decides", where that is allowed. */
+function NumberBox({ label, setting, step, from, value, onChange }: { label: string; setting: Setting; step: number; from?: number; value: number | null; onChange: (n: number | null) => void }) {
+  const [min, max] = LIMITS[setting];
+  const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)));
+  const save = (text: string) => {
+    setDraft(null);
+    const next = text.trim() === "" ? (from === undefined ? value : null) : clamp(Number(text));
+    if (next !== value) onChange(next);
+  };
+  const now = draft ? clamp(Number(draft)) : value;
+  const move = (by: number) => {
+    setDraft(null);
+    onChange(now === null ? from! : clamp(now + by));
+  };
   return (
-    <label>{label}
-      <select value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}>
-        {options.map((o) => <option key={o} value={o ?? ""}>{name(o)}</option>)}
-      </select>
-    </label>
+    <div className="number" role="group" aria-label={label}>
+      <div className="number-head">
+        <label htmlFor={`set-${setting}`}>{label}</label>
+        {from !== undefined && value !== null && <button type="button" className="auto" aria-label={`${label}: automatic`} onClick={() => onChange(null)}>Auto</button>}
+      </div>
+      <div className="stepper">
+        <button type="button" aria-label={`Less: ${label}`} disabled={now !== null && now <= min} onClick={() => move(-step)}>−</button>
+        <input id={`set-${setting}`} inputMode="numeric" autoComplete="off" maxLength={3} placeholder="Auto" value={draft ?? value ?? ""}
+          onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
+          onBlur={() => draft !== null && save(draft)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+        <button type="button" aria-label={`More: ${label}`} disabled={now !== null && now >= max} onClick={() => move(step)}>+</button>
+      </div>
+    </div>
   );
 }
-const seconds = (n: number | null) => duration(n!);
+const THEME_NAMES: Record<Settings["theme"], string> = { party: "Party", neon: "Neon", jungle: "Jungle", sunset: "Sunset", vinyl: "Vinyl" };
 
 export function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: Settings) => void }) {
-  const s = view.settings;
+  // Changes show at once, and the next message from the server confirms them.
+  const [s, setS] = useState(view.settings);
   // Two quick changes: the second must not undo the first while the server's answer is on its way.
   const latest = useRef(s);
   useEffect(() => {
-    latest.current = s;
-  }, [s]);
+    latest.current = view.settings;
+    setS(view.settings);
+  }, [view.settings]);
   const send = (next: Settings) => {
     latest.current = next;
+    setS(next);
     onChange(next);
   };
   const set = (change: Partial<Settings>) => send({ ...latest.current, ...change });
-  const usual = { ...DEFAULT_SETTINGS, mode: s.mode, pack: s.pack };
+  const usual = { ...DEFAULT_SETTINGS, mode: s.mode, pack: s.pack, theme: s.theme };
   const changed = (Object.keys(usual) as (keyof Settings)[]).some((k) => s[k] !== usual[k]);
   return (
     <div className="settings">
@@ -41,25 +68,32 @@ export function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: 
       </label>
       <label>Prompts and songs
         <select value={s.pack} onChange={(e) => set({ pack: e.target.value as Settings["pack"] })}>
-          <option value="family">Family</option>
-          <option value="spicy">Spicy (18+)</option>
+          {PACKS.map((p) => <option key={p} value={p}>{PACK_NAMES[p]}</option>)}
         </select>
       </label>
       <div className="pair">
-        <Choice label="Song length" value={s.clipSeconds} options={[null, 10, 15, 20, 25, 30, 45, 60]} name={(n) => (n === null ? "Automatic" : seconds(n))} onChange={(clipSeconds) => set({ clipSeconds })} />
-        <Choice label="Time to pick" value={s.pickSeconds} options={[30, 45, 60, 75, 90, 120, 180, 300]} name={seconds} onChange={(n) => set({ pickSeconds: n! })} />
+        <NumberBox label="Song seconds" setting="clipSeconds" step={5} from={30} value={s.clipSeconds} onChange={(clipSeconds) => set({ clipSeconds })} />
+        <NumberBox label="Pick seconds" setting="pickSeconds" step={15} value={s.pickSeconds} onChange={(n) => set({ pickSeconds: n! })} />
       </div>
+      <fieldset className="themes">
+        <legend>Colors</legend>
+        {THEMES.map((t) => (
+          <label key={t} data-theme={t} title={THEME_NAMES[t]}>
+            <input type="radio" name="theme" aria-label={THEME_NAMES[t]} checked={s.theme === t} onChange={() => set({ theme: t })} />
+          </label>
+        ))}
+      </fieldset>
       <details className="advanced">
         <summary>Advanced</summary>
         <div>
           <div className="pair">
-            <Choice label="Time to vote" value={s.voteSeconds} options={[10, 15, 20, 30, 45, 60, 90, 120]} name={seconds} onChange={(n) => set({ voteSeconds: n! })} />
-            {s.mode === "player_prompts" && <Choice label="Time to write" value={s.writeSeconds} options={[30, 60, 90, 120, 180, 300]} name={seconds} onChange={(n) => set({ writeSeconds: n! })} />}
-            {(s.mode === "classic" || s.mode === "who") && <Choice label="Rounds" value={s.rounds} options={[null, 2, 3, 4, 5, 6, 7, 8]} name={(n) => (n === null ? "Automatic" : String(n))} onChange={(rounds) => set({ rounds })} />}
+            <NumberBox label="Vote seconds" setting="voteSeconds" step={5} value={s.voteSeconds} onChange={(n) => set({ voteSeconds: n! })} />
+            {s.mode === "player_prompts" && <NumberBox label="Write seconds" setting="writeSeconds" step={15} value={s.writeSeconds} onChange={(n) => set({ writeSeconds: n! })} />}
+            {(s.mode === "classic" || s.mode === "who") && <NumberBox label="Rounds" setting="rounds" step={1} from={4} value={s.rounds} onChange={(rounds) => set({ rounds })} />}
           </div>
           <label className="check"><input type="checkbox" checked={s.slowScreens} onChange={(e) => set({ slowScreens: e.target.checked })} /> Keep each TV screen up longer</label>
           <label className="check"><input type="checkbox" checked={s.effects} onChange={(e) => set({ effects: e.target.checked })} /> Sound effects (chimes, drumrolls, countdown)</label>
-          <p className="fine">Automatic songs play 20 to 35 seconds, shorter with more players. The final and Head to head play shorter clips. Everybody finished? Then the game moves on early.</p>
+          <p className="fine">On Auto, songs play 20 to 35 seconds, shorter with more players. The final and Head to head play shorter clips. Everybody finished? Then the game moves on early.</p>
           <button type="button" className="quiet" disabled={!changed} onClick={() => send(usual)}>Back to normal</button>
         </div>
       </details>

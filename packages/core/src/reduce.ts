@@ -433,7 +433,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (state.phase !== "lobby") return fail("wrong_phase");
       if (!isVip) return fail("not_vip");
       if (!canStart(state)) return fail("not_enough_players");
-      const inPack = event.pool.filter((p) => p.pack === state.settings.pack);
+      const inPack = event.pool.filter((p) => (state.settings.pack === "mix" ? p.pack !== "spicy" : p.pack === state.settings.pack));
       // Guessing who picked a song is only fun when the song says something about them.
       const personal = inPack.filter((p) => p.type === "personal");
       const unseen = personal.filter((p) => !state.usedPrompts.includes(p.id));
@@ -460,7 +460,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       const duel = duels && (event.duel ?? owes(game, member.id)[0] ?? -1);
       if (duel === undefined ? game.picks.some((p) => p.playerId === member.id) : !owes(game, member.id).includes(duel)) return fail("already_picked");
       const rivals = duels ? game.hand.filter((p) => p.duel === duel) : game.picks;
-      if (state.settings.pack === "family" && event.track.explicit) return fail("explicit");
+      if (state.settings.pack !== "spicy" && event.track.explicit) return fail("explicit");
       if (rivals.some((p) => sameSong(p.track, event.track))) return fail("jinx");
       const pick = { playerId: member.id, track: event.track, startMs: event.startMs, failed: false, duel };
       if (duels) return ok(settle({ ...state, game: { ...game, hand: [...game.hand, pick] } }, now));

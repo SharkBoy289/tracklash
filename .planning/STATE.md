@@ -22,8 +22,8 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 Phase: 10 of 10 in code. Phases 5 (online) and 6 (Connect for regulars) are partly open, see below
 Plan: none. The work was done ticket by ticket, not with GSD plans
-Status: **The complete version is built (v1.0, 2026-12-24) and waits for the owner's test.** The owner has played v0.9 only
-Last activity: 2026-12-24
+Status: **v1.0 is built (2026-12-24); the owner is trying it and the demo since 2026-12-29 and sends feedback.** The only full game they confirmed is on v0.9
+Last activity: 2026-12-29
 
 ## Performance Metrics
 
@@ -99,6 +99,10 @@ Last session: 2026-12-24. The owner asked for the whole game to be built that da
 
 **To run it:** `cd ~/Development/Repos/tracklash-versions/v1.0 && pnpm try v1.0 --spotify`, then http://127.0.0.1:3400/tv in Chrome, never the browser inside the Claude app. The Spotify login in the main checkout's `.data/` is reused. The main checkout may still be on an older branch without `pnpm try`.
 Do not run browser tests while the owner is playing: the same Mac plays the music.
+
+**2026-12-29, after v1.0 (open PRs, no version tag yet):** speaker screen (#60), public demo with bots and original music (#65), typed-in timers and clearer sound and bot controls (#67), color themes and four more prompt packs (#63).
+The owner approved putting **the demo** online on Fly.io. It is not online yet: the Mac still needs the owner's Fly.io sign-in. Then: `fly apps create tracklash-demo`, `fly deploy --config fly.demo.toml --ha=false`, and test the public address. The real Spotify game online is not approved.
+Next ideas from the owner: profiles with genre emblems (#62, needs their images) and a second way to score (#64).
 
 ## GitHub issue map (2026-12-19)
 Epics: P1 #1 · P2 #2 · P3 #3 · P4 #4 · P5 #5 · P6 #6 · P7 #10 · P8 #7 · P9 #8 · P10 #9 (P7 was created later after an API error, so numbers are out of order).

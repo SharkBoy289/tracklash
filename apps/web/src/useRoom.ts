@@ -94,6 +94,14 @@ export function useRoom(kind: "tv" | "player", wantedCode = "") {
     };
   }, [socket, kind, remember]);
 
+  const theme = view?.settings.theme ?? "party";
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    // The browser's own bars around the page.
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = getComputedStyle(root).getPropertyValue("--ink").trim();
+  }, [theme]);
+
   return { socket, connected, view, endsAt, resuming, status, remember };
 }
 

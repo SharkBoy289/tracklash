@@ -21,7 +21,7 @@ One page for the host. Print it or keep it open on your phone.
 - Friends scan the code on the TV and type a name. No app, no account.
 - **The first person to join is the VIP** and runs the show from their phone. That should be you.
 - The VIP picks a game and the prompts (Family or Spicy), then taps **Everybody's in**. The games: **Classic** (best song wins), **We write the prompts**, **Who picked it?** (guess the owner of each song) and **Head to head** (two songs per prompt, the others choose). You need at least 3 players. Up to 8 can play, and the rest watch and vote.
-- Want a faster game? The VIP sets **Song length** to 15 seconds before starting. **Advanced** has fewer rounds too.
+- Want a faster game? The VIP sets **Song seconds** to 15 before starting. **Advanced** has fewer rounds too.
 - To pick a song, search for it, or copy its link in the Spotify app and paste it. You can listen on your phone first, and slide to where the TV should start it.
 - A game takes about 15 minutes, 20 at most. That is worked out from the timers; nobody has timed a real one yet.
 

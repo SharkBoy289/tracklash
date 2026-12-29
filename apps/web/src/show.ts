@@ -13,6 +13,10 @@ export const openers = ({ reveal, phase, settings }: RoomView) =>
 
 export const MODE_NAMES = { classic: "Classic", player_prompts: "Your own prompts", who: "Who picked it?", clash: "Head to head" } as const;
 
+export const PACK_NAMES: Record<RoomView["settings"]["pack"], string> = {
+  family: "Family", mix: "A bit of everything", movies: "Movie night", throwback: "Throwback", love: "Love and heartbreak", chaos: "Total chaos", spicy: "Spicy (18+)",
+};
+
 export function duration(seconds: number): string {
   const min = Math.floor(seconds / 60);
   const rest = seconds % 60;
