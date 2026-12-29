@@ -48,9 +48,12 @@ test("the show makes a fuss: round card, all in, a hidden name, a takeover and a
   await shot("takeover");
   await expect(ana.getByTestId("yours")).toContainText("Literally everyone");
   await ana.screenshot({ path: info.outputPath("12-yours-phone.png") });
-  // Part of the last card has already gone by, so this lands early in the scores.
-  await skip(2_800);
+  // In small steps: on a slow machine much of the last card has already gone by, and one big step would jump past the scores.
   const rows = tv.getByTestId("scores").getByRole("listitem");
+  for (let i = 0; i < 20 && (await rows.count()) === 0; i++) {
+    await skip(300);
+    await tv.waitForTimeout(100);
+  }
   await expect(rows.first()).toContainText("👑 Ana");
   await tv.waitForTimeout(700);
   await expect(rows.first()).toContainText("450");

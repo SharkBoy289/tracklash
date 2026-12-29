@@ -101,7 +101,7 @@ Last session: 2026-12-24. The owner asked for the whole game to be built that da
 Do not run browser tests while the owner is playing: the same Mac plays the music.
 
 **2026-12-29, after v1.0 (open PRs, no version tag yet):** speaker screen (#60), public demo with bots and original music (#65), typed-in timers and clearer sound and bot controls (#67), color themes and four more prompt packs (#63).
-The owner approved putting **the demo** online on Fly.io. It is not online yet: the Mac still needs the owner's Fly.io sign-in. Then: `fly apps create tracklash-demo`, `fly deploy --config fly.demo.toml --ha=false`, and test the public address. The real Spotify game online is not approved.
+**The demo is online since 2026-12-29: https://tracklash-demo.fly.dev** (Fly.io app `tracklash-demo`, the owner's account, deployed from PR #68). Update it with `fly deploy --config fly.demo.toml --ha=false`. Restarts end open demo games. The real Spotify game online is not approved.
 Next ideas from the owner: profiles with genre emblems (#62, needs their images) and a second way to score (#64).
 
 ## GitHub issue map (2026-12-19)

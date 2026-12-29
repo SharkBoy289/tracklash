@@ -12,7 +12,7 @@ There are two ways, and they can live side by side:
 
 ## The demo
 
-It holds no secrets and saves nothing. Sign up at https://fly.io (add a card, or it stops when the free trial ends), run `fly auth login`, and then:
+**Online since 2026-12-29: https://tracklash-demo.fly.dev.** It holds no secrets and saves nothing. Sign up at https://fly.io (add a card, or it stops when the free trial ends), run `fly auth login`, and then:
 
 ```bash
 fly apps create tracklash-demo

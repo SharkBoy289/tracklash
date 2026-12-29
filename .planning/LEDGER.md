@@ -90,4 +90,4 @@ Purpose: keep apart what the owner has **reviewed or tested**, what the owner ha
 | Typed-in timers, rounds, Lobby music and Sound effects as separate switches, bots managed on the phone (#66) | **Owner asked for all of these** after using the demo; the result is **verified** in tests, **not yet seen by the owner** | |
 | Five color sets (#63) | Contrast **verified** by a test; lobbies looked at by Claude | Taste is the owner's call. Claude has not looked at every game screen in every set |
 | 144 more prompts: Movie night, Throwback, Love and heartbreak, Total chaos | Claude wrote them; **owner has not read them** | |
-| Fly.io | **Never deployed.** `fly.demo.toml` is unchecked, because checking needs a login | |
+| Demo online (https://tracklash-demo.fly.dev) | **Verified**: a whole game on the public address with two separate browsers and three bots; visitor addresses are real and can't be faked with a header | Emulated phones; no real person has played it there yet. The real Spotify game was never deployed |
