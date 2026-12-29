@@ -45,6 +45,19 @@ test("a full lobby fits on the TV, and the ninth phone is audience", async ({ br
   await last!.screenshot({ path: info.outputPath("phone.png") });
 });
 
+test("a room full of bots, and the bot buttons, fit on a small TV", async ({ browser, serverUrl }) => {
+  const { tv, code } = await openRoom(browser, serverUrl);
+  await tv.setViewportSize({ width: 1280, height: 720 });
+  await tv.getByRole("button", { name: "Fill the room with bots" }).click();
+  await expect(tv.getByTestId("seat")).toHaveCount(8);
+  await expect(tv.getByRole("button", { name: "+ Add a bot" })).toBeHidden();
+  await join(browser, serverUrl, code, "Maximilian 1");
+  await expect(tv.getByTestId("seat").filter({ hasText: "Maximilian 1" })).toBeVisible();
+  await tv.getByRole("button", { name: "Remove Biscuit" }).click();
+  await expect(tv.getByRole("button", { name: "+ Add a bot" })).toBeInViewport({ ratio: 1 });
+  await expect(tv.locator(".options")).toBeInViewport({ ratio: 1 });
+});
+
 test("clear messages for a wrong code and a taken name", async ({ browser, serverUrl }) => {
   const { code } = await openRoom(browser, serverUrl);
   await join(browser, serverUrl, code, "Ana");

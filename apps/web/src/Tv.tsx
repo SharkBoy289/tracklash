@@ -140,11 +140,11 @@ export function Tv() {
         <p className="big" data-testid="hint">
           {!vip ? "Join with your phone to be the host" : missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
-        <div className="bot-row">
-          <button className="music-button" disabled={!free} onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>
+        {(free > 0 || error) && <div className="bot-row">
+          {free > 0 && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>}
           {free > 1 && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
           {error && <p role="alert" className="error">{error}</p>}
-        </div>
+        </div>}
         <div className="options"><p>{MODE_NAMES[view.settings.mode]}{view.settings.pack === "spicy" ? " · spicy" : " · family"}{view.settings.shortClips && " · short clips"}{view.settings.extendedTimers && " · longer timers"}</p><button className="music-button" onClick={effects.toggle}>Effects {effects.on ? "on" : "off"}</button><MusicButton {...music} /></div>
         {view.audienceCount > 0 && <p>{view.audienceCount} in the audience</p>}
       </section>

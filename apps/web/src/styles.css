@@ -29,6 +29,7 @@ body, h1, p, ul { margin: 0; padding: 0; }
 .address { white-space: nowrap; color: var(--sun); }
 .code { font-size: 4.4em; font-weight: 900; letter-spacing: 0.12em; margin-right: -0.12em; line-height: 1; }
 .crowd { display: grid; gap: 1em; }
+@media (max-height: 760px) { .lobby .crowd { gap: 0.7em; } }
 .seats { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
 .seat { min-height: 11.5vh; display: grid; align-content: center; padding: 0 0.8em; border-radius: 0.5em; background: var(--me); color: var(--ink); animation: slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
 .seat span { font-size: 1.7em; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
