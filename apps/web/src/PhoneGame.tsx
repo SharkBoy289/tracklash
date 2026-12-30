@@ -10,6 +10,8 @@ import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
 import { Suspects } from "./Modes.tsx";
 import { Preview, StartSlider } from "./Preview.tsx";
+import { LyricPicker } from "./LyricPicker.tsx";
+import { useLyrics } from "./useTunes.ts";
 import { SaveButton, SavedSongs, SaveRows } from "./SavedSongs.tsx";
 import { forgetShare, sharedLink } from "./share.ts";
 import { SongSearch, useSongSearch } from "./SongSearch.tsx";
@@ -64,6 +66,7 @@ function useDraft(key: string) {
 function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Run; draftKey: string; duel?: number }) {
   const [chosen, setChosen] = useDraft(draftKey);
   const search = useSongSearch(socket, sharedLink, setChosen);
+  const lyrics = useLyrics();
   useEffect(forgetShare, []);
   const [busy, setBusy] = useState(false);
 
@@ -80,6 +83,7 @@ function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Ru
         <p>{chosen.artist}</p>
         <Preview uri={chosen.uri} />
         <StartSlider song={chosen} value={chosen.from ?? chosen.startMs} onChange={(from) => setChosen({ ...chosen, from })} />
+        {lyrics && chosen.latestMs >= 2_000 && <LyricPicker key={chosen.uri} socket={socket} song={chosen} value={chosen.from ?? chosen.startMs} onChange={(from) => setChosen({ ...chosen, from })} />}
         <button className="cta" disabled={busy} onClick={lock}>Lock it in</button>
         <button className="quiet" disabled={busy} onClick={() => setChosen(null)}>Back to search</button>
         <p>You can't change it after this.</p>

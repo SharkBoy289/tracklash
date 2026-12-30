@@ -3,10 +3,11 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { clipStartMs, latestStart, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent, type Track } from "@tracklash/core";
 import {
-  addBotsRequest, bonusRequest, emblemRequest, guessRequest, joinRequest, kickRequest, likeRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
-  type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
+  addBotsRequest, bonusRequest, emblemRequest, guessRequest, joinRequest, kickRequest, likeRequest, lyricsRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
+  type Ack, type ClientEvents, type ErrorCode, type LyricLine, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
+import type { FindLyrics } from "./lyrics.ts";
 import { Server, type Socket } from "socket.io";
 import type { z } from "zod";
 import { realClock, type Clock } from "./clock.ts";
@@ -38,6 +39,8 @@ export interface AppOptions {
   behindFly?: boolean;
   /** A public try-out: every room starts with bots, and songs are made up. */
   demo?: boolean;
+  /** Lets players start their song at a lyric. Omitted: no lyrics. Never in the public demo. */
+  lyrics?: FindLyrics;
   /** Where open rooms are kept so a restart doesn't end them. Omitted: rooms live in memory only. */
   savePath?: string;
 }
@@ -107,7 +110,8 @@ export async function createApp(options: AppOptions) {
       ...(music ? { daysLeft: music instanceof HostMusic ? (await music.health()).daysLeft : null } : {}),
     };
   });
-  app.get("/api/config", async () => ({ publicUrl: access.origin, lanAddress: access.origin ? null : lanAddress(), music: online ? "spotify" : options.music.name, demo: options.demo === true }));
+  const lyrics = options.demo ? undefined : options.lyrics;
+  app.get("/api/config", async () => ({ publicUrl: access.origin, lanAddress: access.origin ? null : lanAddress(), music: online ? "spotify" : options.music.name, demo: options.demo === true, lyrics: lyrics !== undefined }));
   // Codes from the QR go to the phone page. A plain visit gets the demo.
   if (options.demo) app.addHook("onRequest", async (req, reply) => (req.url === "/" ? reply.redirect("/demo") : undefined));
   sessionRoutes(app, hosts, access, online !== null);
@@ -313,6 +317,18 @@ export async function createApp(options: AppOptions) {
       if (!track) return refuse(ack, track === null ? "song_not_found" : "music_down");
       act(ack, (id) => build(id, track));
     };
+    socket.on("player:lyrics", parsed(lyricsRequest, async ({ uri }, ack: Ack<LyricLine[]>) => {
+      if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
+      if (!lyrics) return refuse(ack, "song_not_found");
+      try {
+        const track = await seat.room.host.jukebox.track(uri);
+        if (!track) return refuse(ack, "song_not_found");
+        ack({ ok: true, data: await lyrics(track) });
+      } catch (e) {
+        complain("lyrics failed", e);
+        refuse(ack, "music_down");
+      }
+    }));
     socket.on("player:pick", parsed(pickRequest, ({ uri, startMs, duel }, ack: Ack<null>) => withTrack(uri, ack, (id, track) => ({ type: "pick", id, track, startMs, duel }))));
     socket.on("player:bonus", parsed(bonusRequest, ({ uri, prompt }, ack: Ack<null>) => withTrack(uri, ack, (id, track) => ({ type: "bonus", id, prompt, track }))));
     socket.on("player:like", parsed(likeRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "like", id, ...req }))));

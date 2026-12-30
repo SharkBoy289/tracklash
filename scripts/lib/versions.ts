@@ -11,11 +11,11 @@ export function versions(): { tag: string; title: string; date: string }[] {
   return lines(git("for-each-ref", "refs/tags/v*", "--sort=version:refname", "--format=%(refname:short)%09%(contents:subject)%09%(*committerdate:format:%b %d, %H:%M)"))
     .map((l) => l.split("\t")).map(([tag, title, date]) => ({ tag: tag!, title: title!, date: date! }));
 }
-/** Each version gets its own port, so several can run at the same time: v0.5 is 3305, v1.2 is 3402. */
+/** Each version gets its own port, so several can run at the same time: v0.5 is 3305, v1.2 is 3402, v1.2.1 is 4402. */
 export function portFor(tag: string): number {
-  const [, major, minor] = /^v(\d+)\.(\d+)$/.exec(tag) ?? [];
-  if (!major || Number(minor) > 99) throw new Error(`${tag} is not a version like v0.5`);
-  return 3300 + Number(major) * 100 + Number(minor);
+  const [, major, minor, patch = "0"] = /^v(\d+)\.(\d+)(?:\.(\d+))?$/.exec(tag) ?? [];
+  if (!major || !minor) throw new Error(`"${tag}" is not a version like v0.5 or v1.2.1`);
+  return 3300 + Number(major) * 100 + Number(minor) + Number(patch) * 1000;
 }
 
 /** A real copy of that version in its own folder, ready to run. */

@@ -16,10 +16,13 @@ Songs in the films are cut to a few seconds. "Films" below means a whole game wa
 
 ## Log
 
-Newest first. **Your verdict** is only what the owner said after playing. Everything else is "not played yet".
+Newest first. Since v1.2.1 there are three numbers: the last one goes up for fixes and small changes, the middle one for a new feature, the first one for a very different game. **Your verdict** is only what the owner said after playing. Everything else is "not played yet".
 
 | Version | What it added | Link | Your verdict |
 |---|---|---|---|
+| **v1.3.0** Start at a lyric | Search the words of your song and tap the line where the TV should start. Never in the public demo | [89](https://github.com/SharkBoy289/tracklash/pull/89) | Not played yet |
+| **v1.2.2** Clipping and small screens | Tap anywhere on the bar, a check that Spotify starts where you chose, phones that reload after an update, nothing overlaps when the TV page is on a phone, Boom's speakers are its eyes, your character on TRACKLASH! | [88](https://github.com/SharkBoy289/tracklash/pull/88) | Not played yet |
+| **v1.2.1** Save it later | Save buttons on tonight's songs at the end of a game | [86](https://github.com/SharkBoy289/tracklash/pull/86) | Saving works, once it was clear that you open the list later |
 | **v1.2** Characters and saved songs | 12 music characters, one for every player, chosen in the lobby. Save songs you hear on your own phone. Your name and recent searches are filled in for you | [82](https://github.com/SharkBoy289/tracklash/pull/82), [83](https://github.com/SharkBoy289/tracklash/pull/83), [84](https://github.com/SharkBoy289/tracklash/pull/84) | Not played yet |
 | **v1.1** Online, with friends | The version on both websites. A public demo with bots and original music, every host connects their own Spotify, color themes, more prompt packs, typed-in timers, everybody votes to skip, eight reactions, explicit songs, bonus prompts while you wait, the TV plays exactly the part you chose, and shorter songs | [81](https://github.com/SharkBoy289/tracklash/pull/81) | **"It was really fun"**, about the first game online with real people on 2026-12-29. That was before skip votes, new reactions, bonus prompts, the slider fix and shorter songs. Those are not played yet |
 | **v1.0** The complete version | Everything above and below, after a fresh review (9 fixes) and four filmed games (4 fixes). Start with `docs/test-it.md` | [57](https://github.com/SharkBoy289/tracklash/issues/57) | Not played yet |
