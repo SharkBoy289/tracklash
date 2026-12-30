@@ -21,6 +21,7 @@ export function useMustConnect(): boolean {
 
 const PROBLEMS: Record<string, string> = {
   failed: "Spotify didn't connect. Try again.",
+  other_account: "A game is still running with another Spotify account. End it first, or connect that one.",
   not_invited: "That Spotify account isn't on this game's guest list. Ask the friend who runs it to add you, then try again.",
 };
 

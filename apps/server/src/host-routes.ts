@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { HostAccess } from "./host-access.ts";
 import { HostMusic, NotInvitedError } from "./host-music.ts";
-import type { Host, Hosts } from "./hosts.ts";
+import { OtherAccountError, type Host, type Hosts } from "./hosts.ts";
 import { complain, note } from "./log.ts";
 import type { HostAccessStatus } from "@tracklash/protocol";
 
@@ -13,7 +13,11 @@ const outputBody = z.object({ id: z.string().min(1).max(200), name: z.string().m
 export function sessionRoutes(app: FastifyInstance, hosts: Hosts, access: HostAccess, ownSpotify: boolean) {
   app.get("/api/host/session", async (req, reply): Promise<HostAccessStatus> => {
     reply.header("cache-control", "no-store");
-    return { needed: ownSpotify, connected: hosts.connected(hosts.of(req.raw)), yourAddress: access.address(req.raw) };
+    const host = hosts.of(req.raw);
+    const connected = hosts.connected(host);
+    // Every visit renews it, so it can't run out in the middle of a party.
+    if (ownSpotify && host && connected) reply.header("set-cookie", access.hostCookie(host));
+    return { needed: ownSpotify, connected, yourAddress: access.address(req.raw) };
   });
 }
 
@@ -31,7 +35,7 @@ export function hostRoutes(app: FastifyInstance, hosts: Hosts, access: HostAcces
       reply.header("cache-control", "no-store");
       // Starting a login is how somebody becomes a host, so that is open to everybody.
       // Coming back from Spotify gets a page and not an error, so that route looks after itself.
-      const login = access.origin !== null && /\/(login|callback)$/.test(req.routeOptions.url ?? "");
+      const login = access.origin !== null && /\/(login|callback|done)$/.test(req.routeOptions.url ?? "");
       const refusal = login ? access.foreign(req.raw) : access.refusal(req.raw) ?? (hosts.of(req.raw) ? null : { code: 401, error: "Connect your Spotify first." });
       if (refusal) return reply.code(refusal.code).send({ error: refusal.error });
     });
@@ -54,14 +58,9 @@ export function hostRoutes(app: FastifyInstance, hosts: Hosts, access: HostAcces
         if (access.origin && req.headers["sec-fetch-site"] === "cross-site") throw new Error("The login was started from another website.");
         const home = access.origin ?? `http://${req.headers.host}`;
         if (!access.mayStartLogin(req.raw)) throw new Error("Too many logins from one address.");
-        let host = access.origin ? null : hostOf(req);
-        if (!host) {
-          const { id, cookie } = access.newSession(req.headers);
-          host = (await hosts.start(id)) as SpotifyHost | null;
-          if (!host) throw new Error("There is no room for another host.");
-          reply.header("set-cookie", cookie);
-        }
-        return reply.redirect(await host.music.startLogin(`${home}${back}`));
+        if (!access.origin) return reply.redirect(await hostOf(req).music.startLogin(`${home}${back}`));
+        const { url, state } = hosts.startLogin(back);
+        return reply.header("set-cookie", access.loginCookie(state, false)).redirect(url);
       } catch (e) {
         complain("Spotify login can't start", e);
         return reply.redirect(`${back}?spotify=failed`);
@@ -72,37 +71,41 @@ export function hostRoutes(app: FastifyInstance, hosts: Hosts, access: HostAcces
       api.get("/callback", async (req, reply) => {
         reply.header("referrer-policy", "no-referrer");
         const { searchParams } = new URL(req.url, access.origin!);
-        const id = access.session(req.headers);
-        const host = id ? ((await hosts.start(id)) as SpotifyHost | null) : null;
-        if (!host) return reply.redirect("/tv?spotify=failed");
-        const { music } = host;
-        const back = music.returnFor(searchParams) ?? "/tv";
-        // The server restarted meanwhile and forgot this login. Spotify remembers it, so a second round needs no typing.
-        if (music.returnFor(searchParams) === null && searchParams.has("code") && music.mayTryAgain()) return reply.redirect(await music.startLogin(`${access.origin}/tv`));
+        const state = searchParams.get("state") ?? "";
+        const started = access.startedLogin(req.headers);
+        // Only the browser that started a login can finish it.
+        if (!state || started.state !== state) return reply.redirect("/tv?spotify=failed");
+        const back = hosts.returnFor(state);
+        if (back === null) {
+          // The server slept or restarted while somebody typed their password. Spotify remembers them, so a second round needs no typing.
+          if (started.again || !searchParams.has("code") || !access.mayStartLogin(req.raw)) return reply.redirect("/tv?spotify=failed");
+          const next = hosts.startLogin("/tv");
+          return reply.header("set-cookie", access.loginCookie(next.state, true)).redirect(next.url);
+        }
         try {
-          await music.finishLogin(searchParams);
+          const host = await hosts.finishLogin(searchParams, hosts.of(req.raw));
           note("host connected Spotify");
-          return reply.redirect(back);
+          return reply.header("set-cookie", access.hostCookie(host)).redirect(back);
         } catch (e) {
           complain("Spotify login failed", e);
-          return reply.redirect(`${back}?spotify=${e instanceof NotInvitedError ? "not_invited" : "failed"}`);
+          const why = e instanceof NotInvitedError ? "not_invited" : e instanceof OtherAccountError ? "other_account" : "failed";
+          return reply.redirect(`${back}?spotify=${why}`);
         }
       });
     }
     api.get<{ Querystring: { spotify?: string } }>("/done", async (req, reply) => {
+      const problem: Record<string, string> = {
+        not_invited: "That Spotify account isn't on this game's guest list.",
+        other_account: "The game is running with another Spotify account. Use that one.",
+      };
       const text = req.query.spotify
-        ? "<h1>Spotify didn't connect.</h1><p><a href=\"/api/host/spotify/login?tab=1\">Try again</a></p>"
+        ? `<h1>Spotify didn't connect.</h1><p>${problem[req.query.spotify] ?? ""} <a href="/api/host/spotify/login?tab=1">Try again</a></p>`
         : "<h1>Spotify is connected.</h1><p>Close this tab. The game carries on by itself on the TV page.</p>";
       return reply.type("text/html; charset=utf-8").send(`<!doctype html><title>Tracklash</title><style>body{font:1.5em system-ui;text-align:center;margin:20vh 1em;background:#1b1030;color:#fff6e0}a{color:#ffc93c}</style>${text}`);
     });
     api.post("/token", run(async ({ music }) => ({ token: await music.token() })));
     api.post("/devices", run(({ music }) => music.devices()));
     api.post("/output", run(({ music }, req) => music.setOutput(outputBody.parse(req.body))));
-    api.post("/disconnect", run(async ({ music, jukebox }) => {
-      // Afterwards nobody could stop the song any more.
-      if (jukebox.user?.inSong) await jukebox.pause().catch((e) => complain("pause failed", e));
-      await music.disconnect();
-    }));
     const testEnds = new Map<string, NodeJS.Timeout>();
     const endTest = async ({ id, jukebox }: Host) => {
       if (!testEnds.has(id)) return;
@@ -113,7 +116,7 @@ export function hostRoutes(app: FastifyInstance, hosts: Hosts, access: HostAcces
     };
     api.post("/test", run(async (host) => {
       const { id, jukebox, music } = host;
-      if (jukebox.busy || hosts.accountBusy(host)) throw new Error("A game is playing right now.");
+      if (jukebox.busy) throw new Error("A game is playing right now.");
       const [song] = await jukebox.search("Never Gonna Give You Up Rick Astley");
       if (!song) throw new Error("Spotify found no test song.");
       await jukebox.play(song.uri, 43_000);
@@ -123,5 +126,9 @@ export function hostRoutes(app: FastifyInstance, hosts: Hosts, access: HostAcces
     }));
     // Without a test running this does nothing, so it can't stop somebody's own music.
     api.post("/test/stop", run(endTest));
+    api.post("/disconnect", run(async (host) => {
+      await endTest(host).catch((e) => complain("pause failed", e));
+      await hosts.disconnect(host);
+    }));
   }, { prefix: "/api/host/spotify" });
 }

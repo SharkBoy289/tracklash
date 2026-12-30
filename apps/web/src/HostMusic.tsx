@@ -8,8 +8,12 @@ import { host, SPEAKER_NAME, speakerReady, startSpeaker, stopSong } from "./spea
 /** Null on any screen that isn't the host's own computer: only that one may touch the account. */
 export function useHostMusic() {
   const [status, setStatus] = useState<HostMusicStatus | null>(null);
+  const stranger = useRef(false);
   const refresh = useCallback(async () => {
     const reply = await fetch("/api/host/spotify", { cache: "no-store" }).catch(() => null);
+    // Connected in another tab. This page's live connection still counts as a stranger's, so it has to start again.
+    if (reply?.ok && stranger.current) return location.reload();
+    stranger.current = reply?.status === 401;
     if (reply) setStatus(reply.ok ? await reply.json() : null);
   }, []);
   useEffect(() => {

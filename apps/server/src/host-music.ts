@@ -4,8 +4,8 @@ import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import type { Track } from "@tracklash/core";
 import {
-  BROWSER_PLAYER_SCOPES, EncryptedFileTokenStore, LoginError, NoDeviceError, parseEncryptionKey, RateLimitedError, ReconnectNeededError, SpotifyApiError, SpotifyAuth, SpotifyMusic,
-  SpotifyUnavailableError,
+  BROWSER_PLAYER_SCOPES, EncryptedFileTokenStore, MemoryTokenStore, NoDeviceError, parseEncryptionKey, RateLimitedError, ReconnectNeededError, SpotifyApiError, SpotifyAuth, SpotifyMusic,
+  SpotifyUnavailableError, type StoredTokens,
 } from "@tracklash/spotify";
 import type { HostMusicStatus, Speaker, SpotifyHealth } from "@tracklash/protocol";
 import { findLink, LinkProblem, linkProblem } from "./links.ts";
@@ -33,6 +33,28 @@ export interface HostMusicOptions {
 const DAY = 86_400_000;
 /** Spotify let them log in, but the app's owner hasn't added their account. */
 export class NotInvitedError extends Error {}
+const notInvited = (e: unknown) => (e instanceof SpotifyApiError && e.status === 403 ? new NotInvitedError("This Spotify account isn't on the app's list.") : e);
+
+/** A login on the internet, kept apart from every working one until Spotify has said whose it is. */
+export function newLogin(options: { clientId: string; publicUrl: string; fetch?: typeof fetch }) {
+  const net = options.fetch ? { fetch: options.fetch } : {};
+  const store = new MemoryTokenStore();
+  const auth = new SpotifyAuth({ ...net, clientId: options.clientId, redirectUri: callbackUri(options.publicUrl), store, scopes: BROWSER_PLAYER_SCOPES });
+  const url = auth.authorizeUrl();
+  return {
+    url,
+    state: new URL(url).searchParams.get("state")!,
+    async finish(query: URLSearchParams): Promise<{ account: string; tokens: StoredTokens }> {
+      await auth.handleCallback(query);
+      // Spotify logs in anybody, and only then refuses the accounts that aren't on the app's list.
+      const account = await new SpotifyMusic({ ...net, auth }).accountId().catch((e) => {
+        throw notInvited(e);
+      });
+      return { account, tokens: (await store.load())! };
+    },
+  };
+}
+const callbackUri = (publicUrl: string) => `${publicUrl}/api/host/spotify/callback`;
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";
 
 /**
@@ -50,21 +72,16 @@ export class HostMusic implements WatchedMusic {
   private tabs = new Map<object, string>();
   onSoundChange = () => {};
   private callback: Server | null = null;
-  /** The page each login on the internet returns to. */
-  private logins = new Map<string, string>();
   /** False after Spotify turned down or didn't answer the last check. */
   private loginWorks = true;
-  private triedAgainAt = 0;
   /** There is a login, as far as we know. */
   private hasLogin = false;
-  /** Whose Spotify this is, once Spotify has said so. Never leaves the server. */
-  account: string | null = null;
   readonly redirectUri: string;
   readonly testClipMs: number;
 
   private constructor(private options: HostMusicOptions) {
     this.testClipMs = options.testClipMs ?? 8_000;
-    this.redirectUri = options.publicUrl ? `${options.publicUrl}/api/host/spotify/callback` : (options.redirectUri ?? "http://127.0.0.1:8888/callback");
+    this.redirectUri = options.publicUrl ? callbackUri(options.publicUrl) : (options.redirectUri ?? "http://127.0.0.1:8888/callback");
   }
 
   static async open(options: HostMusicOptions): Promise<HostMusic> {
@@ -194,17 +211,18 @@ export class HostMusic implements WatchedMusic {
     const daysLeft = Math.max(0, Math.floor((reconnectBy - Date.now()) / DAY));
     return { spotify: !this.loginWorks || !saved ? "trouble" : daysLeft <= 14 ? "renew_soon" : "ok", daysLeft };
   }
-  async loggedInSince(): Promise<number | null> {
-    return (await this.spotify?.auth.status())?.authorizedAt ?? null;
-  }
   /** Asking Spotify now and then finds a dead login before the party does. */
   async checkLogin(): Promise<void> {
     if (!this.ready) return;
-    this.loginWorks = await this.token().then(() => true, (e) => {
+    try {
+      // Also notices somebody who was taken off the app's list.
+      await (this.options.own ? this.noticeLogout(() => this.connection().accountId()) : this.token());
+      this.loginWorks = true;
+    } catch (e) {
       complain("Spotify login check failed", e);
-      return false;
-    });
-    if (this.loginWorks && this.options.own) this.account ??= await this.noticeLogout(() => this.connection().accountId()).catch(() => null);
+      this.loginWorks = false;
+      if (this.options.own && notInvited(e) instanceof NotInvitedError) throw notInvited(e);
+    }
   }
 
   async setClientId(clientId: string): Promise<void> {
@@ -220,12 +238,6 @@ export class HostMusic implements WatchedMusic {
     if (!this.spotify) throw new Error("Paste the Client ID first.");
     const { auth } = this.spotify;
     this.stopLogin();
-    if (this.options.publicUrl) {
-      const url = auth.authorizeUrl();
-      this.logins.set(new URL(url).searchParams.get("state")!, new URL(returnTo).pathname);
-      if (this.logins.size > 20) this.logins.delete(this.logins.keys().next().value!);
-      return url;
-    }
     const redirect = new URL(this.redirectUri);
     const server = createServer(async (req, res) => {
       const url = new URL(req.url ?? "/", redirect);
@@ -250,32 +262,16 @@ export class HostMusic implements WatchedMusic {
     return auth.authorizeUrl();
   }
 
-  /** Once in a while. The server sleeps when nobody is connected, which can happen while somebody types their Spotify password. */
-  mayTryAgain(): boolean {
-    if (Date.now() - this.triedAgainAt < 60_000) return false;
-    this.triedAgainAt = Date.now();
-    return true;
-  }
-  /** Where a login on the internet goes back to. A path on this server, never somewhere else. */
-  returnFor(query: URLSearchParams): string | null {
-    return this.logins.get(query.get("state") ?? "") ?? null;
-  }
-
-  /** On the internet the login comes back through the game's own address. Only the host who started it can finish it. */
-  async finishLogin(query: URLSearchParams): Promise<void> {
-    const state = query.get("state") ?? "";
-    if (!this.spotify || !this.logins.delete(state)) throw new LoginError("This login was not started by this host.");
-    await this.spotify.auth.handleCallback(query);
-    try {
-      this.account = await this.spotify.accountId();
-    } catch (e) {
-      // Spotify logs in anybody, and only then refuses the accounts that aren't on the app's list.
-      await this.disconnect();
-      throw e instanceof SpotifyApiError && e.status === 403 ? new NotInvitedError("This Spotify account isn't on the app's list.") : e;
-    }
-    this.live = this.hasLogin = true;
-    this.loginWorks = true;
+  /** On the internet: starts using a login that Spotify approved. The old one works until this moment. */
+  async adopt(tokens: StoredTokens): Promise<void> {
+    // First, so a disconnect that comes in between has the last word.
+    this.hasLogin = this.loginWorks = true;
     this.loginChanged(false);
+    await this.spotify!.auth.adopt(tokens).catch((e) => {
+      this.hasLogin = false;
+      throw e;
+    });
+    this.onSoundChange();
   }
 
   /** The browser player needs a token. It lasts an hour at most and only goes to the host. */
@@ -300,7 +296,6 @@ export class HostMusic implements WatchedMusic {
   async disconnect(): Promise<void> {
     this.live = this.options.own !== undefined;
     this.hasLogin = false;
-    this.account = null;
     this.output = null;
     this.refused = false;
     this.spotify?.useDevice(null);

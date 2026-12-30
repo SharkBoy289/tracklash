@@ -73,7 +73,7 @@ Each host needs Spotify Premium, and plays from their own account. Spotify allow
 1. In your app at https://developer.spotify.com/dashboard, open **User Management** and add the friend's name and the email address of their Spotify account.
 2. Send them the address. They open `/tv` and click **Connect Spotify**.
 
-Somebody who isn't on that list is told so, and nothing of theirs is kept. **Disconnect Spotify**, under ♪, deletes a host's login from the server. Without that it is deleted a month after they connected. Two browsers with the same Spotify account have to take turns.
+Somebody who isn't on that list is told so, and nothing of theirs is kept. **Disconnect Spotify**, under ♪, deletes a host's login from the server and ends it in every browser. Without that, a browser stays connected for a month after the last visit. Two browsers with the same Spotify account are one host and have to take turns.
 
 ## Your own domain (optional)
 

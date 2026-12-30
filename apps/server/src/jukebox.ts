@@ -21,8 +21,14 @@ export class Jukebox {
   /** One Spotify account is one pair of speakers, so only one game at a time gets them. Made-up songs have no such limit. */
   claim(listener: SoundListener): boolean {
     if (this.provider.name === "spotify" && this.busy && this.listener !== listener) return false;
+    // A game everybody left may still be running by itself. It waits from now on, and its host can continue it once the speakers are free.
+    if (this.provider.name === "spotify" && this.listener !== listener) this.listener?.soundLost("speaker");
     this.listener = listener;
     return true;
+  }
+  /** False while another game has the speakers. */
+  belongsTo(listener: SoundListener): boolean {
+    return this.provider.name !== "spotify" || this.listener === null || this.listener === listener;
   }
   get user(): SoundListener | null {
     return this.listener;

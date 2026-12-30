@@ -216,13 +216,17 @@ export class Room {
     if (error) return error;
     if (this.closed) return undefined;
     this.state = state;
-    if (["start", "resume", "next", "again"].includes(event.type)) this.host.sound.trust();
+    if (["start", "resume", "next", "again"].includes(event.type) && this.host.jukebox.belongsTo(this)) this.host.sound.trust();
     for (const effect of effects) {
       if (effect.type === "member_removed") {
         this.tokens.delete(effect.id);
         const connection = this.connections.get(effect.id);
         this.connections.delete(effect.id);
         connection?.removed();
+      }
+      // Another game has the speakers. Stopping would stop its song.
+      else if (!this.host.jukebox.belongsTo(this)) {
+        if (effect.type === "play") queueMicrotask(() => this.soundLost("speaker"));
       }
       else if (effect.type === "pause") {
         this.command++;

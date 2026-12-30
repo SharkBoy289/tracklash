@@ -47,12 +47,17 @@ async function startLogin(headers: Headers = {}, path = "/login") {
   const url = new URL(String(reply.headers.location), PUBLIC);
   return { url, state: url.searchParams.get("state") ?? "", cookie: String(reply.headers["set-cookie"] ?? "").split(";")[0]!, setCookie: reply.headers["set-cookie"] };
 }
-const finish = async (cookie: string, state: string, account: string) =>
-  String((await ask("GET", `/api/host/spotify/callback?code=${account}&state=${state}`, { cookie, "sec-fetch-site": "cross-site" })).headers.location);
-async function connectAs(account: string, headers: Headers = {}): Promise<string> {
-  const { cookie, state } = await startLogin(headers);
-  expect(await finish(cookie, state, account)).toBe("/tv");
-  return cookie;
+/** Spotify sends the browser back. Returns where it lands, and its cookies after that. */
+async function comeBack(cookie: string, state: string, account: string) {
+  const { headers } = await ask("GET", `/api/host/spotify/callback?code=${account}&state=${state}`, { cookie, "sec-fetch-site": "cross-site" });
+  return { to: String(headers.location), cookie: String(headers["set-cookie"] ?? "").split(";")[0]! };
+}
+const finish = async (cookie: string, state: string, account: string) => (await comeBack(cookie, state, account)).to;
+async function connectAs(account: string, before = ""): Promise<string> {
+  const { cookie, state } = await startLogin(before ? { cookie: before } : {});
+  const back = await comeBack([before, cookie].filter(Boolean).join("; "), state, account);
+  expect(back.to).toBe("/tv");
+  return back.cookie;
 }
 const screen = (cookie: string, origin = PUBLIC) => h.connect({}, { cookie, origin });
 async function openRoom(cookie: string) {
@@ -65,8 +70,13 @@ async function party(cookie: string) {
   await spot("POST", "/output", cookie, { id: "tv", name: "Living Room" });
   const { tv, session } = await openRoom(cookie);
   const phones: Client[] = [];
-  for (const name of ["Ana", "Bo", "Cy"]) phones.push((await h.joinAs(session.code, name)).phone);
-  return { tv, session, phones };
+  const seats: Session[] = [];
+  for (const name of ["Ana", "Bo", "Cy"]) {
+    const one = await h.joinAs(session.code, name);
+    phones.push(one.phone);
+    seats.push(one.session);
+  }
+  return { tv, session, phones, seats };
 }
 async function reach(tv: Client, phase: string, stage?: string) {
   await vi.waitFor(() => {
@@ -90,7 +100,8 @@ describe("a stranger on the internet", () => {
     const cookie = await connectAs("ana");
     const before = await status(cookie);
     const forged = `${cookie.slice(0, -4)}AAAA`;
-    const older = cookie.replace(/\.(\d+)\./, (_, t: string) => `.${Number(t) + 1}.`);
+    const older = cookie.replace(/\.(\d+)\.([\w-]+)$/, (_, t: string, seal: string) => `.${Number(t) + 1}.${seal}`);
+    const epoch = cookie.replace(".0.", ".1.");
     const other = cookie.replace(/=\w{4}/, "=0000");
     for (const [method, path] of HOST_ROUTES) {
       for (const [headers, peer] of [
@@ -98,6 +109,7 @@ describe("a stranger on the internet", () => {
         [{ cookie: forged }, FLY],
         [{ cookie: older }, FLY],
         [{ cookie: other }, FLY],
+        [{ cookie: epoch }, FLY],
         [{ cookie: "__Host-tracklash=x" }, FLY],
         // Pretending to be the host's own computer, or a proxy on the same machine that forgot to say so.
         [{ host: "127.0.0.1:3100", origin: "http://127.0.0.1:3100" }, "127.0.0.1"],
@@ -144,30 +156,36 @@ describe("connecting Spotify on the internet", () => {
     const { url, state, cookie, setCookie } = await startLogin();
     expect(url.searchParams.get("redirect_uri")).toBe(`${PUBLIC}/api/host/spotify/callback`);
     expect(url.searchParams.get("client_id")).toBe(CLIENT);
-    expect(setCookie).toMatch(/^__Host-tracklash=[\w.-]+; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
+    expect(setCookie).toMatch(/^__Host-tracklash-login=[\w.-]+; Path=\/; Max-Age=600; HttpOnly; Secure; SameSite=Lax$/);
 
     // A stranger who got hold of the link gets nowhere, and doesn't use it up.
     expect(await finish("", state, "eve")).toBe("/tv?spotify=failed");
-    const eve = (await startLogin()).cookie;
-    expect(await finish(eve, state, "eve")).toContain("accounts.spotify.com");
-    expect(await finish(eve, state, "eve")).toBe("/tv?spotify=failed");
-    expect((await ask("GET", "/api/host/session", { cookie: eve })).json()).toEqual({ needed: true, connected: false, yourAddress: "203.0.113.9" });
+    const eve = await startLogin();
+    expect(await finish(eve.cookie, state, "eve")).toBe("/tv?spotify=failed");
+    expect((await ask("GET", "/api/host/session", { cookie: eve.cookie })).json()).toEqual({ needed: true, connected: false, yourAddress: "203.0.113.9" });
 
-    expect(await finish(cookie, state, "ana")).toBe("/tv");
-    expect((await ask("GET", "/api/host/session", { cookie })).json()).toMatchObject({ connected: true });
-    for (const file of await readdir(join(dataDir, "hosts"))) expect(await readFile(join(dataDir, "hosts", file), "utf8")).not.toMatch(/secret-|ana/);
+    const ana = await comeBack(cookie, state, "ana");
+    expect(ana.to).toBe("/tv");
+    const visit = await ask("GET", "/api/host/session", { cookie: ana.cookie });
+    expect(visit.json()).toMatchObject({ connected: true });
+    // Every visit starts the month again.
+    expect(visit.headers["set-cookie"]).toMatch(/^__Host-tracklash=[\w.-]+; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
+    expect(await finish(cookie, state, "ana")).not.toBe("/tv");
+    for (const file of await readdir(join(dataDir, "hosts"))) expect(file + (await readFile(join(dataDir, "hosts", file), "utf8"))).not.toMatch(/secret-|ana/);
     // Mid-game the login runs in its own tab, and must not land on a second TV page.
-    const tab = await startLogin({ cookie }, "/login?tab=1");
+    const tab = await startLogin({}, "/login?tab=1");
     expect(await finish(tab.cookie, tab.state, "ana")).toBe("/api/host/spotify/done");
-    expect((await startLogin({ cookie, "sec-fetch-site": "cross-site" })).url.pathname).toBe("/tv");
+    expect((await startLogin({ "sec-fetch-site": "cross-site" })).url.pathname).toBe("/tv");
   });
 
-  it("starts over by itself when the server went to sleep during the login", async () => {
+  it("starts over by itself when the server went to sleep during the login, but only once", async () => {
     const { cookie, state } = await startLogin();
     h = await start();
-    const again = new URL(await finish(cookie, state, "ana"));
-    expect(again.host).toBe("accounts.spotify.com");
-    expect(await finish(cookie, again.searchParams.get("state")!, "ana")).toBe("/tv");
+    const again = await comeBack(cookie, state, "ana");
+    const second = new URL(again.to).searchParams.get("state")!;
+    expect(await finish(again.cookie, second, "ana")).toBe("/tv");
+    h = await start();
+    expect(await finish(again.cookie, second, "ana")).toBe("/tv?spotify=failed");
   });
 
   it("tells somebody whose account isn't on the app's list, and keeps nothing of theirs", async () => {
@@ -186,20 +204,56 @@ describe("connecting Spotify on the internet", () => {
     expect(await status(cookie)).toMatchObject({ connected: true });
   });
 
-  it("is over when the host disconnects, and after a month", async () => {
-    const [ana, bo] = [await connectAs("ana"), await connectAs("bo")];
+  it("is over when the host disconnects, everywhere and for good, and a month after the last visit", async () => {
+    const [ana, tv, bo] = [await connectAs("ana"), await connectAs("ana"), await connectAs("bo")];
     await spot("POST", "/disconnect", ana);
-    expect(await readdir(join(dataDir, "hosts"))).toHaveLength(1);
+    expect((await readdir(join(dataDir, "hosts"))).filter((f) => f.endsWith(".json"))).toHaveLength(1);
     expect(await screen(ana).emitWithAck("tv:create")).toEqual({ ok: false, error: "host_only" });
-    expect(await status(bo)).toMatchObject({ connected: true });
+    // Connecting at home later must not bring a friend's TV back to life, not even after a restart.
+    const home = await connectAs("ana");
+    h = await start();
+    for (const old of [ana, tv]) expect((await spot("GET", "", old)).statusCode).toBe(401);
+    expect(await status(home)).toMatchObject({ connected: true });
     h.clock.advance(30 * DAY - 1);
     expect((await spot("GET", "", bo)).statusCode).toBe(200);
     h.clock.advance(1);
     expect((await spot("GET", "", bo)).statusCode).toBe(401);
-    // No browser can use that login any more, so it doesn't stay on the server.
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 31 * DAY });
+  });
+
+  it("keeps a working login when connecting again goes wrong", async () => {
+    const ana = await connectAs("ana");
+    const { tv, phones } = await party(ana);
+    await phones[0]!.emitWithAck("player:start");
+    await reach(tv, "pick");
+    const attempt = async (account: string) => {
+      const { cookie, state } = await startLogin();
+      return finish(`${ana}; ${cookie}`, state, account);
+    };
+    expect(await attempt("guest")).toBe("/tv?spotify=not_invited");
+    expect(await attempt("bo")).toBe("/tv?spotify=other_account");
+    spotify.login.down = true;
+    expect(await attempt("ana")).toBe("/tv?spotify=failed");
+    spotify.login.down = false;
+    expect(await status(ana)).toMatchObject({ connected: true, output: { id: "tv" } });
+    expect(tv.view?.paused).toBeNull();
+    expect((await readdir(join(dataDir, "hosts"))).filter((f) => f.endsWith(".json"))).toHaveLength(1);
+  });
+
+  it("ends for somebody who is taken off the app's list", async () => {
+    const ana = await connectAs("ana");
+    spotify.login.banned.add("ana");
     await h.checkLogins();
-    expect(await readdir(join(dataDir, "hosts"))).toEqual([]);
+    expect((await spot("GET", "", ana)).statusCode).toBe(401);
+    expect(await screen(ana).emitWithAck("tv:create")).toEqual({ ok: false, error: "host_only" });
+  });
+
+  it("stops the test song when the host disconnects during it", async () => {
+    const ana = await connectAs("ana");
+    await spot("POST", "/output", ana, { id: "tv", name: "Living Room" });
+    expect((await spot("POST", "/test", ana)).statusCode).toBe(200);
+    expect(spotify.account("ana").state.playing).not.toBeNull();
+    await spot("POST", "/disconnect", ana);
+    expect(spotify.account("ana").state.playing).toBeNull();
   });
 
   it("reports the login's health: a colour for everybody, the days for the host", async () => {
@@ -250,22 +304,53 @@ describe("two hosts at the same time", () => {
     expect(two.tv.view?.paused).toBeNull();
 
     // Connecting again in the same browser brings the music back to the same room.
-    await connectAs("ana", { cookie: ana });
-    await spot("POST", "/output", ana, { id: "tv", name: "Living Room" });
+    const anaAgain = await connectAs("ana", ana);
+    await spot("POST", "/output", anaAgain, { id: "tv", name: "Living Room" });
     await reach(two.tv, "winner");
     await vi.waitFor(() => expect(one.tv.view?.paused).not.toBe("login"));
     expect(A.overlaps + B.overlaps).toBe(0);
   }, 20_000);
 
-  it("with one account between them have to take turns", async () => {
+  it("with one account between them have to take turns, whatever happens to their screens", async () => {
     const [laptop, tv] = [await connectAs("ana"), await connectAs("ana")];
+    const A = spotify.account("ana").state;
     const one = await party(laptop);
     const two = await party(tv);
     await one.phones[0]!.emitWithAck("player:start");
     expect(await two.phones[0]!.emitWithAck("player:start")).toEqual({ ok: false, error: "music_busy" });
     expect((await spot("POST", "/test", tv)).statusCode).toBe(502);
+    await reach(one.tv, "pick");
+    await pickAll(one.phones, "disco");
+    await reach(one.tv, "listen", "clip");
+    await vi.waitFor(() => expect(A.playing).not.toBeNull());
+
+    // Everybody in the first room loses the Wi-Fi, so the other room gets the speakers.
     for (const c of [one.tv, ...one.phones]) c.disconnect();
     await vi.waitFor(async () => expect(await two.phones[0]!.emitWithAck("player:start")).toMatchObject({ ok: true }));
+    await vi.waitFor(() => expect(A.playing).toBeNull());
+    const back = screen(laptop);
+    await back.emitWithAck("tv:resume", one.session);
+    await vi.waitFor(() => expect(back.view?.paused).toBe("speaker"));
+    await reach(two.tv, "pick");
+    await pickAll(two.phones, "polka");
+    await reach(two.tv, "listen", "clip");
+    await vi.waitFor(() => expect(A.playing).not.toBeNull());
+    // Time passes in the first room too. It has to stay quiet, and must not stop the other one's song.
+    expect(back.view?.paused).toBe("speaker");
+    const song = A.playing;
+    const vip = h.connect();
+    await vip.emitWithAck("player:resume", one.seats[0]!);
+    expect(await vip.emitWithAck("player:resume_show")).toEqual({ ok: false, error: "music_busy" });
+    expect(A.playing).toBe(song);
+    expect(A.overlaps).toBe(0);
+  }, 20_000);
+
+  it("a TV that connects a different account gets a new room, not the old lobby", async () => {
+    const { session, tv } = await openRoom(await connectAs("ana"));
+    tv.disconnect();
+    const bo = screen(await connectAs("bo"));
+    expect(await bo.emitWithAck("tv:resume", session)).toEqual({ ok: false, error: "session_expired" });
+    expect(await bo.emitWithAck("tv:create")).toMatchObject({ ok: true });
   });
 
   it("both get their own room, login and speaker back after a restart", async () => {

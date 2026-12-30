@@ -1,18 +1,19 @@
 import type { IncomingMessage } from "node:http";
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { MusicProvider } from "@tracklash/core";
 import type { Speaker, SpotifyHealth } from "@tracklash/protocol";
 import type { Clock } from "./clock.ts";
-import { SESSION_MS, type HostAccess } from "./host-access.ts";
-import { HostMusic, type HostMusicOptions } from "./host-music.ts";
+import type { HostAccess } from "./host-access.ts";
+import { HostMusic, newLogin, NotInvitedError, type HostMusicOptions } from "./host-music.ts";
 import { Jukebox } from "./jukebox.ts";
 import { complain } from "./log.ts";
-import { SoundWatch, type SoundListener } from "./sound-watch.ts";
+import { SoundWatch } from "./sound-watch.ts";
 
-/** Whoever provides the music for a room: one Spotify account with its own queue and its own speaker. Hosts share nothing. */
+/** Whoever provides the music for a room: one Spotify account with its own queue and its own speaker, however many browsers it is used in. Hosts share nothing. */
 export interface Host {
   readonly id: string;
+  epoch: number;
   readonly music: MusicProvider;
   readonly jukebox: Jukebox;
   readonly sound: SoundWatch;
@@ -29,12 +30,16 @@ export interface OnlineSpotify extends Pick<HostMusicOptions, "fetch" | "findFor
 const HOME = "home";
 const ID = /^[0-9a-f]{32}$/;
 const CHECK_MS = 60 * 60_000;
-/** Far more than the handful of people Spotify allows, so only somebody making a mess gets here. */
-const MAX_HOSTS = 200;
+const LOGIN_MS = 10 * 60_000;
+const MAX_LOGINS = 1_000;
 const WORST_FIRST: SpotifyHealth[] = ["reconnect", "trouble", "renew_soon", "ok"];
+
+/** Mid-game, somebody connected a different account than the game started with. */
+export class OtherAccountError extends Error {}
 
 export class Hosts {
   private hosts = new Map<string, Host>();
+  private logins = new Map<string, { login: ReturnType<typeof newLogin>; back: string; at: number }>();
   private timer: NodeJS.Timeout | null = null;
   /** Set once the rooms exist. */
   inUse: (host: Host) => boolean = () => false;
@@ -44,7 +49,7 @@ export class Hosts {
   static async open(music: MusicProvider, clock: Clock, access: HostAccess, online: OnlineSpotify | null): Promise<Hosts> {
     const hosts = new Hosts(clock, access, online);
     if (!online) {
-      hosts.add(HOME, music);
+      hosts.add(HOME, music, 0);
       return hosts;
     }
     // Every login is one file, so whoever connected before a restart is still connected after it.
@@ -56,40 +61,60 @@ export class Hosts {
     return hosts;
   }
 
-  /** The host who sent this request. Undefined: nobody here has started a login in this browser. */
+  /** The host who sent this request. Undefined: nobody has connected Spotify in this browser. */
   of(req: IncomingMessage): Host | undefined {
-    return this.hosts.get(this.online ? (this.access.session(req.headers) ?? "") : HOME);
+    if (!this.online) return this.hosts.get(HOME);
+    const session = this.access.session(req.headers);
+    const host = this.hosts.get(session?.id ?? "");
+    return host?.epoch === session?.epoch ? host : undefined;
   }
 
-  /** The host with this id, made now if needed. Null when the server has no room for another. */
+  /** The host with this id, made now if needed. Only for ids that belong to an approved account. */
   async start(id: string): Promise<Host | null> {
     const known = this.hosts.get(id);
     if (known) return known;
     if (!this.online || !ID.test(id)) return null;
-    if (this.hosts.size >= MAX_HOSTS) {
-      // Somebody who never finished a login makes way.
-      const idle = [...this.hosts.values()].find((h) => !this.connected(h) && !this.inUse(h));
-      if (!idle) return null;
-      this.hosts.delete(idle.id);
-    }
     const { dataDir, clientId, key, ...rest } = this.online;
     const music = await HostMusic.open({ ...rest, dataDir, publicUrl: this.access.origin, own: { clientId, key, file: join("hosts", `${id}.json`) } });
-    return this.hosts.get(id) ?? this.add(id, music);
+    const epoch = Number(await readFile(this.epochFile(id), "utf8").catch(() => "0")) || 0;
+    return this.hosts.get(id) ?? this.add(id, music, epoch);
+  }
+
+  /** Where to send a browser that wants to connect Spotify. Changes nothing until Spotify approves. */
+  startLogin(back: string): { url: string; state: string } {
+    for (const [state, { at }] of this.logins) if (Date.now() - at > LOGIN_MS || this.logins.size >= MAX_LOGINS) this.logins.delete(state);
+    const login = newLogin({ clientId: this.online!.clientId, publicUrl: this.access.origin!, fetch: this.online!.fetch });
+    this.logins.set(login.state, { login, back, at: Date.now() });
+    return login;
+  }
+  /** The page to return to, or null when this server doesn't know the login (any more). */
+  returnFor(state: string): string | null {
+    return this.logins.get(state)?.back ?? null;
+  }
+  /** The host whose account this is, connected. Throws, and leaves every working login alone, when Spotify says no. */
+  async finishLogin(query: URLSearchParams, current: Host | undefined): Promise<Host> {
+    const state = query.get("state") ?? "";
+    const { login } = this.logins.get(state)!;
+    this.logins.delete(state);
+    const { account, tokens } = await login.finish(query);
+    const id = this.access.hostId(account);
+    // The game would go on waiting for the first account while its host believes all is well.
+    if (current && current.id !== id && current.jukebox.busy) throw new OtherAccountError("A game is running with another Spotify account.");
+    const host = (await this.start(id))!;
+    await (host.music as HostMusic).adopt(tokens);
+    return host;
+  }
+  async disconnect(host: Host): Promise<void> {
+    // Afterwards nobody could stop the song any more.
+    if (host.jukebox.user?.inSong) await host.jukebox.pause().catch((e) => complain("pause failed", e));
+    host.epoch++;
+    if (this.online) await writeFile(this.epochFile(host.id), String(host.epoch), { mode: 0o600 }).catch((e) => complain("A disconnect can't be saved", e));
+    await (host.music as HostMusic).disconnect();
   }
 
   /** On the internet, a working Spotify login is what makes somebody a host. At home everybody in the room may open one. */
   connected(host: Host | undefined): boolean {
     return host !== undefined && (!this.online || (host.music instanceof HostMusic && host.music.ready));
-  }
-
-  /** Two browsers can be logged in to the same Spotify account, and that account still plays one song at a time. */
-  claim(host: Host, room: SoundListener): boolean {
-    return !this.accountBusy(host) && host.jukebox.claim(room);
-  }
-  /** True while another host's game is using this host's account. */
-  accountBusy(host: Host): boolean {
-    const account = (h: Host) => (h.music instanceof HostMusic ? h.music.account : null);
-    return account(host) !== null && [...this.hosts.values()].some((h) => h !== host && h.jukebox.busy && account(h) === account(host));
   }
 
   speakers(): Record<string, Speaker> {
@@ -109,7 +134,7 @@ export class Hosts {
     return WORST_FIRST.find((s) => states.some((one) => one.spotify === s)) ?? "practice";
   }
 
-  /** Logins can die quietly between game nights. Also clears out the ones no browser can use any more. */
+  /** Logins can die quietly between game nights. */
   watch(): void {
     void this.checkLogins();
     this.timer = setInterval(() => void this.checkLogins(), CHECK_MS).unref();
@@ -117,11 +142,7 @@ export class Hosts {
   async checkLogins(): Promise<void> {
     for (const host of [...this.hosts.values()]) {
       if (!(host.music instanceof HostMusic)) continue;
-      if (this.online && !this.inUse(host)) {
-        const since = await host.music.loggedInSince().catch(() => null);
-        if (since !== null && since + SESSION_MS < Date.now()) await host.music.disconnect().catch((e) => complain("An old login can't be removed", e));
-      }
-      await host.music.checkLogin();
+      await host.music.checkLogin().catch((e) => (e instanceof NotInvitedError ? this.disconnect(host) : complain("login check", e)));
     }
   }
 
@@ -130,9 +151,12 @@ export class Hosts {
     for (const host of this.hosts.values()) host.sound.close();
   }
 
-  private add(id: string, music: MusicProvider): Host {
+  private epochFile(id: string): string {
+    return join(this.online!.dataDir, "hosts", `${id}.epoch`);
+  }
+  private add(id: string, music: MusicProvider, epoch: number): Host {
     const jukebox = new Jukebox(music, () => this.clock.now());
-    const host = { id, music, jukebox, sound: new SoundWatch(jukebox, this.clock) };
+    const host: Host = { id, epoch, music, jukebox, sound: new SoundWatch(jukebox, this.clock) };
     this.hosts.set(id, host);
     return host;
   }

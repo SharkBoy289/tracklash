@@ -68,7 +68,7 @@ export function pretendSpotify() {
 
 /** Several accounts, each with its own player. Logging in with the code "ana" gets Ana's. "guest" isn't on the app's list. */
 export function pretendAccounts() {
-  const login = { seconds: 3600 };
+  const login = { seconds: 3600, banned: new Set(["guest"]), down: false };
   const accounts = new Map<string, ReturnType<typeof pretendSpotify>>();
   const account = (name: string) => {
     if (!accounts.has(name)) accounts.set(name, pretendSpotify());
@@ -84,7 +84,8 @@ export function pretendAccounts() {
     }
     if (url.hostname === "spotify.link") return new Response(null, { status: 302, headers: { location: `https://open.spotify.com/track/${id(7)}` } });
     const name = new Headers(init.headers).get("authorization")!.replace("Bearer secret-access-", "");
-    if (name === "guest") return no(403);
+    if (login.banned.has(name)) return no(403);
+    if (url.pathname === "/v1/me" && login.down) return no(503);
     if (url.pathname === "/v1/me") return account(name).state.revoked ? no(401) : json({ id: name });
     return account(name).fetcher(input, { ...init, headers: { authorization: "Bearer secret-access" } });
   }) as typeof fetch;

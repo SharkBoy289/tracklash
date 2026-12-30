@@ -45,6 +45,8 @@ export class SpotifyAuth {
   private refreshing: Promise<string> | null = null;
   /** Goes up on login and disconnect, so a refresh that was already running cannot overwrite the new state. */
   private generation = 0;
+  /** Saves and clears run one at a time, so a slow save can't bring back a login that was just removed. */
+  private storing: Promise<unknown> = Promise.resolve();
 
   constructor(options: SpotifyAuthOptions) {
     if (!options.clientId) throw new SpotifyError("A Spotify Client ID is required");
@@ -81,6 +83,7 @@ export class SpotifyAuth {
     this.pending.delete(state);
     if (!login || login.expiresAt <= this.now()) throw new LoginError("This login was not started here or has expired. Start again.");
     if (query.has("error")) throw new LoginError(query.get("error") === "access_denied" ? "Spotify access was not granted" : "Spotify refused the login");
+    const generation = this.generation;
     const code = query.get("code");
     if (!code) throw new LoginError("Spotify sent no login code");
 
@@ -88,11 +91,17 @@ export class SpotifyAuth {
     if (oauthError(reply.json) === "invalid_grant") throw new LoginError("The login code was refused. Start again.");
     const grant = readGrant(reply);
     if (!grant.refreshToken) throw new LoginError("Spotify sent no refresh token");
-    const tokens = { ...grant, refreshToken: grant.refreshToken, expiresAt: this.now() + grant.lifetimeMs, authorizedAt: this.now() };
-    this.generation++;
+    if (generation !== this.generation) throw new LoginError("Something else happened to the login meanwhile. Start again.");
+    await this.adopt({ ...grant, refreshToken: grant.refreshToken, expiresAt: this.now() + grant.lifetimeMs, authorizedAt: this.now() });
+  }
+
+  /** Takes over a finished login. */
+  async adopt(tokens: StoredTokens): Promise<void> {
+    const mine = ++this.generation;
     this.refreshing = null;
     await this.keep(toStored(tokens));
-    if (this.unsaved) await this.options.store.save(this.tokens!); // A login that cannot be saved should fail loudly.
+    if (mine !== this.generation) return;
+    if (this.unsaved) await this.store(() => this.options.store.save(this.tokens!)); // A login that cannot be saved should fail loudly.
     this.unsaved = false;
   }
 
@@ -138,7 +147,12 @@ export class SpotifyAuth {
     this.refreshing = null;
     this.tokens = null;
     this.unsaved = false;
-    await this.options.store.clear();
+    await this.store(() => this.options.store.clear());
+  }
+  private store(run: () => Promise<void>): Promise<void> {
+    const done = this.storing.then(run);
+    this.storing = done.catch(() => {});
+    return done;
   }
 
   private async current(): Promise<StoredTokens | null> {
@@ -172,7 +186,7 @@ export class SpotifyAuth {
   private async keep(tokens: StoredTokens): Promise<void> {
     this.tokens = tokens;
     try {
-      await this.options.store.save(tokens);
+      await this.store(() => this.options.store.save(tokens));
       this.unsaved = false;
     } catch {
       this.unsaved = true; // Shown by status(); the next getAccessToken() tries again.

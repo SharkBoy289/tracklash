@@ -1,4 +1,4 @@
-import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
 import { clientAddress, limitKey } from "./address.ts";
 import { BoundedRateLimiter } from "./vendor/matah.ts";
@@ -32,7 +32,14 @@ export interface HostAccessOptions {
   now?: () => number;
 }
 
-/** Tells hosts apart. On the internet every browser that starts a Spotify login gets a cookie of its own. */
+export interface HostSession {
+  id: string;
+  /** Goes up when the host disconnects, so cookies from before that stay useless, also on a friend's TV. */
+  epoch: number;
+}
+const LOGIN_COOKIE = "__Host-tracklash-login";
+
+/** Tells hosts apart. On the internet a browser gets its cookie once Spotify has said whose account it is. */
 export class HostAccess {
   /** Not `now`, which tests move: this limit runs on its own steady clock. */
   private logins = new BoundedRateLimiter(10, 1 / 30, 10_000, 3_600_000);
@@ -69,27 +76,40 @@ export class HostAccess {
   }
 
   /** Which host's browser this is, or null. */
-  session(headers: IncomingHttpHeaders): string | null {
+  session(headers: IncomingHttpHeaders): HostSession | null {
     if (!this.origin || !this.key) return null;
-    const value = headers.cookie?.split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-    const m = /^([0-9a-f]{32})\.(\d{1,15})\.([\w-]{43})$/.exec(value ?? "");
+    const m = /^(([0-9a-f]{32})\.(\d{1,9})\.(\d{1,15}))\.([\w-]{43})$/.exec(readCookie(headers, COOKIE));
     if (!m) return null;
-    const [, id, expires, seal] = m as unknown as [string, string, string, string];
-    if (!timingSafeEqual(this.seal(id, expires, this.key), Buffer.from(seal, "base64url"))) return null;
-    return Number(expires) > this.now() ? id : null;
+    const [, sealed, id, epoch, expires, seal] = m as unknown as [string, string, string, string, string, string];
+    if (!timingSafeEqual(this.seal(sealed), Buffer.from(seal, "base64url"))) return null;
+    return Number(expires) > this.now() ? { id, epoch: Number(epoch) } : null;
   }
 
-  /** The same browser stays the same host, so connecting again brings the music back to the room it has open. */
-  newSession(headers: IncomingHttpHeaders): { id: string; cookie: string } {
-    if (!this.key) throw new Error("The server has no key for host cookies.");
-    const id = this.session(headers) ?? randomBytes(16).toString("hex");
-    const expires = String(this.now() + SESSION_MS);
-    // Lax, not Strict: the browser comes back from Spotify's login through a link on another site.
-    return { id, cookie: `${COOKIE}=${id}.${expires}.${this.seal(id, expires, this.key).toString("base64url")}; Path=/; Max-Age=${SESSION_MS / 1000}; HttpOnly; Secure; SameSite=Lax` };
+  /** Lasts a month from the last visit. */
+  hostCookie({ id, epoch }: HostSession): string {
+    const sealed = `${id}.${epoch}.${this.now() + SESSION_MS}`;
+    return cookie(COOKIE, `${sealed}.${this.seal(sealed).toString("base64url")}`, SESSION_MS / 1000);
   }
 
+  /** Ties a login to the browser that started it, so nobody can be logged in to somebody else's account through a link. */
+  loginCookie(state: string, again: boolean): string {
+    return cookie(LOGIN_COOKIE, `${again ? 1 : 0}${state}`, 600);
+  }
+  startedLogin(headers: IncomingHttpHeaders): { state: string; again: boolean } {
+    const value = readCookie(headers, LOGIN_COOKIE);
+    return { state: value.slice(1), again: value.startsWith("1") };
+  }
+
+  /** The same account is always the same host. The name itself is never stored. */
+  hostId(account: string): string {
+    return createHmac("sha256", this.key!).update(`account.${account}`).digest("hex").slice(0, 32);
+  }
   /** Sealed instead of remembered, so a restart mid-game doesn't turn the TV into a stranger. */
-  private seal(id: string, expires: string, key: Buffer): Buffer {
-    return createHmac("sha256", key).update(`tracklash-host-session.${id}.${expires}`).digest();
+  private seal(text: string): Buffer {
+    return createHmac("sha256", this.key!).update(`session.${text}`).digest();
   }
 }
+
+const readCookie = (headers: IncomingHttpHeaders, name: string) => headers.cookie?.split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? "";
+/** Lax, not Strict: the browser comes back from Spotify's login through a link on another site. */
+const cookie = (name: string, value: string, seconds: number) => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;

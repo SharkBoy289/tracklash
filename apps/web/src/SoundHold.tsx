@@ -78,9 +78,8 @@ export function SoundHold({ view, music }: { view: RoomView; music: Music }) {
     return (
       <div className="tv hold" role="status">
         <p className="headline">Spotify logged out</p>
-        {status
+        {status || location.protocol === "https:"
           ? <><a className="cta hold-cta" href={LOGIN_TAB} target="_blank" rel="noopener">Connect Spotify again</a><p className="big">It opens in a new tab. {view.paused === "login" ? "The game goes on by itself after that." : "Come back here after that."}</p></>
-          : location.protocol === "https:" ? <p className="big">Sign in as the host on this page to connect it again.</p>
           : <p className="big">On the computer that runs the game, open <b>127.0.0.1:{location.port || "80"}{LOGIN_TAB}</b></p>}
         {byHand}
       </div>

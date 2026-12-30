@@ -160,12 +160,18 @@ export async function createApp(options: AppOptions) {
       return false;
     };
 
+    /** Whoever connected another account since wants a room with that one, not the old lobby that waits for the first. */
+    const tvRoom = (code: string) => {
+      const room = rooms.get(code);
+      const mine = online ? host() : undefined;
+      return room && mine && room.host !== mine && !room.playing ? undefined : room;
+    };
     // The seat comes with the connection. Phones send whatever was tapped while offline before anything else,
     // so asking for the seat in a separate message would come too late.
     const hello = seatHello.safeParse(socket.handshake.auth);
     if (hello.success) {
       const { kind, code, token } = hello.data;
-      const room = rooms.get(code);
+      const room = kind === "tv" ? tvRoom(code) : rooms.get(code);
       const id = room?.resume(token, connection, kind);
       if (room && id) seat = { room, id };
     }
@@ -202,7 +208,7 @@ export async function createApp(options: AppOptions) {
       if (!guarded(ack, true)) return;
       const request = resumeRequest.safeParse(req);
       if (!request.success) return refuse(ack, "bad_request");
-      const room = rooms.get(request.data.code);
+      const room = kind === "tv" ? tvRoom(request.data.code) : rooms.get(request.data.code);
       const id = room?.resume(request.data.token, connection, kind);
       if (!room || !id) return refuse(ack, "session_expired");
       if (seat && (seat.room !== room || seat.id !== id)) leave();
@@ -228,20 +234,20 @@ export async function createApp(options: AppOptions) {
     const seed = () => Math.floor(rng() * 2 ** 32);
     socket.on("player:start", (ack) => {
       if (!guarded(ack, false)) return;
-      if (seat && !hosts.claim(seat.room.host, seat.room)) return refuse(ack, "music_busy");
+      if (seat && !seat.room.host.jukebox.claim(seat.room)) return refuse(ack, "music_busy");
       act(ack, (id) => ({ type: "start", id, seed: seed(), pool: [...options.prompts] }));
     });
     socket.on("player:next", (ack) => {
       if (!guarded(ack, false)) return;
       // After a restart this can be the button that starts the show again.
-      if (seat && !hosts.claim(seat.room.host, seat.room)) return refuse(ack, "music_busy");
+      if (seat && !seat.room.host.jukebox.claim(seat.room)) return refuse(ack, "music_busy");
       act(ack, (id) => ({ type: "next", id }));
     });
     socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
     socket.on("player:pause", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "pause", id })));
     socket.on("player:resume_show", (ack) => {
       if (!guarded(ack, false)) return;
-      if (seat && !hosts.claim(seat.room.host, seat.room)) return refuse(ack, "music_busy");
+      if (seat && !seat.room.host.jukebox.claim(seat.room)) return refuse(ack, "music_busy");
       act(ack, (id) => ({ type: "resume", id }));
     });
     socket.on("player:kick", parsed(kickRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "kick", id, targetId: req.id }))));
