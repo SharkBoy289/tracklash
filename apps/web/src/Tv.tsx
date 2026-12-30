@@ -15,6 +15,7 @@ import { TvGame } from "./TvGame.tsx";
 import { useAwake } from "./useAwake.ts";
 import { ask, useRoom } from "./useRoom.ts";
 import { gameConfig, useTunes } from "./useTunes.ts";
+import "./narrow.css";
 
 /** Inside the demo page, which has the start button and wants to know the room code. */
 const inDemo = window.parent !== window && new URLSearchParams(location.search).has("demo");

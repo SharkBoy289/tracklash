@@ -44,6 +44,9 @@ test("a phone can hear its song and choose where it starts before locking it in"
   await ana.mouse.move(...at(0.27), { steps: 8 });
   await ana.mouse.up();
   await expect(ana.getByText(/The TV plays 0:(3[5-9]|4[0-3]) to/)).toBeVisible();
+  // And a tap next to it moves it there.
+  await ana.touchscreen.tap(...at(0.8));
+  await expect(ana.getByText(/The TV plays 2:(2\d|3\d) to/)).toBeVisible();
   await slider.fill("90000");
   await expect(ana.getByRole("button", { name: "Lock it in" })).toBeInViewport({ ratio: 1 });
   await ana.screenshot({ path: info.outputPath("12-preview-phone.png") });

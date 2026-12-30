@@ -1,5 +1,6 @@
 import type { RevealCard, RoomView } from "@tracklash/protocol";
 import { Confetti } from "./Confetti.tsx";
+import { Emblem } from "./Emblem.tsx";
 import { chips } from "./show.ts";
 import { takeoverAt } from "./sounds.ts";
 
@@ -27,11 +28,12 @@ export function AllIn({ voting }: { voting: boolean }) {
   return <div className="all-in" data-testid="all-in" role="status"><p className="shout">{voting ? "Votes are in" : "All in"}</p></div>;
 }
 
-export function Takeover({ card }: { card: RevealCard }) {
+export function Takeover({ card, by }: { card: RevealCard; by: RoomView["players"][number] | undefined }) {
   return (
     <div className="beat takeover" data-testid="takeover" aria-hidden="true" style={{ animationDelay: `${takeoverAt(chips(card))}s` }}>
       <Confetti />
       <div>
+        <Emblem of={by} />
         <p className="shout" style={{ animationDelay: `${takeoverAt(chips(card))}s` }}>{card.fooled ? "Fooled!" : <>Trac<b>klash!</b></>}</p>
         <p className="under">{card.fooled ? "Nobody saw that coming." : "Every vote in the room. Bonus points."}</p>
       </div>

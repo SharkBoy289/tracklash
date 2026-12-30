@@ -1,6 +1,7 @@
 import type { ClientEvents, Reply, RoomView, ServerEvents, Session } from "@tracklash/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
+import { outdated } from "./fresh.ts";
 import { loadSession, saveSession } from "./session.ts";
 
 export type RoomSocket = Socket<ServerEvents, ClientEvents>;
@@ -48,8 +49,12 @@ export function useRoom(kind: "tv" | "player", wantedCode = "") {
       }
     };
     socket.auth = (give) => give(session.current ? { kind, ...session.current } : {});
+    let before = false;
     const onConnect = () => {
       setConnected(true);
+      // An update cuts every connection. Phones keep their seat through a reload. A TV with a room would lose its sound until somebody clicks, so it waits.
+      if (before && (kind === "player" || !session.current)) void outdated().then((old) => old && location.reload());
+      before = true;
       void resume();
     };
     const onSnapshot = (next: RoomView) => {

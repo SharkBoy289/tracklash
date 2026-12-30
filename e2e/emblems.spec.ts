@@ -25,6 +25,21 @@ test("everybody gets their own emblem and can choose another in the lobby", asyn
     await tv.waitForTimeout(500);
     await tv.screenshot({ path: info.outputPath(`emblems-tv-${w}.png`) });
   }
+  // Someone may open the TV page on a phone or in a small window. No character may cover a name, the code or the QR code.
+  for (const [w, h] of [[390, 844], [360, 640], [700, 500]] as const) {
+    await tv.setViewportSize({ width: w, height: h });
+    const covered = await tv.evaluate(() => {
+      const box = (el: Element) => el.getBoundingClientRect();
+      const others = [...document.querySelectorAll(".seat > span, .code, .qr, .join .logo")];
+      return [...document.querySelectorAll(".seat")].flatMap((seat) => [seat, seat.querySelector(".emblem")!].flatMap((el) => others
+        .filter((o) => !(el === seat && seat.contains(o)))
+        .filter((o) => box(el).left < box(o).right - 1 && box(o).left < box(el).right - 1 && box(el).top < box(o).bottom - 1 && box(o).top < box(el).bottom - 1)
+        .map((o) => `${seat.textContent} covers ${o.className}`)));
+    });
+    expect(covered, `${w}x${h}`).toEqual([]);
+    await tv.waitForTimeout(300);
+    await tv.screenshot({ path: info.outputPath(`emblems-tv-${w}.png`), fullPage: true });
+  }
   await bo.setViewportSize({ width: 360, height: 720 });
   await bo.screenshot({ path: info.outputPath("emblems-phone.png"), fullPage: true });
 });

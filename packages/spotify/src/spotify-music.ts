@@ -34,6 +34,8 @@ export interface SpotifyMusicOptions {
   confirmForMs?: number;
   /** How long a device that just appeared may take to show up in the device list. */
   findForMs?: number;
+  /** Told how far off Spotify was when it started a song somewhere else than asked. */
+  onWrongPlace?: (offMs: number) => void;
 }
 
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{22}$/;
@@ -52,6 +54,7 @@ export class SpotifyMusic implements MusicProvider {
   private readonly confirmEveryMs: number;
   private readonly confirmForMs: number;
   private readonly findForMs: number;
+  private readonly onWrongPlace: (offMs: number) => void;
   private device: { id: string; name: string | null } | null = null;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -64,6 +67,7 @@ export class SpotifyMusic implements MusicProvider {
     this.confirmEveryMs = options.confirmEveryMs ?? 250;
     this.confirmForMs = options.confirmForMs ?? 4000;
     this.findForMs = options.findForMs ?? 5000;
+    this.onWrongPlace = options.onWrongPlace ?? (() => {});
     this.api = new SpotifyApi({
       auth: this.auth, fetch: this.fetcher, now: this.now, sleep: this.sleep,
       timeoutMs: this.timeoutMs, maxRetryWaitMs: options.maxRetryWaitMs ?? 5000,
@@ -151,7 +155,9 @@ export class SpotifyMusic implements MusicProvider {
         await start(id);
       }
       const startedAt = this.now();
+      let seen: PlaybackState | null = null;
       const confirmed = await this.confirm((s) => {
+        seen = s;
         if (s === null || !s.isPlaying || (s.deviceId !== null && s.deviceId !== id)) return false;
         if (s.uri === uri || s.linkedFromUri === uri) return true;
         // Spotify may play the same song under another id and no longer reliably says so. Then the place in the song gives it away.
@@ -159,7 +165,25 @@ export class SpotifyMusic implements MusicProvider {
         return s.deviceId === id && s.uri !== null && position > 0 && s.progressMs !== null && Math.abs(s.progressMs - expected) < SAME_PLACE_MS;
       });
       if (!confirmed) throw new PlaybackNotConfirmedError("Spotify accepted the song but did not start it");
+      await this.correctPlace(seen, id, position, startedAt).catch(() => {});
     });
+  }
+
+  /** Some players start a song at the top, or where it last stopped. The right song in the wrong place still counts as playing, so this never fails the song. */
+  private async correctPlace(seen: PlaybackState | null, device: string, position: number, startedAt: number): Promise<void> {
+    const off = (s: PlaybackState | null) => {
+      if (!s?.isPlaying || s.progressMs === null) return 0;
+      const early = s.progressMs - position;
+      const late = early - (this.now() - startedAt);
+      return early < -SAME_PLACE_MS ? early : late > SAME_PLACE_MS ? late : 0;
+    };
+    if (!off(seen)) return;
+    // The first answer after a start can be an old one.
+    await this.sleep(this.confirmEveryMs);
+    const offMs = off(await this.playbackState());
+    if (!offMs) return;
+    this.onWrongPlace(offMs);
+    await this.api.call("PUT", "/me/player/seek", { query: { position_ms: String(position), device_id: device } });
   }
 
   /** Resolves once nothing is playing. Already paused, or no active device, counts as done. */
