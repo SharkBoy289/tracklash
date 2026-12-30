@@ -51,7 +51,7 @@ test("pokes in the lobby, faces during songs, opening acts and a podium", async 
       await expect(tv.locator(".now h1")).not.toHaveText(title);
     }
     // In round 1, one song is already over.
-    await skip((round === 1 ? 3 : 4) * 37_000);
+    await skip((round === 1 ? 3 : 4) * 22_000);
     // Everyone votes for Ana or Bo, so Cy and Dee are always the opening acts.
     for (const [p, of] of [[ana, 1], [bo, 0], [cy, 0], [dee, 0]] as const) {
       const wanted = p.getByRole("button", { name: `Tune ${of} Of Round ${round}` });

@@ -102,7 +102,7 @@ test("phones explain the game while people wait, in the mode the VIP chose", asy
   await song.blur();
   await expect(tv.getByText("s songs")).toBeHidden();
   await ana.getByRole("button", { name: "More: Song seconds" }).click();
-  await expect(tv.getByText("30 s songs")).toBeVisible();
+  await expect(tv.getByText("20 s songs")).toBeVisible();
   await ana.getByRole("button", { name: "Song seconds: automatic" }).click();
   await expect(tv.getByText("s songs")).toBeHidden();
   await ana.getByLabel("Prompts and songs").selectOption("movies");

@@ -84,12 +84,11 @@ const WAITS = {
   suspects: ["voteSeconds", 2.25],
 } as const;
 
-export const LONGEST_CLIP_MS = 35_000;
 /** `brief`: the final and duels, where songs come close together. */
 export function clipMs(playerCount: number, brief: boolean, seconds: number | null = null): number {
   if (seconds !== null) return Math.round(brief ? (seconds * 2) / 3 : seconds) * 1_000;
-  if (brief) return 15_000;
-  return playerCount <= 4 ? LONGEST_CLIP_MS : playerCount <= 6 ? 25_000 : 20_000;
+  if (brief) return 12_000;
+  return playerCount <= 4 ? 20_000 : 15_000;
 }
 
 /** How long the songs people are picking right now will play. A shorter song plays to its end. */

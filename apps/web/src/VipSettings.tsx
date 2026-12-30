@@ -72,7 +72,7 @@ export function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: 
         </select>
       </label>
       <div className="pair">
-        <NumberBox label="Song seconds" setting="clipSeconds" step={5} from={30} value={s.clipSeconds} onChange={(clipSeconds) => set({ clipSeconds })} />
+        <NumberBox label="Song seconds" setting="clipSeconds" step={5} from={20} value={s.clipSeconds} onChange={(clipSeconds) => set({ clipSeconds })} />
         <NumberBox label="Pick seconds" setting="pickSeconds" step={15} value={s.pickSeconds} onChange={(n) => set({ pickSeconds: n! })} />
       </div>
       <fieldset className="themes">
@@ -94,7 +94,7 @@ export function VipSettings({ view, onChange }: { view: RoomView; onChange: (s: 
           <label className="check"><input type="checkbox" checked={s.explicit} onChange={(e) => set({ explicit: e.target.checked })} /> Allow explicit songs</label>
           <label className="check"><input type="checkbox" checked={s.slowScreens} onChange={(e) => set({ slowScreens: e.target.checked })} /> Keep each TV screen up longer</label>
           <label className="check"><input type="checkbox" checked={s.effects} onChange={(e) => set({ effects: e.target.checked })} /> Sound effects (chimes, drumrolls, countdown)</label>
-          <p className="fine">On Auto, songs play 20 to 35 seconds, shorter with more players. The final and Head to head play shorter clips. Everybody finished? Then the game moves on early.</p>
+          <p className="fine">On Auto, songs play 20 seconds, or 15 with more than four players. The final and Head to head play shorter clips. Everybody finished? Then the game moves on early.</p>
           <button type="button" className="quiet" disabled={!changed} onClick={() => send(usual)}>Back to normal</button>
         </div>
       </details>

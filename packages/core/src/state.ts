@@ -21,7 +21,7 @@ export type Pack = (typeof PACKS)[number];
 
 /** What the VIP may type in. */
 export const LIMITS = {
-  clipSeconds: [5, 120],
+  clipSeconds: [5, 30],
   pickSeconds: [15, 600],
   voteSeconds: [10, 300],
   writeSeconds: [15, 600],

@@ -4,7 +4,7 @@ import { expect, join, openRoom, test } from "./helpers.ts";
 const skip = async (page: Page, ms: number) => void (await page.request.post(`/test/advance/${ms}`));
 
 /** Three players: a 3 s title card and a clip for each song. Stops just inside the vote. */
-const listenMs = (final: boolean) => 3 * (2_000 + (final ? 15_000 : 35_000));
+const listenMs = (final: boolean) => 3 * (2_000 + (final ? 12_000 : 20_000));
 
 /** Wide words at the 90-character limit, so a long prompt is tested every run and not only when one is drawn. */
 const LONGEST = [0, 1, 2].map((i) => `WHENEVER GRANDMOTHER WINS ANOTHER ENORMOUS ARM WRESTLING CHAMPIONSHIP DOWNTOWN MIDSUMMER ${i}`.slice(0, 90));
@@ -146,7 +146,7 @@ test("eight players with long names and titles still fit", async ({ browser, ser
   await skip(tv, 1_000);
   await skip(tv, 2_000);
   await look(info, "8-listen", tv, phones[0]!);
-  await skip(tv, 8 * 22_000 - 2_000);
+  await skip(tv, 8 * 17_000 - 2_000);
   await tv.locator(".small-prompt").evaluate((el, text) => void (el.firstChild!.nodeValue = text), LONGEST[0]!);
   await look(info, "8-vote", tv, phones[0]!);
   await Promise.all(phones.map(async (p) => {

@@ -21,7 +21,7 @@ test("the show makes a fuss: round card, all in, a hidden name, a takeover and a
   await expect(tv.getByTestId("all-in")).toHaveText("All in");
   await shot("all-in");
   await skip(1_000);
-  await skip(3 * 37_000);
+  await skip(3 * 22_000);
   await expect(tv.getByText("Which song fits best?")).toBeVisible();
   // Everyone who can votes for Ana, so her song is a sweep and comes last.
   await ana.getByRole("button", { name: "Tune 1" }).click();

@@ -25,6 +25,6 @@ test("the bar keeps time with the song, however often the TV redraws", async ({ 
     await p.reload();
     await expect(p.getByText("Vote").or(p.getByText("Listen")).first()).toBeVisible();
   }
-  const passed = await bar.evaluate((el) => 35_000 * (1 - new DOMMatrix(getComputedStyle(el).transform).a));
+  const passed = await bar.evaluate((el) => 20_000 * (1 - new DOMMatrix(getComputedStyle(el).transform).a));
   expect(Math.abs(passed - (Date.now() - startedAt)), `bar says ${Math.round(passed)} ms, clock says ${Date.now() - startedAt} ms`).toBeLessThan(500);
 });

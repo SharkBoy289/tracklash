@@ -27,15 +27,15 @@ test("a phone can hear its song and choose where it starts before locking it in"
   await expect(ana.frameLocator("iframe.preview").getByText("Spotify player")).toBeVisible();
   expect(players).toBe(1);
   const slider = ana.getByRole("slider");
-  await expect(ana.getByText("The TV plays 1:00 to 1:35 of 3:20")).toBeVisible();
+  await expect(ana.getByText("The TV plays 1:00 to 1:20 of 3:20")).toBeVisible();
   // The end of the slider is the last moment a whole clip fits.
-  await slider.fill("164000");
-  await expect(ana.getByText("The TV plays 2:44 to 3:19 of 3:20")).toBeVisible();
+  await slider.fill("179000");
+  await expect(ana.getByText("The TV plays 2:59 to 3:19 of 3:20")).toBeVisible();
   await expect(ana.getByRole("button", { name: "1 second later" })).toBeDisabled();
   await slider.fill("95000");
   await ana.getByRole("button", { name: "5 seconds later" }).click();
   await ana.getByRole("button", { name: "1 second earlier" }).click();
-  await expect(ana.getByText("The TV plays 1:39 to 2:14 of 3:20")).toBeVisible();
+  await expect(ana.getByText("The TV plays 1:39 to 1:59 of 3:20")).toBeVisible();
   // Dragging the yellow part, as a finger would.
   const bar = (await slider.boundingBox())!;
   const at = (share: number) => [bar.x + bar.width * share, bar.y + bar.height / 2] as const;
@@ -51,7 +51,7 @@ test("a phone can hear its song and choose where it starts before locking it in"
   // Phones often reload a page after a visit to another app.
   await ana.reload();
   await expect(ana.getByRole("heading", { name: "Midnight Fries" })).toBeVisible();
-  await expect(ana.getByText("The TV plays 1:30 to 2:05 of 3:20")).toBeVisible();
+  await expect(ana.getByText("The TV plays 1:30 to 1:50 of 3:20")).toBeVisible();
   await ana.getByRole("button", { name: "Lock it in" }).click();
   await expect(ana.getByText("Locked in")).toBeVisible();
   await expect(ana.locator("iframe")).toHaveCount(0);

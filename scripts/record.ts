@@ -100,7 +100,7 @@ await main(HELP, { mode: { type: "string" } }, async ([which, ...extra], { mode 
       if (!now.clip) clipSince = 0;
       else if (!clipSince) clipSince = Date.now();
       else if (Date.now() - clipSince > 3_500) {
-        await tv.request.post(`${url}/test/advance/${(now.final ? 15_000 : 35_000) - (Date.now() - clipSince)}`);
+        await tv.request.post(`${url}/test/advance/${(now.final ? 12_000 : 20_000) - (Date.now() - clipSince)}`);
         clipSince = 0;
       }
       // v0.1 is only the lobby: after "Everybody's in" nothing else happens.

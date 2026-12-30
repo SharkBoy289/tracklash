@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  AWAY_MS, ballotSize, champions, clipStartMs, currentRound, initialRoom, MAX_PLAYERS, nextDeadline, players, reduce, sameSong, startOf,
+  AWAY_MS, ballotSize, champions, clipMs, clipStartMs, currentRound, initialRoom, MAX_PLAYERS, nextDeadline, players, reduce, sameSong, startOf,
   type Effect, type PoolPrompt, type RoomEvent, type RoomState, type Settings, type Track,
 } from "../src/index.ts";
 
@@ -229,8 +229,11 @@ describe("listening", () => {
       return [...seen];
     };
     expect(lengths(15)).toEqual(["normal 15", "final 10"]);
-    expect(lengths(60)).toEqual(["normal 60", "final 40"]);
-    expect(lengths(null)).toEqual(["normal 35", "final 15"]);
+    expect(lengths(30)).toEqual(["normal 30", "final 20"]);
+    expect(lengths(null)).toEqual(["normal 20", "final 12"]);
+  });
+  it("plays shorter songs when more than four people play", () => {
+    expect([3, 4, 5, 8].map((n) => clipMs(n, false))).toEqual([20_000, 20_000, 15_000, 15_000]);
   });
   it("plays the whole clip even when Spotify starts it late", () => {
     const t = table(3);

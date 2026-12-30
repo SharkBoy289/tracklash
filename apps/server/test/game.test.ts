@@ -116,7 +116,7 @@ describe("a whole game over real sockets", () => {
     expect(leaked).toBe(0);
   });
 
-  it.each([[null, 35_000], [15, 15_000], [120, 120_000]])("plays exactly the part the phone promised, with songs of %s seconds", async (clipSeconds, clipMs) => {
+  it.each([[null, 20_000], [15, 15_000], [30, 30_000]])("plays exactly the part the phone promised, with songs of %s seconds", async (clipSeconds, clipMs) => {
     const { tv, phones, music } = await party(["Ana", "Bo", "Cy"]);
     await phones[0]!.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, clipSeconds });
     await phones[0]!.emitWithAck("player:start");
@@ -212,6 +212,7 @@ describe("a whole game over real sockets", () => {
     const { tv, phones, code } = await party(["Ana", "Bo", "Cy"]);
     expect(await phones[1]!.emitWithAck("player:search", { query: "x" })).toEqual({ ok: false, error: "wrong_phase" });
     expect(await phones[1]!.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, pack: "spicy" })).toEqual({ ok: false, error: "not_vip" });
+    expect(await phones[0]!.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, clipSeconds: 31 })).toEqual({ ok: false, error: "bad_request" });
     await phones[0]!.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, explicit: false });
     await phones[0]!.emitWithAck("player:start");
     await reach("pick", [tv]);

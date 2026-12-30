@@ -23,7 +23,7 @@ test("Who picked it? pays for good guesses and good disguises", async ({ browser
   for (const [i, p] of phones.entries()) await lock(p, `tune ${i}`);
   await expect(tv.getByTestId("all-in")).toBeVisible();
   await skip(1_000);
-  await skip(3 * 37_000);
+  await skip(3 * 22_000);
   await expect(tv.getByText("Who picked what?")).toBeVisible();
   // Everybody is right about Bo and Cy, and wrong about Ana.
   const say = async (p: Page, song: number, who: string) => {
@@ -98,7 +98,7 @@ test("Head to head gives everyone two rivals, and only the others vote", async (
     }
     await skip(5_000);
     await expect(tv.getByText("Song 1 of 2")).toBeVisible();
-    await skip(15_000 + 2_000 + 15_000);
+    await skip(12_000 + 2_000 + 12_000);
     await expect(tv.getByText("Which one wins?")).toBeVisible();
     if (duel === 1) await tv.screenshot({ path: info.outputPath("15-vote-tv.png") });
     let judges = 0;

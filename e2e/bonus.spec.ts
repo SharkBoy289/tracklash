@@ -40,7 +40,7 @@ test("people who are done answer bonus prompts and like each other's songs", asy
   await skip(1_000);
   await expect(ana.getByText("Listen up")).toBeVisible();
   await expect(ana.getByText("While you wait")).toHaveCount(0);
-  await skip(3 * 37_000);
+  await skip(3 * 22_000);
   for (const [p, of] of [[ana, "Two"], [bo, "One"], [cy, "One"]] as const) await p.getByRole("button", { name: `Tune ${of}` }).click();
   await skip(1_000);
   for (let i = 0; i < 25 && !(await tv.getByTestId("scores").isVisible()); i++) {

@@ -40,7 +40,7 @@ test("effects play, but never during a song or right after one, and can be turne
   }
   await skip(1_000);
   await expect(tv.locator(".now")).toBeVisible();
-  await skip(3 * 37_000);
+  await skip(3 * 22_000);
   await expect(tv.getByText("Which song fits best?")).toBeVisible();
   // Vote at once: these would beep if the pause after the last song weren't respected.
   for (const p of phones) await p.locator(".choices button:enabled").first().click();

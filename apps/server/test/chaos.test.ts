@@ -202,7 +202,7 @@ it.concurrent.each(seeds)("game %i survives and reaches a winner", { timeout: 60
   try {
     await openTv();
     for (let i = 0; i < 3 + Math.floor(rng() * 6); i++) await arrive(`P${i}`);
-    await say(people[0]!, (c) => c.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, mode: any(["classic", "player_prompts", "who", "clash"] as const), clipSeconds: any([null, 10, 15, 60]), pickSeconds: any([30, 75, 300]), voteSeconds: any([10, 20, 120]), rounds: any([null, 2, 5]), slowScreens: chance(0.2) }));
+    await say(people[0]!, (c) => c.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, mode: any(["classic", "player_prompts", "who", "clash"] as const), clipSeconds: any([null, 10, 15, 30]), pickSeconds: any([30, 75, 300]), voteSeconds: any([10, 20, 120]), rounds: any([null, 2, 5]), slowScreens: chance(0.2) }));
     expect(await say(people[0]!, (c) => c.emitWithAck("player:start"))).toEqual({ ok: true, data: null });
     await vi.waitFor(() => expect(tv.view!.phase).not.toBe("lobby"));
 
