@@ -20,7 +20,7 @@ Newest first. **Your verdict** is only what the owner said after playing. Everyt
 
 | Version | What it added | Link | Your verdict |
 |---|---|---|---|
-| **v1.1** The demo (branch, not tagged) | Anyone can try it alone at `/demo`, against bots, without Spotify. Add and remove bots. Lobby theme and made-up songs you can hear. A calmer speaker list | [61](https://github.com/SharkBoy289/tracklash/issues/61) | Not played yet |
+| **v1.1** Online, with friends | The version on both websites. A public demo with bots and original music, every host connects their own Spotify, color themes, more prompt packs, typed-in timers, everybody votes to skip, eight reactions, explicit songs, bonus prompts while you wait, the TV plays exactly the part you chose, and shorter songs | [81](https://github.com/SharkBoy289/tracklash/pull/81) | **"It was really fun"**, about the first game online with real people on 2026-12-29. That was before skip votes, new reactions, bonus prompts, the slider fix and shorter songs. Those are not played yet |
 | **v1.0** The complete version | Everything above and below, after a fresh review (9 fixes) and four filmed games (4 fixes). Start with `docs/test-it.md` | [57](https://github.com/SharkBoy289/tracklash/issues/57) | Not played yet |
 | **v0.17** Picks itself up | When the speaker or the Spotify login goes away, the game waits, says what to click, and goes on with the same song | [49](https://github.com/SharkBoy289/tracklash/issues/49) | Not played yet |
 | **v0.16** Two more games | Who picked it? and Head to head, next to Classic and We write the prompts | [48](https://github.com/SharkBoy289/tracklash/issues/48) | Not played yet |

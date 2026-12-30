@@ -80,12 +80,12 @@ Items acknowledged and carried forward from previous milestone close:
 
 Last session: 2026-12-24. The owner asked for the whole game to be built that day, with Claude testing each step and every version kept and logged.
 
-**Newest version: v1.0.** `VERSIONS.md` lists all versions, what each added, and what the owner said about it. The open PRs are stacked; the newest contains every earlier one. None are merged; merging is the owner's call.
+**Newest version: v1.1** (released 2026-12-29). `VERSIONS.md` lists all versions, what each added, and what the owner said about it. The owner approved the release: everything is merged into `main` through PR #81, with a merge commit so the version tags stay in its history. New work starts from `main`.
 
 **Waiting on the owner:**
 1. Play again with friends and try the skip votes, the new reactions and explicit songs (#71). The first online game with real people was on 2026-12-29: "it was really fun."
 2. Try the demo on a real phone.
-3. Merge the PRs, oldest first (they are stacked).
+3. Try what no real game has tested yet: bonus prompts, the slider, shorter songs.
 4. Send the approval request to Spotify (#14).
 5. A second host with their own Spotify at the same time (add them under User Management first).
 
@@ -103,8 +103,7 @@ Do not run browser tests while the owner is playing: the same Mac plays the musi
 
 **2026-12-29, after v1.0 (open PRs, no version tag yet):** speaker screen (#60), public demo with bots and original music (#65), typed-in timers and clearer sound and bot controls (#67), color themes and four more prompt packs (#63).
 **The demo is online since 2026-12-29: https://demo.tracklash.party** (Fly.io app `tracklash-demo`, the owner's account, deployed from PR #70). Update it with `fly deploy --config fly.demo.toml --ha=false`. Restarts end open demo games. The owner also approved the Spotify version online for their own parties. It runs under an address kept out of this public repo; the owner has it. **Owner-tested there on 2026-12-29:** Spotify login, sound, and a whole game with bots. Since #69 every host connects their own Spotify and there is no host password. Fly's 5-minute limit ended once the owner added a card: both servers ran past 6 minutes (Claude checked). Also owner-tested: a game with real people online ("really fun"). Not tested: two real accounts at once.
-**Online now, on both sites:** everything up to PR #72 (skip votes, eight reactions, explicit songs, the TRAC + KLASH logo).
-**Built and waiting for the owner's OK to go online:** bonus prompts (PR #74), the TV plays exactly the part you chose (PR #77), shorter songs with a maximum of 30 seconds (PR #81). PR #81 contains all three. Untested by the owner. The update closes open rooms, so only do it when `/healthz` says `"busy":false`.
+**Online now, on both sites: v1.1.** Bonus prompts, the slider fix and shorter songs are untested by the owner. An update can close open rooms, so only do it when `/healthz` says `"busy":false`.
 **Waiting for a decision by the owner:** what autofill should fill in (#79), lyrics from a free service although Spotify's rules forbid it (#78), profiles with genre emblems (#62, needs their images), side bets (#64, maybe replaced by #73). Not designed yet: saving songs (#75).
 
 ## GitHub issue map (2026-12-19)
