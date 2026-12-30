@@ -16,13 +16,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** A full game night with 4–8 friends runs start to finish without breaking, and every player's pick actually plays on the host's speakers.
-**Current focus:** The owner tests v1.0, then a party with real people
+**Current focus:** What the owner notices in real games online
 
 ## Current Position
 
 Phase: 10 of 10 in code. Phases 5 (online) and 6 (Connect for regulars) are partly open, see below
 Plan: none. The work was done ticket by ticket, not with GSD plans
-Status: **v1.0 is built (2026-12-24); the owner is trying it and the demo since 2026-12-29 and sends feedback.** The only full game they confirmed is on v0.9
+Status: **v1.0 is built (2026-12-24); the owner is trying it and the demo since 2026-12-29 and sends feedback.** They played online with real people on 2026-12-29 ("it was really fun")
 Last activity: 2026-12-29
 
 ## Performance Metrics
@@ -103,7 +103,9 @@ Do not run browser tests while the owner is playing: the same Mac plays the musi
 
 **2026-12-29, after v1.0 (open PRs, no version tag yet):** speaker screen (#60), public demo with bots and original music (#65), typed-in timers and clearer sound and bot controls (#67), color themes and four more prompt packs (#63).
 **The demo is online since 2026-12-29: https://demo.tracklash.party** (Fly.io app `tracklash-demo`, the owner's account, deployed from PR #70). Update it with `fly deploy --config fly.demo.toml --ha=false`. Restarts end open demo games. The owner also approved the Spotify version online for their own parties. It runs under an address kept out of this public repo; the owner has it. **Owner-tested there on 2026-12-29:** Spotify login, sound, and a whole game with bots. Since #69 every host connects their own Spotify and there is no host password. Fly's 5-minute limit ended once the owner added a card: both servers ran past 6 minutes (Claude checked). Also owner-tested: a game with real people online ("really fun"). Not tested: two real accounts at once.
-Next ideas from the owner: profiles with genre emblems (#62, needs their images) and a second way to score (#64).
+**Online now, on both sites:** everything up to PR #72 (skip votes, eight reactions, explicit songs, the TRAC + KLASH logo).
+**Built and waiting for the owner's OK to go online:** bonus prompts (PR #74), the TV plays exactly the part you chose (PR #77), shorter songs with a maximum of 30 seconds (PR #81). PR #81 contains all three. Untested by the owner. The update closes open rooms, so only do it when `/healthz` says `"busy":false`.
+**Waiting for a decision by the owner:** what autofill should fill in (#79), lyrics from a free service although Spotify's rules forbid it (#78), profiles with genre emblems (#62, needs their images), side bets (#64, maybe replaced by #73). Not designed yet: saving songs (#75).
 
 ## GitHub issue map (2026-12-19)
 Epics: P1 #1 · P2 #2 · P3 #3 · P4 #4 · P5 #5 · P6 #6 · P7 #10 · P8 #7 · P9 #8 · P10 #9 (P7 was created later after an API error, so numbers are out of order).
