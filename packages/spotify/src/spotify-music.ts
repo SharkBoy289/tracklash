@@ -22,6 +22,12 @@ export interface PlaybackState {
   deviceId: string | null;
 }
 
+export interface WrongPlace {
+  offMs: number;
+  fixed: boolean;
+  tookMs: number;
+}
+
 export interface SpotifyMusicOptions {
   auth: SpotifyAuth;
   fetch?: Fetch;
@@ -34,12 +40,15 @@ export interface SpotifyMusicOptions {
   confirmForMs?: number;
   /** How long a device that just appeared may take to show up in the device list. */
   findForMs?: number;
-  /** Told how far off Spotify was when it started a song somewhere else than asked. */
-  onWrongPlace?: (offMs: number) => void;
+  /** Told when Spotify started a song somewhere else than asked: how far off, whether it moved in the end, and how long after the start that was. */
+  onWrongPlace?: (report: WrongPlace) => void;
 }
 
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{22}$/;
 const SAME_PLACE_MS = 2_500;
+/** How long a jump may take to show in the player state before asking again. */
+const MOVE_WITHIN_MS = 1_500;
+const MOVE_TRIES = 2;
 const SEARCH_LIMIT = 10; // Spotify's maximum since February 2026.
 
 /** The real MusicProvider. Never uses Spotify's queue: the game decides what plays and when it stops. */
@@ -54,7 +63,7 @@ export class SpotifyMusic implements MusicProvider {
   private readonly confirmEveryMs: number;
   private readonly confirmForMs: number;
   private readonly findForMs: number;
-  private readonly onWrongPlace: (offMs: number) => void;
+  private readonly onWrongPlace: (report: WrongPlace) => void;
   private device: { id: string; name: string | null } | null = null;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -171,10 +180,11 @@ export class SpotifyMusic implements MusicProvider {
 
   /** Some players start a song at the top, or where it last stopped. The right song in the wrong place still counts as playing, so this never fails the song. */
   private async correctPlace(seen: PlaybackState | null, device: string, position: number, startedAt: number): Promise<void> {
+    let since = startedAt;
     const off = (s: PlaybackState | null) => {
       if (!s?.isPlaying || s.progressMs === null) return 0;
       const early = s.progressMs - position;
-      const late = early - (this.now() - startedAt);
+      const late = early - (this.now() - since);
       return early < -SAME_PLACE_MS ? early : late > SAME_PLACE_MS ? late : 0;
     };
     if (!off(seen)) return;
@@ -182,8 +192,16 @@ export class SpotifyMusic implements MusicProvider {
     await this.sleep(this.confirmEveryMs);
     const offMs = off(await this.playbackState());
     if (!offMs) return;
-    this.onWrongPlace(offMs);
-    await this.api.call("PUT", "/me/player/seek", { query: { position_ms: String(position), device_id: device } });
+    let fixed = false;
+    try {
+      for (let tries = 0; !fixed && tries < MOVE_TRIES; tries++) {
+        await this.api.call("PUT", "/me/player/seek", { query: { position_ms: String(position), device_id: device } });
+        since = this.now();
+        fixed = await this.confirm((s) => s !== null && s.isPlaying && s.progressMs !== null && !off(s), MOVE_WITHIN_MS);
+      }
+    } finally {
+      this.onWrongPlace({ offMs, fixed, tookMs: this.now() - startedAt });
+    }
   }
 
   /** Resolves once nothing is playing. Already paused, or no active device, counts as done. */
@@ -211,8 +229,8 @@ export class SpotifyMusic implements MusicProvider {
     return run;
   }
 
-  private async confirm(done: (state: PlaybackState | null) => boolean): Promise<boolean> {
-    const deadline = this.now() + this.confirmForMs;
+  private async confirm(done: (state: PlaybackState | null) => boolean, forMs = this.confirmForMs): Promise<boolean> {
+    const deadline = this.now() + forMs;
     for (;;) {
       if (done(await this.playbackState())) return true;
       if (this.now() + this.confirmEveryMs > deadline) return false;

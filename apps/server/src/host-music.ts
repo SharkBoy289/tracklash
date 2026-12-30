@@ -320,7 +320,7 @@ export class HostMusic implements WatchedMusic {
   private async use(clientId: string): Promise<void> {
     const store = new EncryptedFileTokenStore({ path: this.file(this.options.own?.file ?? "login.json"), key: this.options.own?.key ?? (await tokenKey(this.options.dataDir)) });
     const net = this.options.fetch ? { fetch: this.options.fetch } : {};
-    this.spotify = new SpotifyMusic({ ...net, findForMs: this.options.findForMs, onWrongPlace: (offMs) => note("song started in the wrong place", { offMs }), auth: new SpotifyAuth({ ...net, clientId, redirectUri: this.redirectUri, store, scopes: BROWSER_PLAYER_SCOPES }) });
+    this.spotify = new SpotifyMusic({ ...net, findForMs: this.options.findForMs, onWrongPlace: (report) => note("song started in the wrong place", { ...report }), auth: new SpotifyAuth({ ...net, clientId, redirectUri: this.redirectUri, store, scopes: BROWSER_PLAYER_SCOPES }) });
   }
 }
 

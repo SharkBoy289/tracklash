@@ -1,4 +1,4 @@
-import { MemoryTokenStore, SpotifyAuth, SpotifyMusic, type StoredTokens } from "../src/index.ts";
+import { MemoryTokenStore, SpotifyAuth, SpotifyMusic, type StoredTokens, type WrongPlace } from "../src/index.ts";
 
 export const ID = "11dFghVXANMlKmJXsNCbNl";
 export const URI = `spotify:track:${ID}`;
@@ -44,6 +44,7 @@ export async function setup(handler: Handler, stored: StoredTokens | null = toke
     clock.now += ms;
   };
   const auth = new SpotifyAuth({ clientId: "client", redirectUri: "http://127.0.0.1:8888/callback", store, fetch: fetcher, now });
-  const music = new SpotifyMusic({ auth, fetch: fetcher, now, sleep });
-  return { auth, music, store, calls, clock };
+  const wrong: WrongPlace[] = [];
+  const music = new SpotifyMusic({ auth, fetch: fetcher, now, sleep, onWrongPlace: (report) => wrong.push(report) });
+  return { auth, music, wrong, store, calls, clock };
 }

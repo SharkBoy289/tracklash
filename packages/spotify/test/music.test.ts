@@ -193,7 +193,7 @@ describe("playback", () => {
 
   it.each([0, 150_000])("moves to the chosen place when Spotify starts the song at %i ms", async (wrong) => {
     const { p, handle } = player();
-    const { music, calls } = await setup((c) => {
+    const { music, calls, wrong: told } = await setup((c) => {
       const reply = handle(c);
       if (c.url.pathname.endsWith("/play")) p.progress = wrong;
       return reply;
@@ -202,6 +202,23 @@ describe("playback", () => {
     await music.play(URI, 90_000);
     expect(p).toMatchObject({ playing: true, progress: 90_000 });
     expect(calls.find((c) => c.url.pathname.endsWith("/seek"))!.url.searchParams.get("device_id")).toBe("tv");
+    expect(told).toMatchObject([{ offMs: wrong ? expect.any(Number) : -90_000, fixed: true }]);
+  });
+
+  it("asks again when the jump gets lost, and only counts it once the song has moved", async () => {
+    const { p, handle } = player();
+    let jumps = 0;
+    const { music, wrong } = await setup((c) => {
+      if (c.url.pathname.endsWith("/seek") && ++jumps === 1) return empty();
+      const reply = handle(c);
+      if (c.url.pathname.endsWith("/play")) p.progress = 0;
+      return reply;
+    });
+    music.useDevice({ id: "tv" });
+    await music.play(URI, 90_000);
+    expect(jumps).toBe(2);
+    expect(p.progress).toBe(90_000);
+    expect(wrong).toMatchObject([{ fixed: true }]);
   });
 
   it("leaves a song alone that started in the right place, and one that can't be moved", async () => {
@@ -213,6 +230,7 @@ describe("playback", () => {
     const stuck = await setup((c) => (c.url.pathname.endsWith("/seek") ? apiError(403) : c.method === "PUT" ? empty() : json({ is_playing: true, progress_ms: 0, item: { uri: URI }, device: { id: "tv" } })));
     stuck.music.useDevice({ id: "tv" });
     await expect(stuck.music.play(URI, 90_000)).resolves.toBeUndefined();
+    expect(stuck.wrong).toMatchObject([{ offMs: -90_000, fixed: false }]);
   });
 
   it("waits for a browser speaker that Spotify's servers don't know yet", async () => {

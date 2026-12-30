@@ -20,6 +20,7 @@ Newest first. Since v1.2.1 there are three numbers: the last one goes up for fix
 
 | Version | What it added | Link | Your verdict |
 |---|---|---|---|
+| **v1.3.1** Every jump is checked | Spotify often ignores where a song should start. The game now makes sure that the jump to your spot really happened, and tries twice | [91](https://github.com/SharkBoy289/tracklash/pull/91) | Not played yet |
 | **v1.3.0** Start at a lyric | Search the words of your song and tap the line where the TV should start. Never in the public demo | [89](https://github.com/SharkBoy289/tracklash/pull/89) | Not played yet |
 | **v1.2.2** Clipping and small screens | Tap anywhere on the bar, a check that Spotify starts where you chose, phones that reload after an update, nothing overlaps when the TV page is on a phone, Boom's speakers are its eyes, your character on TRACKLASH! | [88](https://github.com/SharkBoy289/tracklash/pull/88) | Not played yet |
 | **v1.2.1** Save it later | Save buttons on tonight's songs at the end of a game | [86](https://github.com/SharkBoy289/tracklash/pull/86) | Saving works, once it was clear that you open the list later |
