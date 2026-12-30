@@ -5,7 +5,7 @@ import { complain } from "./log.ts";
 import type { SavedRoom } from "./room.ts";
 
 /** Raise this whenever the shape of a room changes, so an old save is ignored instead of misread. */
-const VERSION = 9;
+const VERSION = 10;
 
 export interface Saved {
   savedAt: number;

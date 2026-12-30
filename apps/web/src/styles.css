@@ -204,6 +204,14 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .crowd-air { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; font-size: 5vw; }
 .crowd-air i { position: absolute; bottom: -1.2em; font-style: normal; animation: rise 1.4s ease-out both; } @keyframes rise { 70% { opacity: 1; } to { transform: translateY(-65vh) rotate(12deg); opacity: 0; } }
 .game .art { transition: scale 0.2s; } .crowd-air.loud + .game .art { scale: 1.08; }
+.locked { display: grid; gap: 0.2rem; } .locked h2 { color: var(--sun); }
+.bonus { display: grid; gap: 0.7rem; border-top: 1px solid #ffffff2e; padding-top: 1rem; }
+.feed { list-style: none; display: grid; gap: 0.5rem; }
+.feed li { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem; border-radius: 0.6rem; background: #ffffff14; }
+.feed .art { width: 3rem; flex: none; } .feed span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .feed b { display: block; } .feed small { display: block; opacity: 0.8; } .feed em { font-style: normal; font-weight: 700; white-space: nowrap; }
+.feed button { flex: none; width: 3.2rem; min-height: 3.2rem; padding: 0; border: 0; border-radius: 0.6rem; background: #ffffff1f; font-size: 1.6rem; touch-action: manipulation; } .feed button:active { transform: scale(0.88); }
+.stage:has(.favorite) { gap: 0.7em; } .stage:has(.favorite) .headline { font-size: 2.6em; }
+.favorite { flex: none; max-width: 80vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .favorite small { display: block; font-size: 0.8em; color: var(--sun); overflow: hidden; text-overflow: ellipsis; }
 .skip-vote { display: grid; gap: 0.3rem; text-align: center; } .skip-vote p { margin: 0; }
 .crowd-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; } .crowd-buttons p { grid-column: 1 / -1; }
 .crowd-buttons button { min-height: 4.5rem; padding: 0; border: 0; border-radius: 1rem; background: #ffffff1f; font-size: 2.2rem; touch-action: manipulation; } .crowd-buttons button:active { transform: scale(0.88); }

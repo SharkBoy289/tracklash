@@ -1,8 +1,8 @@
 import { startOf, sameSong, type Track } from "./music.ts";
 import { seededRng, shuffle } from "./rng.ts";
-import { addToTally, scoreRound, validBallot } from "./scoring.ts";
+import { addToTally, bonusPoints, scoreRound, validBallot } from "./scoring.ts";
 import {
-  audience, ballotSize, canStart, cases, connectedPlayers, currentRound, duelNow, isSoundPause, MAX_AUDIENCE, MAX_PLAYERS, skipVotes, owes, players, AWAY_MS, BACK_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
+  audience, ballotSize, bonusAnswered, bonusFavorite, canStart, cases, connectedPlayers, currentRound, duelNow, isSoundPause, MAX_AUDIENCE, MAX_PLAYERS, skipVotes, owes, players, AWAY_MS, BACK_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
   type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings, type SoundTrouble,
 } from "./state.ts";
 
@@ -16,6 +16,9 @@ export type RoomEvent =
   | { type: "start"; id: string; seed: number; pool: PoolPrompt[] }
   | { type: "write"; id: string; text: string }
   | { type: "pick"; id: string; track: Track; startMs?: number; duel?: number }
+  /** For people who are done picking: a song for a bonus prompt, and likes for the others' songs. */
+  | { type: "bonus"; id: string; prompt: number; track: Track }
+  | { type: "like"; id: string; answer: number; on: boolean }
   | { type: "suspect"; id: string; song: number; playerId: string }
   | { type: "vote"; id: string; songs: number[] }
   | { type: "guess"; id: string; authorId: string }
@@ -55,6 +58,8 @@ const GRACE_MS = 1_000;
 const SKIP_CLIP_AFTER_MS = 3_000;
 const AUTHOR_MS = 2_000;
 const MIN_ROUNDS = 3;
+const BONUS_PROMPTS = 6;
+const FAVORITE_MS = 2_500;
 const MAX_LATE_MS = 10_000;
 
 /** Screens to read: normal, and slow. */
@@ -152,8 +157,11 @@ function writtenRounds(s: RoomState, game: Game): Round[] {
 }
 
 function enterRound(s: RoomState, now: number, round: number): RoomState {
-  const { promptId, duels } = s.game!.rounds[round]!;
-  const next = phase(s, now, "prompt", time(s, "prompt"), { round, picks: [], ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1, result: null, shown: 0, spareMs: null });
+  const { pool, rounds, seed } = s.game!;
+  const { promptId, duels } = rounds[round]!;
+  const taken = new Set(rounds.flatMap((r) => [r.promptId, ...(r.duels ?? []).map((d) => d.promptId)]));
+  const bonus = draw(pool.filter((p) => !p.final && !taken.has(p.id)), BONUS_PROMPTS, s.usedPrompts, seed + 500 + round).map(({ id, text }) => ({ id, text }));
+  const next = phase(s, now, "prompt", time(s, "prompt"), { round, picks: [], ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1, bonus: { prompts: bonus, answers: [] }, result: null, shown: 0, spareMs: null });
   return { ...next, usedPrompts: [...s.usedPrompts, ...(duels ? duels.map((d) => d.promptId) : [promptId])] };
 }
 
@@ -165,12 +173,21 @@ function someoneCanVote(s: RoomState, now: number): boolean {
   return !duel || players(s).some((m) => around(m) && !duel.players.includes(m.id)) || audience(s).some(around);
 }
 
+const enterScores = (s: RoomState, now: number) => phase(s, now, "scores", time(s, "scores") + (bonusFavorite(s.game!) ? FAVORITE_MS : 0));
+
+/** The bonus prompts end together with the picking. Nobody sees these points before the next scoreboard. */
+function payBonus(s: RoomState): RoomState {
+  const tally = { ...s.game!.tally };
+  for (const [id, points] of Object.entries(bonusPoints(s.game!))) if (tally[id]) tally[id] = { ...tally[id], score: tally[id].score + points };
+  return { ...s, game: { ...s.game!, tally } };
+}
+
 /** Moves to the next duel that has a song, or to the scores. */
 function enterDuel(s: RoomState, now: number, from: number): RoomState {
   const { hand, seed, round } = s.game!;
   const { duels } = currentRound(s.game!);
   const duel = duels!.findIndex((_, i) => i >= from && hand.some((p) => p.duel === i));
-  if (duel < 0) return phase(s, now, "scores", time(s, "scores"));
+  if (duel < 0) return enterScores(s, now);
   const picks = shuffle(hand.filter((p) => p.duel === duel), seededRng(seed + 1000 * (round + 1) + duel));
   return phase(s, now, "listen", time(s, "duelCard"), { duel, picks, listen: { song: 0, stage: "card" }, ballots: {}, result: null, shown: 0, ...(from > 0 && { spareMs: null }) });
 }
@@ -242,10 +259,11 @@ function advance(s: RoomState, now: number): Result {
     case "prompt":
       return ok(phase(s, now, "pick", time(s, pickTime(game))));
     case "pick": {
-      if (currentRound(game).duels && game.hand.length) return ok(enterDuel(s, now, 0));
-      if (!game.picks.length) return ok(enterReveal(s, now));
+      const paid = payBonus(s);
+      if (currentRound(game).duels && game.hand.length) return ok(enterDuel(paid, now, 0));
+      if (!game.picks.length) return ok(enterReveal(paid, now));
       const picks = shuffle(game.picks, seededRng(game.seed + 100 + game.round));
-      return ok(phase(s, now, "listen", time(s, "card"), { picks, listen: { song: 0, stage: "card" } }));
+      return ok(phase(paid, now, "listen", time(s, "card"), { picks, listen: { song: 0, stage: "card" } }));
     }
     case "listen": {
       const { song, stage } = game.listen;
@@ -266,7 +284,7 @@ function advance(s: RoomState, now: number): Result {
         return ok(phase(s, now, "reveal", shown === total ? lastRevealMs(s) : time(s, "reveal"), { shown }));
       }
       if (currentRound(game).duels) return ok(enterDuel(s, now, game.duel + 1));
-      return ok(phase(s, now, "scores", time(s, "scores")));
+      return ok(enterScores(s, now));
     }
     case "scores":
       return ok(game.round + 1 < game.rounds.length ? enterRound(s, now, game.round + 1) : phase(s, now, "winner", null));
@@ -452,7 +470,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       const enough = unseen.some((p) => p.final) && unseen.filter((p) => !p.final).length >= Math.max(MIN_ROUNDS, normalRounds(state));
       const pool = state.settings.mode === "who" && enough ? personal : inPack;
       const fresh: Game = {
-        seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, skips: [], ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1,
+        seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, skips: [], ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1, bonus: { prompts: [], answers: [] },
         result: null, shown: 0, played: [], spareMs: null,
         tally: Object.fromEntries(players(state).map((p) => [p.id, { score: 0, finalPoints: 0, votes: 0, sweeps: 0 }])),
       };
@@ -482,6 +500,31 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (!game || state.phase !== "vote" || state.settings.mode === "who") return fail("wrong_phase");
       if (!validBallot(game, member.id, event.songs)) return fail("bad_vote");
       return ok(settle({ ...state, game: { ...game, ballots: { ...game.ballots, [member.id]: event.songs } } }, now));
+    case "bonus": {
+      if (!game || state.phase !== "pick") return fail("wrong_phase");
+      if (member.role !== "player") return fail("players_only");
+      // The real song comes first.
+      if (!acted(state, member.id)) return fail("too_soon");
+      const next = bonusAnswered(game, member.id);
+      if (event.prompt < next) return fail("already_picked");
+      if (event.prompt !== next || !game.bonus.prompts[next]) return fail("not_found");
+      if (!state.settings.explicit && event.track.explicit) return fail("explicit");
+      const { id } = game.bonus.prompts[next];
+      const usedPrompts = state.usedPrompts.includes(id) ? state.usedPrompts : [...state.usedPrompts, id];
+      const answer = { playerId: member.id, prompt: next, track: event.track, likes: [] };
+      return ok({ ...state, usedPrompts, game: { ...game, bonus: { ...game.bonus, answers: [...game.bonus.answers, answer] } } });
+    }
+    case "like": {
+      if (!game || state.phase !== "pick") return fail("wrong_phase");
+      if (member.role !== "player") return fail("players_only");
+      if (!acted(state, member.id)) return fail("too_soon");
+      const liked = game.bonus.answers[event.answer];
+      if (!liked) return fail("not_found");
+      if (liked.playerId === member.id) return fail("bad_vote");
+      const others = liked.likes.filter((l) => l !== member.id);
+      const answers = game.bonus.answers.map((a) => (a === liked ? { ...a, likes: event.on ? [...others, member.id] : others } : a));
+      return ok({ ...state, game: { ...game, bonus: { ...game.bonus, answers } } });
+    }
     case "suspect": {
       if (!game || state.phase !== "vote" || state.settings.mode !== "who") return fail("wrong_phase");
       if (member.role !== "player") return fail("players_only");

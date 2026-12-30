@@ -13,6 +13,8 @@ export interface Moves<Song> {
   /** Only songs this room allows. */
   search(query: string): Promise<Song[]>;
   pick(song: Song, duel: number | undefined): Outcome;
+  bonus(song: Song, prompt: number): Outcome;
+  like(answer: number): Outcome;
   vote(songs: number[]): Outcome;
   suspect(song: number, playerId: string): Outcome;
   guess(authorId: string): Outcome;
@@ -21,7 +23,9 @@ export interface Moves<Song> {
 /** Slightly distracted, like a person. */
 export const thinkingMs = () => 800 + Math.random() * 2500;
 /** Changes whenever there may be something new to do. */
-export const stepOf = (view: RoomView) => `${view.phase}:${view.round?.number}:${view.duel?.number}`;
+export const stepOf = (view: RoomView) => `${view.phase}:${view.round?.number}:${view.duel?.number}:${view.you?.bonus?.feed.length}`;
+/** Enough to give people something to like, without flooding them. */
+const BOT_BONUS_ANSWERS = 2;
 
 /** Does everything the current phase asks of this player. */
 export async function takeTurn<Song>(view: RoomView, moves: Moves<Song>): Promise<void> {
@@ -41,6 +45,14 @@ export async function takeTurn<Song>(view: RoomView, moves: Moves<Song>): Promis
         const songs = await moves.search(any(TUNES));
         return songs.length ? moves.pick(any(songs), duel) : "song_not_found";
       });
+    }
+  }
+  if (you.bonus) {
+    const newest = you.bonus.feed[0];
+    if (newest && !newest.mine && !newest.liked && Math.random() < 0.4) await moves.like(newest.answer);
+    if (you.bonus.text !== null && you.bonus.prompt < BOT_BONUS_ANSWERS) {
+      const songs = await moves.search(any(TUNES));
+      if (songs.length) await moves.bonus(any(songs), you.bonus.prompt);
     }
   }
   if (view.phase === "vote") {

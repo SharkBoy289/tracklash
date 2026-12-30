@@ -1,9 +1,22 @@
 import {
-  acted, audience, ballotSize, canHurry, canStart, cases, champions, currentRound, duelNow, MAX_PLAYERS, MIN_PLAYERS, players, promptNow, skipVotes, type Game, type RoomState, type Track,
+  acted, audience, ballotSize, bonusAnswered, bonusFavorite, bonusPoints, canHurry, canStart, cases, champions, currentRound, duelNow, MAX_PLAYERS, MIN_PLAYERS, players, promptNow, skipVotes, type Game, type RoomState, type Track,
 } from "@tracklash/core";
-import type { RevealCard, RoomView, SongCard, You } from "@tracklash/protocol";
+import type { BonusView, RevealCard, RoomView, SongCard, You } from "@tracklash/protocol";
 
 const card = ({ title, artist, artUrl }: Track): SongCard => ({ title, artist, artUrl });
+
+function bonus(s: RoomState, g: Game, id: string): BonusView | null {
+  if (s.phase !== "pick" || !acted(s, id) || !players(s).some((m) => m.id === id)) return null;
+  const { prompts, answers } = g.bonus;
+  const prompt = bonusAnswered(g, id);
+  return {
+    prompt, text: prompts[prompt]?.text ?? null,
+    feed: answers.map((a, answer) => {
+      const mine = a.playerId === id;
+      return { ...card(a.track), answer, text: prompts[a.prompt]!.text, mine, liked: a.likes.includes(id), likes: mine ? a.likes.length : null };
+    }).reverse(),
+  };
+}
 
 function you(s: RoomState, id: string): You | null {
   const me = s.members.find((m) => m.id === id);
@@ -22,6 +35,8 @@ function you(s: RoomState, id: string): You | null {
       const done = g.hand.find((p) => p.playerId === id && p.duel === duel);
       return d.players.includes(id) ? [{ duel, text: d.text, locked: done ? card(done.track) : null }] : [];
     }) : null,
+    bonus: g && bonus(s, g, id),
+    bonusPoints: g && s.phase === "scores" ? (bonusPoints(g)[id] ?? 0) : 0,
     cases: voting && s.settings.mode === "who" && me.role === "player" ? cases(g, id) : [],
     suspects: voting ? (g.suspects[id] ?? {}) : {},
     ballot: g?.ballots[id] ?? [],
@@ -66,6 +81,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
   // The two rivals never vote. Ticks for single players would tell everybody who they are, so all ticks come at once.
   const judging = g !== null && s.phase === "vote" && duelNow(g) !== undefined;
   const judged = judging && players(s).every((m) => m.removed || acted(s, m.id));
+  const favorite = g && s.phase === "scores" ? bonusFavorite(g) : null;
   const winners = g && s.phase === "winner" ? champions(g) : null;
   return {
     code,
@@ -91,6 +107,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     duel: g && duelNow(g) && ["listen", "vote", "reveal"].includes(s.phase) ? { number: g.duel + 1, total: currentRound(g).duels!.length } : null,
     spareMs: g && s.phase === "listen" && g.listen.song === 0 ? g.spareMs : null,
     champions: winners && winners.map((w) => s.members.find((m) => m.id === w)?.name ?? "?"),
+    favorite: favorite && { ...card(favorite.track), text: g!.bonus.prompts[favorite.prompt]!.text, pickedBy: s.members.find((m) => m.id === favorite.playerId)?.name ?? "?", likes: favorite.likes.length },
     you: you(s, id),
   };
 }

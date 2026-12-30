@@ -4,6 +4,9 @@ export const POINTS_PER_VOTE = 100;
 export const SWEEP_BONUS = 250;
 export const GUESS_BONUS = 50;
 export const FOOLED_POINTS = 50;
+export const LIKE_POINTS = 10;
+/** Per round. Less than one vote, so nobody loses the game for picking slowly. */
+export const MAX_BONUS_POINTS = 50;
 
 const rankValue = (rank: number, final: boolean) => (final ? 4 - rank : 1);
 
@@ -80,6 +83,13 @@ export function addToTally(tally: Record<string, Tally>, result: RoundResult, fi
   }
   for (const id of result.guessedRight) row(id).score += GUESS_BONUS;
   return next;
+}
+
+/** What this round's likes are worth, for everybody who got any. */
+export function bonusPoints(game: Game): Record<string, number> {
+  const points: Record<string, number> = {};
+  for (const a of game.bonus.answers) if (a.likes.length) points[a.playerId] = Math.min(MAX_BONUS_POINTS, (points[a.playerId] ?? 0) + LIKE_POINTS * a.likes.length);
+  return points;
 }
 
 /** Score, then final-round points, then votes, then sweeps. Still level means they share the win. */

@@ -35,7 +35,8 @@ export function timing(s: RoomView["settings"]): string {
 }
 
 /** What a phone shows while people wait in the lobby. */
-export function rules({ mode }: RoomView["settings"]): string[] {
+export const rules = (settings: RoomView["settings"]): string[] => [...basics(settings), "Done picking early? Answer bonus prompts while you wait. Every like is worth a few points."];
+function basics({ mode }: RoomView["settings"]): string[] {
   if (mode === "who") return ["The TV shows a prompt about you, like \"a song you'd defend in court\".", "Secretly pick your song. The TV plays them all.", "Guess who picked each one. Points for being right, and points for fooling people."];
   if (mode === "clash") return ["You get two prompts, and a different rival for each.", "Pick a song for both. Your rivals do the same.", "The TV plays each pair, and everybody else picks the winner. The last round is for everyone, and it counts triple."];
   return mode === "player_prompts"

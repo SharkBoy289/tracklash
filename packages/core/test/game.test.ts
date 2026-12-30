@@ -408,7 +408,7 @@ describe("people coming and going", () => {
 });
 
 it("never breaks under random play, and always reaches a winner", () => {
-  const step = fc.tuple(fc.integer({ min: 0, max: 11 }), fc.integer({ min: 0, max: 9 }), fc.integer({ min: 0, max: 30_000 }), fc.integer({ min: 0, max: 9 }));
+  const step = fc.tuple(fc.integer({ min: 0, max: 11 }), fc.integer({ min: 0, max: 11 }), fc.integer({ min: 0, max: 30_000 }), fc.integer({ min: 0, max: 9 }));
   fc.assert(
     fc.property(fc.constantFrom<Settings["mode"]>("classic", "player_prompts"), fc.integer({ min: 3, max: 8 }), fc.array(step, { maxLength: 150 }), (mode, n, steps) => {
       const t = table(n, { mode });
@@ -420,6 +420,7 @@ it("never breaks under random play, and always reaches a winner", () => {
         if (!s.game) return;
         expect(new Set(s.game.picks.map((p) => p.playerId)).size).toBe(s.game.picks.length);
         for (const [id, songs] of Object.entries(s.game.ballots)) for (const i of songs) expect(s.game.picks[i]!.playerId).not.toBe(id);
+        for (const a of s.game.bonus.answers) expect(a.likes).not.toContain(a.playerId);
         const total = Object.values(s.game.tally).reduce((a, r) => a + r.score, 0);
         expect(total).toBeGreaterThanOrEqual(last);
         last = total;
@@ -432,6 +433,7 @@ it("never breaks under random play, and always reaches a winner", () => {
           { type: "join", id, name: id }, { type: "disconnect", id }, { type: "reconnect", id }, { type: "write", id, text: `w${x}` },
           { type: "pick", id, track: track(`s${x}`) }, { type: "vote", id, songs: [x] }, { type: "vote", id, songs: [x, (x + 1) % 4, (x + 2) % 4] },
           { type: "guess", id, authorId: `p${x}` }, { type: "next", id }, { type: "tick" },
+          { type: "bonus", id, prompt: x % 3, track: track(`b${x}`) }, { type: "like", id, answer: x, on: x !== 3 },
         ];
         if (!(what === 0 && t.state.members.some((m) => m.id === id))) t.send(events[what]!);
         check();

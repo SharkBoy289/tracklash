@@ -26,6 +26,8 @@ export const settingsRequest = z.strictObject({
 export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });
 export const searchRequest = z.object({ /** Long enough for a whole pasted share message. */ query: z.string().trim().min(1).max(500) });
 export const pickRequest = z.object({ uri: z.string().min(1).max(300), /** Where the clip starts. Left out: the game chooses. */ startMs: z.int().min(0).max(24 * 3_600_000).optional(), /** Head to head: which of your prompts it answers. */ duel: z.int().min(0).max(20).optional() });
+export const bonusRequest = z.object({ uri: z.string().min(1).max(300), prompt: z.int().min(0).max(50) });
+export const likeRequest = z.object({ answer: z.int().min(0).max(500), on: z.boolean() });
 export const suspectRequest = z.object({ song: z.int().min(0).max(50), playerId: z.string().max(60) });
 export const voteRequest = z.object({ songs: z.array(z.int().min(0).max(50)).min(1).max(3) });
 export const guessRequest = z.object({ authorId: z.string().max(60) });
@@ -98,6 +100,8 @@ export interface RoomView {
   songs: SongCard[] | null;
   reveal: { kind: RoundResult["kind"]; cards: RevealCard[]; hidden: number; author: { name: string; guessedBy: string[] } | null } | null;
   champions: string[] | null;
+  /** The bonus song people liked most this round. Only on the scoreboard. */
+  favorite: (SongCard & { text: string; pickedBy: string; likes: number }) | null;
   /** Every song of the game, once it is over. */
   tonight: (SongCard & { uri: string; round: number; pickedBy: string; votes: number; points: number; failed: boolean; fooled: number })[] | null;
   /** Head to head: which pair of songs is on. */
@@ -106,6 +110,13 @@ export interface RoomView {
   spareMs: number | null;
   /** Only sent to phones. */
   you: You | null;
+}
+export interface BonusView {
+  /** The next prompt to answer. Its text is null when there are none left. */
+  prompt: number;
+  text: string | null;
+  /** Newest first. `answer` is what a like sends. Likes are only counted for your own songs. */
+  feed: (SongCard & { answer: number; text: string; mine: boolean; liked: boolean; likes: number | null })[];
 }
 export interface You {
   id: string;
@@ -123,6 +134,10 @@ export interface You {
   guess: string | null;
   /** Head to head, while picking: your prompts, and what you locked in for each. */
   tasks: { duel: number; text: string; locked: SongCard | null }[] | null;
+  /** Something to do for players who are done picking, or null. No names: those come out on the scoreboard. */
+  bonus: BonusView | null;
+  /** What the bonus prompts of this round brought in. Only on the scoreboard. */
+  bonusPoints: number;
   /** Who Picked It?: the songs to put a name to, and your guesses so far. */
   cases: number[];
   suspects: Record<number, string>;
@@ -155,6 +170,8 @@ export interface ClientEvents {
   "player:settings": Request<typeof settingsRequest, null>;
   "player:search": Request<typeof searchRequest, SearchHit[]>;
   "player:pick": Request<typeof pickRequest, null>;
+  "player:bonus": Request<typeof bonusRequest, null>;
+  "player:like": Request<typeof likeRequest, null>;
   "player:vote": Request<typeof voteRequest, null>;
   "player:suspect": Request<typeof suspectRequest, null>;
   "player:guess": Request<typeof guessRequest, null>;

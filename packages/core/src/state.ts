@@ -110,6 +110,16 @@ export interface Pick {
   duel?: number;
 }
 
+/** For people who are done picking: prompts that never hold up the show, answered with songs that never play. */
+export interface BonusAnswer {
+  playerId: string;
+  /** Index into the round's bonus prompts. */
+  prompt: number;
+  track: Track;
+  /** Who liked it. Never its owner. */
+  likes: string[];
+}
+
 export interface Vote {
   voterId: string;
   /** 1 is best. Always 1 outside the final. */
@@ -175,6 +185,8 @@ export interface Game {
   /** Head to head: every song of the round, until its duel comes up. */
   hand: Pick[];
   duel: number;
+  /** This round's prompts for people who are done picking, and what they answered so far. */
+  bonus: { prompts: { id: string; text: string }[]; answers: BonusAnswer[] };
   result: RoundResult | null;
   shown: number;
   tally: Record<string, Tally>;
@@ -252,6 +264,11 @@ export const promptNow = (g: Game): string => duelNow(g)?.text ?? currentRound(g
 /** The duels this player still owes a song. Always empty outside head to head. */
 export const owes = (g: Game, id: string): number[] =>
   (currentRound(g).duels ?? []).flatMap((d, i) => (d.players.includes(id) && !g.hand.some((p) => p.playerId === id && p.duel === i) ? [i] : []));
+/** Everybody answers the bonus prompts in the same order, so this is also the index of the next one. */
+export const bonusAnswered = (g: Game, id: string): number => g.bonus.answers.filter((a) => a.playerId === id).length;
+/** The most liked bonus song of the round. The earlier one wins a tie. */
+export const bonusFavorite = (g: Game): BonusAnswer | null =>
+  g.bonus.answers.reduce<BonusAnswer | null>((best, a) => (a.likes.length > (best?.likes.length ?? 0) ? a : best), null);
 /** The songs this player has to put a name to. */
 export const cases = (g: Game, id: string): number[] => g.picks.flatMap((p, i) => (p.playerId === id ? [] : [i]));
 

@@ -128,6 +128,8 @@ export class Room {
       write: (text) => act({ type: "write", id, text }),
       search: async (query) => (await this.host.jukebox.search(query)).filter((t) => !t.explicit || this.allowsExplicit),
       pick: (track, duel) => act({ type: "pick", id, track, duel }),
+      bonus: (track, prompt) => act({ type: "bonus", id, prompt, track }),
+      like: (answer) => act({ type: "like", id, answer, on: true }),
       vote: (songs) => act({ type: "vote", id, songs }),
       suspect: (song, playerId) => act({ type: "suspect", id, song, playerId }),
       guess: (authorId) => act({ type: "guess", id, authorId }),

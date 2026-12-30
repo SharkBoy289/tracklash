@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
-import { clipStartMs, LONGEST_CLIP_MS, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent } from "@tracklash/core";
+import { clipStartMs, LONGEST_CLIP_MS, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent, type Track } from "@tracklash/core";
 import {
-  addBotsRequest, guessRequest, joinRequest, kickRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
+  addBotsRequest, bonusRequest, guessRequest, joinRequest, kickRequest, likeRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -296,15 +296,19 @@ export async function createApp(options: AppOptions) {
         refuse(ack, "music_down");
       }
     }));
-    socket.on("player:pick", parsed(pickRequest, async ({ uri, startMs, duel }, ack: Ack<null>) => {
+    /** Phones only send a uri. Everything else about the song comes from the music service. */
+    const withTrack = async (uri: string, ack: Ack<null>, build: (id: string, track: Track) => RoomEvent) => {
       if (!seat?.room.canSearch(seat.id)) return refuse(ack, "wrong_phase");
       const track = await seat.room.host.jukebox.track(uri).catch((e) => {
         complain("track lookup failed", e);
         return undefined;
       });
       if (!track) return refuse(ack, track === null ? "song_not_found" : "music_down");
-      act(ack, (id) => ({ type: "pick", id, track, startMs, duel }));
-    }));
+      act(ack, (id) => build(id, track));
+    };
+    socket.on("player:pick", parsed(pickRequest, ({ uri, startMs, duel }, ack: Ack<null>) => withTrack(uri, ack, (id, track) => ({ type: "pick", id, track, startMs, duel }))));
+    socket.on("player:bonus", parsed(bonusRequest, ({ uri, prompt }, ack: Ack<null>) => withTrack(uri, ack, (id, track) => ({ type: "bonus", id, prompt, track }))));
+    socket.on("player:like", parsed(likeRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "like", id, ...req }))));
 
     // A closed or reloaded tab takes its speaker along, and this connection is the first to notice.
     socket.on("tv:speaker", (req) => {

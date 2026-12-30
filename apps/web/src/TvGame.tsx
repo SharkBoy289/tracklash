@@ -144,7 +144,9 @@ export function TvGame({ view, endsAt, next }: { view: RoomView; endsAt: number 
         </div>
       )}
       {phase === "reveal" && <Reveal view={view} />}
-      {phase === "scores" && <div className="stage"><h1 className="headline small">Scores</h1><Board view={view} before={round!.number === 1 ? {} : lastBoard} /></div>}
+      {phase === "scores" && <div className="stage"><h1 className="headline small">Scores</h1><Board view={view} before={round!.number === 1 ? {} : lastBoard} />
+        {view.favorite && <p className="favorite" data-testid="favorite"><small>Bonus favorite: {view.favorite.text}</small><b>{view.favorite.title}</b> picked by {view.favorite.pickedBy} · {view.favorite.likes} ❤️</p>}
+      </div>}
       {phase === "prompt" && <RoundCard key={round!.number} round={round!} mode={view.settings.mode} />}
       {everyoneIn(view) && !view.paused && <AllIn voting={phase === "vote"} />}
       {phase === "reveal" && view.reveal!.cards.at(-1)?.sweep && <Takeover card={view.reveal!.cards.at(-1)!} />}

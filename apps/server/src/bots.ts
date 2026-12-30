@@ -18,6 +18,8 @@ function bot(url: string, code: string, name: string) {
       return found.ok ? found.data.filter((t) => t.allowed) : [];
     },
     pick: (song: SearchHit, duel: number | undefined) => told(socket.emitWithAck("player:pick", { uri: song.uri, duel })),
+    bonus: (song: SearchHit, prompt: number) => told(socket.emitWithAck("player:bonus", { uri: song.uri, prompt })),
+    like: (answer: number) => told(socket.emitWithAck("player:like", { answer, on: true })),
     vote: (songs: number[]) => told(socket.emitWithAck("player:vote", { songs })),
     suspect: (song: number, playerId: string) => told(socket.emitWithAck("player:suspect", { song, playerId })),
     guess: (authorId: string) => told(socket.emitWithAck("player:guess", { authorId })),

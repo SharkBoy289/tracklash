@@ -1,5 +1,6 @@
 import type { Reply, RoomView, SearchHit } from "@tracklash/protocol";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Bonus } from "./Bonus.tsx";
 import { Art, Countdown } from "./Countdown.tsx";
 import { CrowdButtons } from "./Crowd.tsx";
 import { CHAMPION_AT, chips, openers } from "./show.ts";
@@ -10,8 +11,8 @@ import { errorText } from "./messages.ts";
 import { Suspects } from "./Modes.tsx";
 import { Preview, StartSlider } from "./Preview.tsx";
 import { forgetShare, sharedLink } from "./share.ts";
+import { SongSearch, useSongSearch } from "./SongSearch.tsx";
 import { pausedText, soundPaused } from "./recovery.ts";
-import { useDemo } from "./useTunes.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
 export type Run = (request: Promise<unknown>) => Promise<boolean>;
@@ -37,8 +38,6 @@ function Write({ view, socket, run }: { view: RoomView; socket: RoomSocket; run:
   );
 }
 
-const isLink = (text: string) => /https?:\/\/|\bspotify:[a-z]+:/i.test(text);
-
 /** Phones may throw the page away while somebody listens in the Spotify app, so the song they were on is kept. */
 function useDraft(key: string) {
   const [song, setSong] = useState<SearchHit | null>(() => {
@@ -59,43 +58,13 @@ function useDraft(key: string) {
 }
 
 function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Run; draftKey: string; duel?: number }) {
-  const demo = useDemo();
-  const [query, setQuery] = useState(() => sharedLink() ?? "");
-  useEffect(forgetShare, []);
-  const [result, setResult] = useState<{ query: string; hits: SearchHit[]; problem: string | null } | null>(null);
   const [chosen, setChosen] = useDraft(draftKey);
+  const search = useSongSearch(socket, sharedLink, setChosen);
+  useEffect(forgetShare, []);
   /** Null until the slider moves, so the game can fit the start to the clip. */
   const [start, setStart] = useState<{ uri: string; ms: number } | null>(null);
   const startMs = start && start.uri === chosen?.uri ? start.ms : null;
   const [busy, setBusy] = useState(false);
-  const latest = useRef(0);
-  /** Coming back from the Spotify app reconnects. Ask again, because the first try may have gone nowhere. */
-  const [visits, setVisits] = useState(0);
-  useEffect(() => {
-    const again = () => setVisits((n) => n + 1);
-    socket.on("connect", again);
-    return () => void socket.off("connect", again);
-  }, [socket]);
-  /** Only on HTTPS. On home Wi-Fi people use the keyboard's own paste. */
-  const canPaste = typeof navigator.clipboard?.readText === "function";
-
-  useEffect(() => {
-    const q = query.trim();
-    const mine = ++latest.current;
-    if (q.length < 2) return;
-    const timer = setTimeout(async () => {
-      const reply = await ask<SearchHit[]>(socket.timeout(8000).emitWithAck("player:search", { query: q }));
-      if (latest.current !== mine) return;
-      const only = reply.ok ? reply.data[0] : undefined;
-      // A pasted link means exactly one song, so there is nothing to choose from.
-      if (only?.allowed && isLink(q)) {
-        setQuery("");
-        return setChosen(only);
-      }
-      setResult({ query: q, hits: reply.ok ? reply.data : [], problem: reply.ok ? null : errorText[reply.error] });
-    }, isLink(q) ? 0 : 400);
-    return () => clearTimeout(timer);
-  }, [query, socket, visits, setChosen]);
 
   if (chosen) {
     const lock = async () => {
@@ -116,29 +85,7 @@ function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Ru
       </div>
     );
   }
-  // Never show results for an older search: they would sit right under a tapping thumb.
-  const typed = query.trim();
-  const shown = typed.length >= 2 && result?.query === typed ? result : null;
-  return (
-    <div className="search">
-      <input type="search" aria-label="Search for a song" placeholder={demo ? "Type any song title" : "Song, artist or link"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
-      {canPaste && !typed && !demo && <button className="quiet" onClick={() => navigator.clipboard.readText().then(setQuery, () => {})}>Paste a Spotify link</button>}
-      {!typed && <p>{demo ? "Make one up! The demo invents the song, and a tune to go with it." : "Got the song open in Spotify? Tap Share, then Copy link, and paste it here."}</p>}
-      {shown?.problem && <p role="alert" className="error">{shown.problem}</p>}
-      {typed.length >= 2 && !shown && <p>{isLink(typed) ? "Opening the link…" : "Searching…"}</p>}
-      {shown?.hits.length === 0 && !shown.problem && <p>No songs found. Try fewer words.</p>}
-      <ul>
-        {shown?.hits.map((t) => (
-          <li key={t.uri}>
-            <button disabled={!t.allowed} onClick={() => setChosen(t)}>
-              <Art url={t.artUrl} />
-              <span><b>{t.title}</b>{t.artist}{t.explicit && <em> Explicit{!t.allowed && ", turned off by the host"}</em>}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <SongSearch search={search} onPick={setChosen} />;
 }
 
 function Ballot({ view, socket, run }: { view: RoomView; socket: RoomSocket; run: Run }) {
@@ -255,7 +202,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
       {view.paused && (
         <p className="paused" role="status">{pausedText(view)}{!you.isVip && !soundPaused(view) && ` ${view.players.find((p) => p.isVip)?.name} can continue.`}</p>
       )}
-      {round && !(view.settings.mode === "clash" && !round.final && ["prompt", "pick"].includes(phase)) && ["prompt", "pick", "listen", "vote"].includes(phase) && <p className="phone-prompt">{round.text}</p>}
+      {round && !you.bonus && !(view.settings.mode === "clash" && !round.final && ["prompt", "pick"].includes(phase)) && ["prompt", "pick", "listen", "vote"].includes(phase) && <p className="phone-prompt">{round.text}</p>}
       {/* Above the content: on a phone, the bottom of the page is under the keyboard. */}
       {error && <p role="alert" className="error">{error}</p>}
 
@@ -264,16 +211,17 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
       {phase === "pick" && (!player ? <p className="big">{view.settings.mode === "who" ? "The players are picking. Then try to guess who picked what." : "The players are picking. You vote next."}</p>
         : you.tasks ? (task
           ? <><p>Prompt {you.tasks.indexOf(task) + 1} of {you.tasks.length}. {you.tasks.indexOf(task) ? "A new rival for this one." : "One rival got the same prompt."}</p><p className="phone-prompt">{task.text}</p><PickSong key={`${round!.number} ${task.duel}`} draftKey={`${view.code} ${round!.number} ${task.text}`} duel={task.duel} socket={socket} run={run} /></>
-          : <div className="confirm"><h2>Locked in ✓</h2>{you.tasks.map((t) => <p key={t.duel}><b>{t.locked!.title}</b><br />{t.text}</p>)}</div>)
-        : you.locked ? <div className="confirm"><Art url={you.locked.artUrl} /><h2>Locked in ✓</h2><p>{you.locked.title}</p><p>{you.locked.artist}</p></div>
+          : <div className="locked"><h2>Locked in ✓</h2>{you.tasks.map((t) => <p key={t.duel}>{t.locked!.title}</p>)}</div>)
+        : you.locked ? <div className="locked"><h2>Locked in ✓</h2><p>{you.locked.title} · {you.locked.artist}</p></div>
         : <PickSong key={round!.number} draftKey={`${view.code} ${round!.number} ${round!.text}`} socket={socket} run={run} />)}
+      {you.bonus && <Bonus key={round!.number} bonus={you.bonus} socket={socket} />}
       {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{view.playing!.stage === "clip" && !view.paused && <><CrowdButtons socket={socket} /><SkipVote view={view} onSkip={() => run(socket.timeout(5000).emitWithAck("player:skip"))} /></>}{vipButton("Skip now, as the host", "player:next")}</>}
       {phase === "vote" && (view.settings.mode === "who"
         ? (player ? <Suspects view={view} socket={socket} run={run} /> : <p className="big">The players are locking in their guesses. Say yours out loud.</p>)
         : view.duel && you.mySong !== null ? <><h1>You're up</h1><p className="big">The others are choosing between you and your rival. Look innocent.</p></>
         : <Ballot key={`${round!.number} ${view.duel?.number}`} view={view} socket={socket} run={run} />)}
       {phase === "reveal" && <><h1>Look at the TV</h1><MyReveal key={view.reveal?.cards.length} view={view} />{vipButton("Next", "player:next")}</>}
-      {phase === "scores" && <>{player && <><h1>{view.players.find((p) => p.id === you.id)?.score} points</h1><p className="big">You're #{rank}</p></>}{vipButton("Next round", "player:next")}</>}
+      {phase === "scores" && <>{player && <><h1>{view.players.find((p) => p.id === you.id)?.score} points</h1><p className="big">You're #{rank}</p>{you.bonusPoints > 0 && <p>+{you.bonusPoints} of that from your bonus songs</p>}</>}{vipButton("Next round", "player:next")}</>}
       {you.isVip && phase !== "winner" && <HostControls view={view} socket={socket} />}
       {phase === "winner" && (
         <>

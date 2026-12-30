@@ -116,6 +116,34 @@ describe("a whole game over real sockets", () => {
     expect(leaked).toBe(0);
   });
 
+  it("gives people who are done bonus prompts, without names until the scoreboard", async () => {
+    const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
+    const [ana, bo, cy] = phones as [Client, Client, Client];
+    await ana.emitWithAck("player:start");
+    await reach("pick", [tv]);
+    const song = async (p: Client, query: string) => {
+      const found = await p.emitWithAck("player:search", { query });
+      return found.ok ? found.data[0]!.uri : "";
+    };
+    expect(await ana.emitWithAck("player:bonus", { uri: await song(ana, "early"), prompt: 0 })).toEqual({ ok: false, error: "too_soon" });
+    await lockIn(ana, "tune a");
+    await lockIn(bo, "tune b");
+    await vi.waitFor(() => expect(ana.view!.you!.bonus).toMatchObject({ prompt: 0, feed: [] }));
+    expect(await ana.emitWithAck("player:bonus", { uri: "nonsense", prompt: 0 })).toEqual({ ok: false, error: "song_not_found" });
+    expect((await ana.emitWithAck("player:bonus", { uri: await song(ana, "sock ballad"), prompt: 0 })).ok).toBe(true);
+    await vi.waitFor(() => expect(bo.view!.you!.bonus!.feed).toMatchObject([{ answer: 0, mine: false, liked: false, likes: null }]));
+    expect((await bo.emitWithAck("player:like", { answer: 0, on: true })).ok).toBe(true);
+    await vi.waitFor(() => expect(ana.view!.you!.bonus!.feed).toMatchObject([{ mine: true, likes: 1 }]));
+    expect(JSON.stringify(bo.view!.you!.bonus)).not.toMatch(/Ana|playerId/);
+    // Whoever is still picking, and the TV, hear nothing about it.
+    for (const c of [cy, tv]) expect(JSON.stringify(c.view)).not.toMatch(/sock ballad/i);
+    expect(cy.view!.you!.bonus).toBeNull();
+    await lockIn(cy, "tune c");
+    await reach("scores", [tv, ana]);
+    expect(tv.view!.favorite).toMatchObject({ pickedBy: "Ana", likes: 1 });
+    expect(ana.view!.you!.bonusPoints).toBe(10);
+  });
+
   it("waits for the host when the speakers are broken, then carries on once they're fixed", async () => {
     class Broken extends FakeSpotify {
       broken = true;
