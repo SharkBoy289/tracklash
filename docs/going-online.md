@@ -8,11 +8,11 @@ There are two ways, and they can live side by side:
 | Who can open a room | Everybody | Only you, with a password |
 | Songs | Made up, played by the page itself | Your Spotify Premium |
 | Settings | `fly.demo.toml` | `fly.toml` |
-| Asleep when unused | Yes, wakes in a few seconds | No |
+| Asleep when unused | Yes, wakes in a few seconds | Yes, wakes in a few seconds |
 
 ## The demo
 
-**Online since 2026-12-29: https://tracklash-demo.fly.dev.** It holds no secrets and saves nothing. Sign up at https://fly.io (add a card, or it stops when the free trial ends), run `fly auth login`, and then:
+**Online since 2026-12-29: https://tracklash-demo.fly.dev.** It holds no secrets and saves nothing. Sign up at https://fly.io (**add a card**: without one, Fly stops every machine after 5 minutes, even in the middle of a game, and the credit ends after 7 days), run `fly auth login`, and then:
 
 ```bash
 fly apps create tracklash-demo
@@ -25,7 +25,7 @@ If the name is taken, choose another and put it in `fly.demo.toml`. The address 
 
 **Set up on 2026-12-29** up to step 8, under an address that is not written down here on purpose. Steps 9 and 10 need the owner. Steps 1, 6, 9 and 10 can only be done by the owner. At home, `pnpm play` works as before without any of it.
 
-**Estimated cost:** about $4 a month. Fly.io's price page listed $3.69 for the machine and $0.15 for 1 GB of storage in the cheapest regions on 2026-12-24; other regions cost more. It also listed $5 of free use a month once you add a card, which would cover it. Check https://docs.fly.io/about/pricing yourself first. A domain is extra, often $10 to $20 a year (a guess), and optional: `https://YOUR-APP.fly.dev` is free.
+**Estimated cost:** at most about $4 a month if it never slept; much less because it sleeps between parties. Going over the free $5 in a month means paying for that whole month, not only the part above it. Fly.io's price page listed $3.69 for the machine and $0.15 for 1 GB of storage in the cheapest regions on 2026-12-24; other regions cost more. It also listed $5 of free use a month once you add a card, which would cover it. Check https://docs.fly.io/about/pricing yourself first. A domain is extra, often $10 to $20 a year (a guess), and optional: `https://YOUR-APP.fly.dev` is free.
 
 **Before you start:** Spotify's rules don't allow games (risk R1 in `.planning/RISKS.md`). A public address makes the game easier to notice than one on your Wi-Fi. Keep the address among friends.
 
