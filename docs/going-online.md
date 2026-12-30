@@ -12,7 +12,7 @@ There are two ways, and they can live side by side:
 
 ## The demo
 
-**Online since 2026-12-29: https://tracklash.party** (registered at Porkbun; https://tracklash-demo.fly.dev forwards there). It holds no secrets and saves nothing. Sign up at https://fly.io (**add a card**: without one, Fly stops every machine after 5 minutes, even in the middle of a game, and the credit ends after 7 days), run `fly auth login`, and then:
+**Online since 2026-12-29: https://demo.tracklash.party** (the domain is registered at Porkbun; https://tracklash.party and https://tracklash-demo.fly.dev forward there). It holds no secrets and saves nothing. Sign up at https://fly.io (**add a card**: without one, Fly stops every machine after 5 minutes, even in the middle of a game, and the credit ends after 7 days), run `fly auth login`, and then:
 
 ```bash
 fly apps create tracklash-demo

@@ -72,12 +72,11 @@ export async function createApp(options: AppOptions) {
   app.addHook("onResponse", async (req, reply) => {
     if (reply.statusCode >= 400) note("request refused", { method: req.method, route: req.routeOptions.url ?? "unknown", status: reply.statusCode });
   });
-  // Fly keeps its own address beside the real one, where rooms can't be opened. Links to it lead to the real one.
+  // Rooms can only be opened on the game's one address. Every other name that leads here, Fly's own included, forwards its pages to it.
   if (options.behindFly && access.origin) {
     const home = access.origin;
     app.addHook("onRequest", async (req, reply) => {
-      const elsewhere = req.hostname.endsWith(".fly.dev") && req.hostname !== new URL(home).hostname;
-      if (elsewhere && req.method === "GET" && req.url !== "/healthz") return reply.redirect(home + req.url);
+      if (req.hostname !== new URL(home).hostname && req.method === "GET" && req.url !== "/healthz" && !req.url.startsWith("/api/")) return reply.redirect(home + req.url);
     });
   }
   app.addHook("onError", async (_req, reply, e) => {

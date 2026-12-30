@@ -11,8 +11,8 @@ kill_timeout = 15
 
 [env]
   DEMO = "1"
-  # The fly.dev address forwards here.
-  PUBLIC_URL = "https://tracklash.party"
+  # tracklash.party and the fly.dev address forward here.
+  PUBLIC_URL = "https://demo.tracklash.party"
 
 [http_service]
   internal_port = 8080

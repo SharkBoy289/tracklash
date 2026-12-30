@@ -94,10 +94,11 @@ test("the demo is open to everybody and never touches Spotify", async () => {
   await expect(createApp({ music: real, prompts: [], demo: true })).rejects.toThrow("real Spotify");
 });
 
-test("sends links to Fly's own address on to the real one", async () => {
+test("sends links to every other address on to the real one", async () => {
   server = await startServer(undefined, undefined, { demo: true, behindFly: true, publicUrl: "https://game.example.com" });
   const get = (url: string, host: string) => server.inject({ method: "GET", url, headers: { host } });
   expect((await get("/?code=ABCD", "x.fly.dev")).headers.location).toBe("https://game.example.com/?code=ABCD");
+  expect((await get("/tv", "example.com")).headers.location).toBe("https://game.example.com/tv");
   expect((await get("//evil.example/tv", "x.fly.dev")).headers.location).toBe("https://game.example.com//evil.example/tv");
   // Fly's own checks, and everybody who is already in the right place.
   for (const [url, host] of [["/healthz", "x.fly.dev"], ["/healthz", "10.0.0.1:8080"], ["/api/config", "game.example.com"]] as const) expect((await get(url, host)).statusCode, host).toBe(200);
