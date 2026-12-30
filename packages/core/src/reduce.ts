@@ -92,6 +92,10 @@ export function clipMs(playerCount: number, brief: boolean, seconds: number | nu
   return playerCount <= 4 ? LONGEST_CLIP_MS : playerCount <= 6 ? 25_000 : 20_000;
 }
 
+/** How long the songs people are picking right now will play. A shorter song plays to its end. */
+export const pickedClipMs = (s: RoomState): number =>
+  clipMs(players(s).length, s.game !== null && (currentRound(s.game).final || currentRound(s.game).duels !== undefined), s.settings.clipSeconds);
+
 const phase = (s: RoomState, now: number, name: RoomState["phase"], ms: number | null, game: Partial<Game> = {}): RoomState => ({
   ...s,
   phase: name,

@@ -62,8 +62,11 @@ export interface SearchHit extends SongCard {
   uri: string;
   explicit: boolean;
   durationMs: number;
-  /** Where the clip starts unless the player moves it. */
+  /** Where the clip starts unless the player moves it, and the latest it can. */
   startMs: number;
+  latestMs: number;
+  /** How long the TV plays it. */
+  clipMs: number;
   /** False for explicit songs when the host turned those off. They show up but can't be picked. */
   allowed: boolean;
 }

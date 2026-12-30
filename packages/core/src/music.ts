@@ -35,7 +35,10 @@ export function sameSong(a: Track, b: Track): boolean {
 
 /** Where a clip starts: the player's choice, as long as the whole clip still fits, or else the game's. */
 export const startOf = (track: Track, clipMs: number, chosen?: number): number =>
-  chosen === undefined ? clipStartMs(track.durationMs, clipMs) : Math.max(0, Math.min(chosen, track.durationMs - clipMs - 1_000));
+  chosen === undefined ? clipStartMs(track.durationMs, clipMs) : Math.min(chosen, latestStart(track.durationMs, clipMs));
+
+/** The whole clip has to fit, with a second to spare. */
+export const latestStart = (durationMs: number, clipMs: number): number => Math.max(0, durationMs - clipMs - 1_000);
 
 /** About 30% in, where most songs have got going. Short songs start at the top. */
 export function clipStartMs(durationMs: number, clipMs: number): number {

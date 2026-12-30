@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { initialRoom, nextDeadline, players, wake, reduce, type RoomError, type RoomEvent, type RoomState, type SoundTrouble, type Track } from "@tracklash/core";
+import { initialRoom, nextDeadline, pickedClipMs, players, wake, reduce, type RoomError, type RoomEvent, type RoomState, type SoundTrouble, type Track } from "@tracklash/core";
 import { MAX_NAME_LENGTH, type Reaction, type RoomView, type Session } from "@tracklash/protocol";
 import { BOT_NAMES, stepOf, takeTurn, thinkingMs, type Moves } from "./bot-brain.ts";
 import type { Clock } from "./clock.ts";
@@ -174,6 +174,9 @@ export class Room {
 
   get allowsExplicit(): boolean {
     return this.state.settings.explicit;
+  }
+  get pickedClipMs(): number {
+    return pickedClipMs(this.state);
   }
   /** Phones can only search while picking, so an idle room can't use up the music service's quota. */
   canSearch(id: string): boolean {

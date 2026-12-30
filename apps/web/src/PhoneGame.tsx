@@ -38,17 +38,19 @@ function Write({ view, socket, run }: { view: RoomView; socket: RoomSocket; run:
   );
 }
 
-/** Phones may throw the page away while somebody listens in the Spotify app, so the song they were on is kept. */
+/** `from`: where the clip starts, once the player moved it. */
+type Draft = SearchHit & { from?: number };
+/** Phones may throw the page away while somebody listens in the Spotify app, so the song they were on is kept, with its start. */
 function useDraft(key: string) {
-  const [song, setSong] = useState<SearchHit | null>(() => {
+  const [song, setSong] = useState<Draft | null>(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem("tracklash:draft") ?? "null") as { key: string; song: SearchHit } | null;
+      const saved = JSON.parse(sessionStorage.getItem("tracklash:draft") ?? "null") as { key: string; song: Draft } | null;
       return saved?.key === key ? saved.song : null;
     } catch {
       return null;
     }
   });
-  const keep = useCallback((next: SearchHit | null) => {
+  const keep = useCallback((next: Draft | null) => {
     setSong(next);
     try {
       sessionStorage.setItem("tracklash:draft", JSON.stringify({ key, song: next }));
@@ -61,15 +63,12 @@ function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Ru
   const [chosen, setChosen] = useDraft(draftKey);
   const search = useSongSearch(socket, sharedLink, setChosen);
   useEffect(forgetShare, []);
-  /** Null until the slider moves, so the game can fit the start to the clip. */
-  const [start, setStart] = useState<{ uri: string; ms: number } | null>(null);
-  const startMs = start && start.uri === chosen?.uri ? start.ms : null;
   const [busy, setBusy] = useState(false);
 
   if (chosen) {
     const lock = async () => {
       setBusy(true);
-      if (!(await run(socket.timeout(8000).emitWithAck("player:pick", { uri: chosen.uri, ...(startMs !== null && { startMs }), duel })))) setChosen(null);
+      if (!(await run(socket.timeout(8000).emitWithAck("player:pick", { uri: chosen.uri, ...(chosen.from !== undefined && { startMs: chosen.from }), duel })))) setChosen(null);
       setBusy(false);
     };
     return (
@@ -78,7 +77,7 @@ function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Ru
         <h2>{chosen.title}</h2>
         <p>{chosen.artist}</p>
         <Preview uri={chosen.uri} />
-        <StartSlider song={chosen} value={startMs ?? chosen.startMs} onChange={(ms) => setStart({ uri: chosen.uri, ms })} />
+        <StartSlider song={chosen} value={chosen.from ?? chosen.startMs} onChange={(from) => setChosen({ ...chosen, from })} />
         <button className="cta" disabled={busy} onClick={lock}>Lock it in</button>
         <button className="quiet" disabled={busy} onClick={() => setChosen(null)}>Back to search</button>
         <p>You can't change it after this.</p>

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
-import { clipStartMs, LONGEST_CLIP_MS, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent, type Track } from "@tracklash/core";
+import { clipStartMs, latestStart, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent, type Track } from "@tracklash/core";
 import {
   addBotsRequest, bonusRequest, guessRequest, joinRequest, kickRequest, likeRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
@@ -289,7 +289,13 @@ export async function createApp(options: AppOptions) {
       const { room } = seat;
       try {
         const hits = await room.host.jukebox.search(query);
-        ack({ ok: true, data: hits.map((t) => ({ uri: t.uri, title: t.title, artist: t.artist, artUrl: t.artUrl, explicit: t.explicit, durationMs: t.durationMs, startMs: Math.floor(clipStartMs(t.durationMs, LONGEST_CLIP_MS) / 1000) * 1000, allowed: !t.explicit || room.allowsExplicit })) });
+        ack({ ok: true, data: hits.map((t): SearchHit => {
+          const clipMs = Math.min(room.pickedClipMs, t.durationMs);
+          return {
+            uri: t.uri, title: t.title, artist: t.artist, artUrl: t.artUrl, explicit: t.explicit, durationMs: t.durationMs, allowed: !t.explicit || room.allowsExplicit,
+            startMs: clipStartMs(t.durationMs, clipMs), latestMs: latestStart(t.durationMs, clipMs), clipMs,
+          };
+        }) });
       } catch (e) {
         if (e instanceof LinkProblem) return refuse(ack, e.code);
         complain("search failed", e);

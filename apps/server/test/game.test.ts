@@ -116,6 +116,27 @@ describe("a whole game over real sockets", () => {
     expect(leaked).toBe(0);
   });
 
+  it.each([[null, 35_000], [15, 15_000], [120, 120_000]])("plays exactly the part the phone promised, with songs of %s seconds", async (clipSeconds, clipMs) => {
+    const { tv, phones, music } = await party(["Ana", "Bo", "Cy"]);
+    await phones[0]!.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, clipSeconds });
+    await phones[0]!.emitWithAck("player:start");
+    await reach("pick", [tv]);
+    const promised = new Map<string, number>();
+    for (const [i, p] of phones.entries()) {
+      const found = await p.emitWithAck("player:search", { query: `tune ${i}` });
+      const hit = found.ok ? found.data[0]! : null!;
+      expect(hit.clipMs).toBe(clipMs);
+      expect(hit.latestMs + clipMs).toBeLessThan(hit.durationMs);
+      // The game's own choice, the very end, and something in between.
+      const startMs = [undefined, hit.latestMs, 30_000][i];
+      promised.set(hit.uri, startMs ?? hit.startMs);
+      expect((await p.emitWithAck("player:pick", { uri: hit.uri, startMs })).ok).toBe(true);
+    }
+    await reach("vote", [tv]);
+    const plays = music.calls.filter((c) => c.startsWith("play ")).slice(-3).map((c) => /^play (.*) @(\d+)$/.exec(c)!);
+    expect(new Map(plays.map((m) => [m[1]!, Number(m[2])]))).toEqual(promised);
+  });
+
   it("gives people who are done bonus prompts, without names until the scoreboard", async () => {
     const { tv, phones } = await party(["Ana", "Bo", "Cy"]);
     const [ana, bo, cy] = phones as [Client, Client, Client];
