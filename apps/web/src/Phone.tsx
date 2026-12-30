@@ -5,6 +5,7 @@ import { Logo } from "./Logo.tsx";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
+import { loadName, saveName } from "./remember.ts";
 import { VipSettings } from "./VipSettings.tsx";
 import { SharedSong } from "./SharedSong.tsx";
 import { rules } from "./show.ts";
@@ -16,7 +17,7 @@ const linkCode = (new URLSearchParams(location.search).get("code") ?? "").toUppe
 export function Phone() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("player", linkCode);
   const [code, setCode] = useState(linkCode);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(loadName);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const you = view?.you;
@@ -29,6 +30,7 @@ export function Phone() {
     const reply = await ask<Session>(socket.timeout(5000).emitWithAck("player:join", { code, name }));
     if (reply.ok) {
       remember(reply.data);
+      saveName(name);
       // The address must name this room, or a reload would look like a scan of another one.
       history.replaceState(null, "", `/?code=${reply.data.code}`);
     } else setError(errorText[reply.error]);
@@ -61,7 +63,7 @@ export function Phone() {
               placeholder="ABCD" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} required minLength={4} />
           </label>
           <label>Your name
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={12} autoComplete="off" autoFocus={linkCode.length === 4} required />
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={12} autoComplete="off" autoFocus={linkCode.length === 4 && !name} required />
           </label>
           <button className="cta" disabled={!connected || busy}>{connected ? "Join" : "Connecting…"}</button>
           {error && <p role="alert" className="error">{error}</p>}

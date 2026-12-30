@@ -2,6 +2,8 @@ import type { SearchHit } from "@tracklash/protocol";
 import { useEffect, useRef, useState } from "react";
 import { Art } from "./Countdown.tsx";
 import { errorText } from "./messages.ts";
+import { RecentSearches } from "./RecentSearches.tsx";
+import { clearSearches, loadSearches, saveSearch } from "./remember.ts";
 import { useDemo } from "./useTunes.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
 
@@ -44,14 +46,25 @@ export function SongSearch({ search: { query, setQuery, result }, onPick, busy =
   search: ReturnType<typeof useSongSearch>; onPick: (song: SearchHit) => void; busy?: boolean; /** Without the hint: people have done this before. */ short?: boolean;
 }) {
   const demo = useDemo();
+  const [recent, setRecent] = useState(loadSearches);
   /** Only on HTTPS. On home Wi-Fi people use the keyboard's own paste. */
   const canPaste = typeof navigator.clipboard?.readText === "function";
   // Never show results for an older search: they would sit right under a tapping thumb.
   const typed = query.trim();
   const shown = typed.length >= 2 && result?.query === typed ? result : null;
+  /** Only searches that found the song are worth keeping. */
+  const pick = (song: SearchHit) => {
+    if (!isLink(typed)) setRecent(saveSearch(typed));
+    onPick(song);
+  };
+  const clear = () => {
+    clearSearches();
+    setRecent([]);
+  };
   return (
     <div className="search">
       <input type="search" aria-label="Search for a song" placeholder={demo ? "Type any song title" : "Song, artist or link"} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" autoCorrect="off" enterKeyHint="search" />
+      <RecentSearches searches={recent} typed={typed} onPick={setQuery} onClear={clear} />
       {canPaste && !typed && !demo && !short && <button className="quiet" onClick={() => navigator.clipboard.readText().then(setQuery, () => {})}>Paste a Spotify link</button>}
       {!typed && !short && <p>{demo ? "Make one up! The demo invents the song, and a tune to go with it." : "Got the song open in Spotify? Tap Share, then Copy link, and paste it here."}</p>}
       {shown?.problem && <p role="alert" className="error">{shown.problem}</p>}
@@ -60,7 +73,7 @@ export function SongSearch({ search: { query, setQuery, result }, onPick, busy =
       <ul>
         {shown?.hits.map((t) => (
           <li key={t.uri}>
-            <button disabled={!t.allowed || busy} onClick={() => onPick(t)}>
+            <button disabled={!t.allowed || busy} onClick={() => pick(t)}>
               <Art url={t.artUrl} />
               <span><b>{t.title}</b>{t.artist}{t.explicit && <em> Explicit{!t.allowed && ", turned off by the host"}</em>}</span>
             </button>

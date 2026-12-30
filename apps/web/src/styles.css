@@ -316,3 +316,6 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .stepper button:disabled { opacity: 0.35; }
 .phone .stepper input { padding: 0.5rem 0; border-radius: 0; background: none; text-align: center; font-size: 1.3rem; font-weight: 800; }
 .stepper input::placeholder { color: inherit; opacity: 1; }
+.recent { min-width: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; } .recent p { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.recent .quiet { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent .clear { min-height: 2.75rem; padding: 0 0.4rem; border: 0; background: none; color: var(--sun); text-decoration: underline; }
