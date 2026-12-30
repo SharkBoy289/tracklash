@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Crowd, usePokes } from "./Crowd.tsx";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { HostSignIn, justConnected, useMustConnect } from "./HostSignIn.tsx";
+import { Logo } from "./Logo.tsx";
 import { LoginWarning, needsHold, SoundHold, useSpeakerReport } from "./SoundHold.tsx";
 import { errorText } from "./messages.ts";
 import { MODE_NAMES, PACK_NAMES, timing } from "./show.ts";
@@ -90,7 +91,7 @@ export function Tv() {
   if (status !== "live") {
     return (
       <main className="tv center">
-        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <Logo />
         <p className="big">{status === "replaced" ? "This room is open on another screen." : "This room has closed."}</p>
         <button className="cta" onClick={() => location.reload()}>{status === "replaced" ? "Use this screen" : "New room"}</button>
       </main>
@@ -103,7 +104,7 @@ export function Tv() {
   if (!view) {
     return (
       <main className="tv center">
-        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <Logo />
         <p className="big">Pick the perfect song. Win the room.</p>
         {resuming ? <p>Reopening your room…</p> : <button className="cta" disabled={!connected} onClick={create}>{connected ? "Open a room" : "Connecting…"}</button>}
         {error && <p role="alert" className="error">{error}</p>}
@@ -134,7 +135,7 @@ export function Tv() {
     <main className="tv lobby">
       {connected ? <LoginWarning {...music} /> : <p className="banner">Reconnecting…</p>}
       <section className="join">
-        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <Logo />
         <div className="qr" role="img" aria-label="QR code to join" dangerouslySetInnerHTML={{ __html: qr ?? "" }} />
         <p>Scan, or go to <strong className="address">{origin.replace(/^https?:\/\//, "")}</strong></p>
         <p className="code" data-testid="room-code">{view.code}</p>

@@ -74,7 +74,7 @@ function Reveal({ view }: { view: RoomView }) {
           <p className="big">{card.artist}</p>
           <p className="picker">picked by <b className={`c${seat}`}><span style={{ animationDelay: `${nameAt(chips(card))}s` }}>{card.pickedBy}</span><i style={{ animationDelay: `${nameAt(chips(card))}s` }} /></b></p>
           {reveal.kind === "walkover" ? <p>The only song in. Wins by default.</p> : card.fooled ? <Verdict card={card} /> : <Votes card={card} />}
-          <p className="points" style={{ animationDelay: `${pointsAt(chips(card))}s` }}>+{card.points}{card.sweep && <span className="sweep">{card.fooled ? "FOOLED!" : "TRACKLASH!"}</span>}</p>
+          <p className="points" style={{ animationDelay: `${pointsAt(chips(card))}s` }}>+{card.points}{card.sweep && <span className="sweep">{card.fooled ? "FOOLED!" : <><i>TRAC</i>KLASH!</>}</span>}</p>
         </div>
       </div>
       <Author view={view} at={pointsAt(chips(card)) + (card.sweep ? 2.7 : 1.6)} />

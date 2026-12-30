@@ -32,7 +32,7 @@ export function Takeover({ card }: { card: RevealCard }) {
     <div className="beat takeover" data-testid="takeover" aria-hidden="true" style={{ animationDelay: `${takeoverAt(chips(card))}s` }}>
       <Confetti />
       <div>
-        <p className="shout" style={{ animationDelay: `${takeoverAt(chips(card))}s` }}>{card.fooled ? "Fooled!" : "Tracklash!"}</p>
+        <p className="shout" style={{ animationDelay: `${takeoverAt(chips(card))}s` }}>{card.fooled ? "Fooled!" : <>Trac<b>klash!</b></>}</p>
         <p className="under">{card.fooled ? "Nobody saw that coming." : "Every vote in the room. Bonus points."}</p>
       </div>
     </div>

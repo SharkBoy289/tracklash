@@ -1,5 +1,6 @@
 import type { HostAccessStatus } from "@tracklash/protocol";
 import { useEffect, useState } from "react";
+import { Logo } from "./Logo.tsx";
 import { LOGIN } from "./recovery.ts";
 
 const OPEN_KEY = "tracklash:open-room";
@@ -29,7 +30,7 @@ export function HostSignIn() {
   const problem = PROBLEMS[new URLSearchParams(location.search).get("spotify") ?? ""];
   return (
     <main className="tv center">
-      <h1 className="logo">TRACK<b>LASH</b></h1>
+      <Logo />
       <div className="sign-in">
         <p className="big">Host with your own Spotify</p>
         <p>The songs play from your Premium account, in your room only. Your friends need nothing but their phones.</p>

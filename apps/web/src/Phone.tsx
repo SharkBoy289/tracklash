@@ -1,6 +1,7 @@
 import type { Session } from "@tracklash/protocol";
 import { useState, type FormEvent } from "react";
 import { PokeButton } from "./Crowd.tsx";
+import { Logo } from "./Logo.tsx";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
@@ -52,7 +53,7 @@ export function Phone() {
   if (!view || !you) {
     return (
       <main className={`phone ${linkCode ? "" : "front"}`}>
-        <h1 className="logo">TRACK<b>LASH</b></h1>
+        <Logo />
         <SharedSong next="Join a room, and it goes into the search when picking starts." />
         <form onSubmit={join}>
           <label>Room code

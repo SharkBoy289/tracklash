@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Logo } from "./Logo.tsx";
 import { saveSession } from "./session.ts";
 import "./demo.css";
 
@@ -58,7 +59,7 @@ export function Demo() {
         <p className="demo-note">{wide() ? "Left is the TV, right is your phone." : "Top is the TV, below is your phone."} You can also scan the code with a real one.</p>
       ) : (
         <section className="demo-start">
-          <h1 className="logo">TRACK<b>LASH</b></h1>
+          <Logo />
           <p className="big">Pick the perfect song. Win the room.</p>
           <p>A party game for 3 to 8 friends: one TV, everybody's phone, and a prompt like "a song for a breakup". Try it here against three bots.</p>
           <button className="cta" disabled={!ready} onClick={start}>{ready ? "Play the demo" : "Loading…"}</button>
