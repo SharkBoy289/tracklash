@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { Crowd, usePokes } from "./Crowd.tsx";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
-import { HostSignIn, justSignedIn, useHostAccess } from "./HostSignIn.tsx";
+import { HostSignIn, justConnected, useMustConnect } from "./HostSignIn.tsx";
 import { LoginWarning, needsHold, SoundHold, useSpeakerReport } from "./SoundHold.tsx";
 import { errorText } from "./messages.ts";
 import { MODE_NAMES, PACK_NAMES, timing } from "./show.ts";
@@ -30,7 +30,7 @@ export function Tv() {
   const { socket, connected, view, endsAt, resuming, status, remember } = useRoom("tv");
   useAwake();
   const music = useHostMusic();
-  const mustSignIn = useHostAccess();
+  const mustConnect = useMustConnect();
   useSpeakerReport(socket, connected);
   const singing = view?.playing?.stage === "clip" && !view.paused;
   useEffect(() => {
@@ -57,8 +57,9 @@ export function Tv() {
 
   const waiting = connected && !resuming && !view && status === "live";
   useEffect(() => {
-    if (waiting && justSignedIn()) void create();
-  }, [waiting, create]);
+    // Reconnecting for a room that is still open is not a reason for a second one.
+    if ((waiting || view) && justConnected() && waiting) void create();
+  }, [waiting, view, create]);
   // A room that opened without a click has no sound until the first one.
   useEffect(() => {
     addEventListener("pointerdown", wakeSounds, { once: true });
@@ -93,8 +94,8 @@ export function Tv() {
     );
   }
 
-  // Also in the lobby: without signing in, the host couldn't set up the music.
-  if (mustSignIn && (view ? view.phase === "lobby" : !resuming)) return <HostSignIn ready={mustSignIn.ready} />;
+  // Also in the lobby: without Spotify there would be no music to start with.
+  if (mustConnect && (view ? view.phase === "lobby" : !resuming)) return <HostSignIn />;
 
   if (!view) {
     return (

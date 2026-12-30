@@ -113,7 +113,7 @@ test("the TV lobby warns two weeks before the Spotify login ends", async ({ brow
   await tv.setViewportSize({ width: 1280, height: 720 });
   const ends = Date.now() + 10 * 86_400_000;
   await tv.route("**/api/host/spotify", (r) => r.fulfill({
-    json: { mode: "spotify", hasClientId: true, connected: true, reconnectBy: ends, output: { id: "a", name: "Living Room TV" }, redirectUri: "" },
+    json: { mode: "spotify", hasClientId: true, ownClientId: true, connected: true, reconnectBy: ends, output: { id: "a", name: "Living Room TV" }, redirectUri: "" },
   }));
   await tv.reload();
   await expect(tv.getByTestId("room-code")).toHaveText(code);

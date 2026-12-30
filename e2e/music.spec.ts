@@ -2,7 +2,7 @@ import type { HostMusicStatus } from "../packages/protocol/src/index.ts";
 import { expect, join, openRoom, test } from "./helpers.ts";
 
 const base: HostMusicStatus = {
-  mode: "fake", hasClientId: false, connected: false, reconnectBy: null, output: null, redirectUri: "http://127.0.0.1:8888/callback",
+  mode: "fake", hasClientId: false, ownClientId: true, connected: false, reconnectBy: null, output: null, redirectUri: "http://127.0.0.1:8888/callback",
 };
 
 /** A real home: far more speakers than fit on the screen. */

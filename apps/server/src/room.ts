@@ -3,9 +3,8 @@ import { initialRoom, nextDeadline, players, wake, reduce, type RoomError, type 
 import { MAX_NAME_LENGTH, type Reaction, type RoomView, type Session } from "@tracklash/protocol";
 import { BOT_NAMES, stepOf, takeTurn, thinkingMs, type Moves } from "./bot-brain.ts";
 import type { Clock } from "./clock.ts";
-import type { Jukebox } from "./jukebox.ts";
+import type { Host } from "./hosts.ts";
 import { complain } from "./log.ts";
-import type { SoundWatch } from "./sound-watch.ts";
 import { sanitizeUserText } from "./vendor/matah.ts";
 import { viewFor } from "./view.ts";
 
@@ -23,6 +22,7 @@ export interface Connection {
 /** A room on disk. Seats are kept only as hashes, so the file can't be used to take one. */
 export interface SavedRoom {
   code: string;
+  host: string;
   state: RoomState;
   seats: [id: string, tokenHash: string][];
 }
@@ -44,12 +44,12 @@ export class Room {
   /** When the last screen left, or null while anyone is connected. */
   emptySince: number | null;
 
-  constructor(readonly code: string, private clock: Clock, private jukebox: Jukebox, private sound: SoundWatch, private changed: () => void = () => {}) {
+  constructor(readonly code: string, private clock: Clock, readonly host: Host, private changed: () => void = () => {}) {
     this.emptySince = clock.now();
   }
 
   save(): SavedRoom {
-    return { code: this.code, state: this.state, seats: [...this.tokens].map(([id, h]) => [id, h.toString("hex")]) };
+    return { code: this.code, host: this.host.id, state: this.state, seats: [...this.tokens].map(([id, h]) => [id, h.toString("hex")]) };
   }
   /** Puts a saved game back. Throws if the save doesn't make sense, before anything has happened. */
   restore(saved: SavedRoom, savedAt: number): void {
@@ -126,7 +126,7 @@ export class Room {
     const act = async (event: RoomEvent) => this.act(event);
     const moves: Moves<Track> = {
       write: (text) => act({ type: "write", id, text }),
-      search: async (query) => (await this.jukebox.search(query)).filter((t) => !t.explicit || this.allowsExplicit),
+      search: async (query) => (await this.host.jukebox.search(query)).filter((t) => !t.explicit || this.allowsExplicit),
       pick: (track, duel) => act({ type: "pick", id, track, duel }),
       vote: (songs) => act({ type: "vote", id, songs }),
       suspect: (song, playerId) => act({ type: "suspect", id, song, playerId }),
@@ -216,7 +216,7 @@ export class Room {
     if (error) return error;
     if (this.closed) return undefined;
     this.state = state;
-    if (["start", "resume", "next", "again"].includes(event.type)) this.sound.trust();
+    if (["start", "resume", "next", "again"].includes(event.type)) this.host.sound.trust();
     for (const effect of effects) {
       if (effect.type === "member_removed") {
         this.tokens.delete(effect.id);
@@ -226,26 +226,26 @@ export class Room {
       }
       else if (effect.type === "pause") {
         this.command++;
-        const stopped = this.jukebox.pause();
-        this.sound.expect("stop", stopped);
+        const stopped = this.host.jukebox.pause();
+        this.host.sound.expect("stop", stopped);
         stopped.catch((e) => {
           complain("pause failed", e);
-          void this.sound.pauseFailed(e);
+          void this.host.sound.pauseFailed(e);
         });
       }
       else {
         const askedAt = this.clock.now();
         const mine = ++this.command;
-        const started = this.jukebox.play(effect.uri, effect.positionMs);
-        this.sound.expect("start", started);
+        const started = this.host.jukebox.play(effect.uri, effect.positionMs);
+        this.host.sound.expect("start", started);
         started.then(() => {
           if (mine !== this.command) return;
-          this.sound.songStarted();
+          this.host.sound.songStarted();
           const lateMs = this.clock.now() - askedAt;
           if (lateMs > 100) this.act({ type: "play_started", uri: effect.uri, lateMs });
         }, async (e) => {
           complain("play failed", e);
-          if (mine !== this.command || (await this.sound.playFailed(e)) || mine !== this.command) return;
+          if (mine !== this.command || (await this.host.sound.playFailed(e)) || mine !== this.command) return;
           this.act({ type: "play_failed", uri: effect.uri });
         });
       }
@@ -253,7 +253,7 @@ export class Room {
     this.changed();
     this.schedule();
     // Better to hear about a missing speaker now than after everyone has picked.
-    if (event.type === "start") void this.sound.look();
+    if (event.type === "start") void this.host.sound.look();
     return undefined;
   }
 

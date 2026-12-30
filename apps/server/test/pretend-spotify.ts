@@ -33,6 +33,7 @@ export function pretendSpotify() {
     if (new Headers(init.headers).get("authorization") !== "Bearer secret-access" || state.revoked) return no(401);
     if (state.retryAfter !== null) return no(429, { "retry-after": String(state.retryAfter) });
     switch (call) {
+      case "GET /me": return json({ id: "owner" });
       case "GET /search": return json({ tracks: { items: [0, 1, 2].map(() => track(++state.songs, `${url.searchParams.get("q")} ${state.songs}`)) } });
       case "GET /me/player/devices": return json({ devices: state.devices.map((d) => ({ ...d, type: "TV", is_active: false, is_restricted: false })) });
       case "PUT /me/player": return state.devices.some((d) => d.id === (JSON.parse(String(init.body)) as { device_ids: string[] }).device_ids[0]) ? new Response(null, { status: 204 }) : no(404);
@@ -63,4 +64,29 @@ export function pretendSpotify() {
       state.playing = null;
     },
   };
+}
+
+/** Several accounts, each with its own player. Logging in with the code "ana" gets Ana's. "guest" isn't on the app's list. */
+export function pretendAccounts() {
+  const login = { seconds: 3600 };
+  const accounts = new Map<string, ReturnType<typeof pretendSpotify>>();
+  const account = (name: string) => {
+    if (!accounts.has(name)) accounts.set(name, pretendSpotify());
+    return accounts.get(name)!;
+  };
+  const fetcher = (async (input: string, init: RequestInit = {}) => {
+    const url = new URL(input);
+    if (url.href === "https://accounts.spotify.com/api/token") {
+      const form = new URLSearchParams(String(init.body));
+      const name = form.get("code") ?? form.get("refresh_token")!.replace("secret-refresh-", "");
+      const reply = await account(name).fetcher(input, init);
+      return reply.ok ? json({ access_token: `secret-access-${name}`, refresh_token: `secret-refresh-${name}`, expires_in: login.seconds, scope: "" }) : reply;
+    }
+    if (url.hostname === "spotify.link") return new Response(null, { status: 302, headers: { location: `https://open.spotify.com/track/${id(7)}` } });
+    const name = new Headers(init.headers).get("authorization")!.replace("Bearer secret-access-", "");
+    if (name === "guest") return no(403);
+    if (url.pathname === "/v1/me") return account(name).state.revoked ? no(401) : json({ id: name });
+    return account(name).fetcher(input, { ...init, headers: { authorization: "Bearer secret-access" } });
+  }) as typeof fetch;
+  return { account, fetcher, login };
 }

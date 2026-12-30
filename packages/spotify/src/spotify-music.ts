@@ -94,6 +94,13 @@ export class SpotifyMusic implements MusicProvider {
     return parseTrackLink(link, { fetch: this.fetcher, timeoutMs: this.timeoutMs });
   }
 
+  /** Whose account this is. Answers 403 when the app's owner hasn't added them. */
+  async accountId(): Promise<string> {
+    const me = (await this.api.call("GET", "/me")) as { id?: unknown } | null;
+    if (typeof me?.id !== "string" || !me.id) throw new SpotifyApiError(200, null, "account reply was not understood");
+    return me.id;
+  }
+
   /** Devices that accept commands. Spotify lists some it will not let us control; those are left out. */
   async listDevices(): Promise<SpotifyDevice[]> {
     const reply = (await this.api.call("GET", "/me/player/devices")) as { devices?: RawDevice[] } | null;

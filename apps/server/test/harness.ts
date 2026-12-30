@@ -66,6 +66,7 @@ async function joinAs(code: string, name: string) {
 
   return {
     clock, url, connect, openTv, joinAs, inject: server.app.inject.bind(server.app),
+    checkLogins: () => server.hosts.checkLogins(),
     /** Stops the server while the phones are still holding on. */
     stop: () => server.close(),
     async close() {

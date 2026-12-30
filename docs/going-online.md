@@ -5,8 +5,8 @@ There are two ways, and they can live side by side:
 | | Demo | The real game |
 |---|---|---|
 | For | A portfolio, or anybody curious | Your own parties |
-| Who can open a room | Everybody | Only you, with a password |
-| Songs | Made up, played by the page itself | Your Spotify Premium |
+| Who can open a room | Everybody | You and up to 5 friends you add, each with their own Spotify Premium |
+| Songs | Made up, played by the page itself | The host's own Spotify, so several games can run at once |
 | Settings | `fly.demo.toml` | `fly.toml` |
 | Asleep when unused | Yes, wakes in a few seconds | Yes, wakes in a few seconds |
 
@@ -48,11 +48,11 @@ If the name is taken, choose another and put it in `fly.demo.toml`. The address 
    ```bash
    fly secrets set --stage PUBLIC_URL=https://YOUR-APP.fly.dev
    ```
-6. Choose a host password of 12 characters or more, and save it in your password manager. This asks for it twice and shows nothing while you type:
+6. Tell the game which Spotify app hosts log in through. The Client ID is on your app's page at https://developer.spotify.com/dashboard. It is not a secret, unlike the Client Secret, which the game never needs:
    ```bash
-   fly secrets set --stage HOST_PASSWORD_HASH="$(pnpm -s host-password)"
+   fly secrets set --stage SPOTIFY_CLIENT_ID=YOUR-CLIENT-ID
    ```
-7. Make the key that locks the saved Spotify login. You never need to see it:
+7. Make the key that locks the saved Spotify logins. You never need to see it:
    ```bash
    fly secrets set --stage SPOTIFY_TOKEN_KEY="$(openssl rand -base64 32)"
    ```
@@ -64,7 +64,16 @@ If the name is taken, choose another and put it in `fly.demo.toml`. The address 
    ```
    https://YOUR-APP.fly.dev/api/host/spotify/callback
    ```
-10. Open `https://YOUR-APP.fly.dev/tv` in Chrome on the computer at the TV. Sign in with the host password, open a room, click **♪**, paste the Client ID and connect Spotify. Choose **This screen** and test the sound.
+10. Open `https://YOUR-APP.fly.dev/tv` in Chrome on the computer at the TV and click **Connect Spotify**. A room opens by itself. Choose **This screen** and test the sound.
+
+## Let a friend host
+
+Each host needs Spotify Premium, and plays from their own account. Spotify allows you plus 5 people.
+
+1. In your app at https://developer.spotify.com/dashboard, open **User Management** and add the friend's name and the email address of their Spotify account.
+2. Send them the address. They open `/tv` and click **Connect Spotify**.
+
+Somebody who isn't on that list is told so, and nothing of theirs is kept. **Disconnect Spotify**, under ♪, deletes a host's login from the server. Without that it is deleted a month after they connected. Two browsers with the same Spotify account have to take turns.
 
 ## Your own domain (optional)
 
@@ -85,7 +94,7 @@ If the name is taken, choose another and put it in `fly.demo.toml`. The address 
 Ticked ones were checked on 2026-12-29:
 
 - [x] **Fly itself.** It starts, the volume is mounted, and a stranger can't open a room.
-- [ ] **Real addresses.** One connection was checked and looked right; two different ones were not. Open `https://YOUR-APP.fly.dev/api/host/session` on your phone with Wi-Fi off, then on the laptop. `yourAddress` must differ, and must not start with `172.`. If it does, everybody shares one limit on wrong passwords and room codes.
+- [ ] **Real addresses.** One connection was checked and looked right; two different ones were not. Open `https://YOUR-APP.fly.dev/api/host/session` on your phone with Wi-Fi off, then on the laptop. `yourAddress` must differ, and must not start with `172.`. If it does, everybody shares one limit on logins and room codes.
 - [x] **Faked addresses.** `curl -H "Fly-Client-IP: 1.2.3.4" https://YOUR-APP.fly.dev/api/host/session` must not show `1.2.3.4`. Fly's documentation doesn't promise this.
 - [ ] **The volume.** Open a room, run `fly apps restart YOUR-APP`, and check that the room comes back and Spotify stays connected. If the logs say "The game couldn't be saved", run `fly ssh console -C "chown node:node /data"`.
 - [ ] **Spotify's login** on the public address.
@@ -101,10 +110,10 @@ Ticked ones were checked on 2026-12-29:
   | `ok` | Fine |
   | `renew_soon` | 14 days or fewer left. Connect again on the TV page |
   | `trouble` | Spotify didn't confirm the login at the last hourly check. Often passes by itself |
-  | `reconnect` | Log in to Spotify again |
-  | `practice` | Spotify was never connected, so songs are made up |
+  | `reconnect` | A host with an open room has to log in to Spotify again |
+  | `practice` | Nobody is connected right now |
 
-  When you are signed in, the same page also shows `daysLeft`.
+  With several hosts it shows the worst one. In a host's own browser it also shows their `daysLeft`.
 - **Logs:** `fly logs`. They leave out names, searches, passwords and tokens, and error messages too, because those can quote them.
-- **Lost or leaked host password:** repeat step 6 without `--stage`. That signs out every screen.
+- **Sign everybody out:** repeat step 7 without `--stage`. The old logins can't be read any more, so every host connects again.
 - **Stop paying:** `fly apps destroy YOUR-APP` deletes the app, its storage and the saved login for good.

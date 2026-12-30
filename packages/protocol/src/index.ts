@@ -176,13 +176,11 @@ export interface ServerEvents {
   ended: () => void;
 }
 
-/** Whether this browser is the host. Everybody may ask. */
+/** Whether this browser may open a room. Everybody may ask. */
 export interface HostAccessStatus {
-  /** The game is on the internet, so the host signs in with a password. */
+  /** The game is on the internet, so everybody hosts with their own Spotify. */
   needed: boolean;
-  /** False when the server was set up without a password. */
-  ready: boolean;
-  signedIn: boolean;
+  connected: boolean;
   /** The asker's own address as the server sees it. Everybody showing the same one means the rate limits are shared. */
   yourAddress: string;
 }
@@ -200,6 +198,8 @@ export interface Speaker {
 export interface HostMusicStatus {
   mode: "fake" | "spotify";
   hasClientId: boolean;
+  /** False on the internet, where the Spotify app is the server's and only the login is the host's. */
+  ownClientId: boolean;
   connected: boolean;
   /** Spotify logins stop working at this time at the latest. */
   reconnectBy: number | null;

@@ -16,7 +16,7 @@ export const errorText: Record<ErrorCode | "offline", string> = {
   bad_guess: "Pick another player.",
   too_soon: "Give it a few more seconds.",
   song_not_found: "That song can't be played. Pick another.",
-  music_busy: "Another room is using the music right now.",
+  music_busy: "This Spotify account is already playing in another room.",
   not_a_song: "That link isn't a song. In Spotify, open one song, then Share and Copy link.",
   not_spotify_link: "Only Spotify links work here. Or search for the song by name.",
   link_failed: "That link wouldn't open. Search for the song by name.",
@@ -26,7 +26,7 @@ export const errorText: Record<ErrorCode | "offline", string> = {
   room_not_found: "No room with that code. Check the TV.",
   session_expired: "Your seat is gone. Join again.",
   slow_down: "Too many tries. Wait a few seconds.",
-  host_only: "Only the host can open a room. Sign in on this screen first.",
+  host_only: "Connect your Spotify on this screen first.",
   server_full: "Too many rooms are open. Try again soon.",
   offline: "Can't reach the game. Check your Wi-Fi and try again.",
 };

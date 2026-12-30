@@ -1,7 +1,7 @@
 .sign-in { display: grid; gap: 1em; justify-items: center; }
-.sign-in label { display: grid; gap: 0.4em; }
-.sign-in input { width: 16em; font: inherit; padding: 0.5em 0.7em; border: 0; border-radius: 0.5em; background: var(--paper); color: var(--ink); }
-.tv.center a { color: var(--sun); }
+.sign-in p { max-width: 30em; text-wrap: balance; }
+.sign-in .cta { text-decoration: none; }
+.tv.center a:not(.cta) { color: var(--sun); }
 .shared { display: flex; gap: 0.8rem; align-items: center; justify-content: space-between; padding: 0.7rem 0.9rem; border-radius: 0.6rem; background: #ffffff1f; }
 .shared button { min-height: 2.75rem; padding: 0 0.6rem; border: 0; background: none; color: var(--sun); text-decoration: underline; white-space: nowrap; }
 .host-here { display: none; }

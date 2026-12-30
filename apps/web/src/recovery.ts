@@ -4,7 +4,8 @@ const DAY = 86_400_000;
 const WARN_DAYS = 14;
 
 /** Opens in its own tab, so the TV page keeps the game and its speaker. */
-export const LOGIN_TAB = "/api/host/spotify/login?tab=1";
+export const LOGIN = "/api/host/spotify/login";
+export const LOGIN_TAB = `${LOGIN}?tab=1`;
 
 export const soundPaused = (view: RoomView) => view.paused === "speaker" || view.paused === "login" || view.paused === "network";
 

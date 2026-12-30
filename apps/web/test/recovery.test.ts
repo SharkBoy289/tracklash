@@ -5,7 +5,7 @@ import { loginWarning } from "../src/recovery.ts";
 const DAY = 86_400_000;
 const now = new Date(2026, 11, 24, 12).getTime();
 const status = (days: number, over: Partial<HostMusicStatus> = {}): HostMusicStatus => ({
-  mode: "spotify", hasClientId: true, connected: true, reconnectBy: now + days * DAY, output: null, redirectUri: "", ...over,
+  mode: "spotify", hasClientId: true, ownClientId: true, connected: true, reconnectBy: now + days * DAY, output: null, redirectUri: "", ...over,
 });
 
 it("warns from 14 days before the login ends, with the date", () => {

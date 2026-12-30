@@ -1,11 +1,9 @@
 import type { HostMusicStatus, Speaker } from "@tracklash/protocol";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { LOGIN_TAB, loginWarning } from "./recovery.ts";
+import { LOGIN, LOGIN_TAB, loginWarning } from "./recovery.ts";
 import { hush } from "./sounds.ts";
 import { DeviceIcon, Icon } from "./icons.tsx";
 import { host, SPEAKER_NAME, speakerReady, startSpeaker, stopSong } from "./speaker.ts";
-
-const LOGIN = "/api/host/spotify/login";
 
 /** Null on any screen that isn't the host's own computer: only that one may touch the account. */
 export function useHostMusic() {
@@ -112,7 +110,7 @@ function MusicPanel({ status, refresh }: { status: HostMusicStatus | null; refre
         <p>{status.mode === "spotify" ? "Spotify disconnected." : <><b>Practice mode:</b> made-up songs, no sound.</>}</p>
         <a className="button primary" href={LOGIN}>Connect Spotify</a>
         {note && <p role="alert" className="error">{note}</p>}
-        <p className="fine">Your Spotify app needs this redirect address: {status.redirectUri}. <button className="link" onClick={() => setChanging(true)}>Change the Client ID</button></p>
+        {status.ownClientId && <p className="fine">Your Spotify app needs this redirect address: {status.redirectUri}. <button className="link" onClick={() => setChanging(true)}>Change the Client ID</button></p>}
       </div>
     );
   }
@@ -121,6 +119,14 @@ function MusicPanel({ status, refresh }: { status: HostMusicStatus | null; refre
     <div className="music">
       <Speakers status={status} refresh={refresh} />
       {warning && <p className="error">{warning} <a href={LOGIN_TAB} target="_blank" rel="noopener">Connect again</a></p>}
+      <button className="link" disabled={busy} onClick={() => void run(async () => {
+        stopSong();
+        await host("/disconnect");
+        // The lobby shows how to connect again. At home that is this same panel.
+        if (!status.ownClientId) location.assign("/tv");
+        return null;
+      })}>Disconnect Spotify</button>
+      {note && <p role="alert" className="error">{note}</p>}
     </div>
   );
 }
