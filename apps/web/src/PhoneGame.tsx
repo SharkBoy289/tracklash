@@ -10,6 +10,7 @@ import { HostControls } from "./HostControls.tsx";
 import { errorText } from "./messages.ts";
 import { Suspects } from "./Modes.tsx";
 import { Preview, StartSlider } from "./Preview.tsx";
+import { SaveButton, SavedSongs, SaveRows } from "./SavedSongs.tsx";
 import { forgetShare, sharedLink } from "./share.ts";
 import { SongSearch, useSongSearch } from "./SongSearch.tsx";
 import { pausedText, soundPaused } from "./recovery.ts";
@@ -214,12 +215,12 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
         : you.locked ? <div className="locked"><h2>Locked in ✓</h2><p>{you.locked.title} · {you.locked.artist}</p></div>
         : <PickSong key={round!.number} draftKey={`${view.code} ${round!.number} ${round!.text}`} socket={socket} run={run} />)}
       {you.bonus && <Bonus key={round!.number} bonus={you.bonus} socket={socket} />}
-      {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{view.playing!.stage === "clip" && !view.paused && <><CrowdButtons socket={socket} /><SkipVote view={view} onSkip={() => run(socket.timeout(5000).emitWithAck("player:skip"))} /></>}{vipButton("Skip now, as the host", "player:next")}</>}
+      {phase === "listen" && <><h1>Listen up</h1><div className="song-line"><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p><SaveButton song={view.playing!} /></div>{view.playing!.stage === "clip" && !view.paused && <><CrowdButtons socket={socket} /><SkipVote view={view} onSkip={() => run(socket.timeout(5000).emitWithAck("player:skip"))} /></>}{vipButton("Skip now, as the host", "player:next")}</>}
       {phase === "vote" && (view.settings.mode === "who"
         ? (player ? <Suspects view={view} socket={socket} run={run} /> : <p className="big">The players are locking in their guesses. Say yours out loud.</p>)
         : view.duel && you.mySong !== null ? <><h1>You're up</h1><p className="big">The others are choosing between you and your rival. Look innocent.</p></>
         : <Ballot key={`${round!.number} ${view.duel?.number}`} view={view} socket={socket} run={run} />)}
-      {phase === "reveal" && <><h1>Look at the TV</h1><MyReveal key={view.reveal?.cards.length} view={view} />{vipButton("Next", "player:next")}</>}
+      {phase === "reveal" && <><h1>Look at the TV</h1>{/* Above your own moment: below it, the row would move down on the picker's phone before the TV says the name. */}<SaveRows songs={openers(view) ?? view.reveal?.cards.slice(-1) ?? []} /><MyReveal key={view.reveal?.cards.length} view={view} />{vipButton("Next", "player:next")}</>}
       {phase === "scores" && <>{player && <><h1>{view.players.find((p) => p.id === you.id)?.score} points</h1><p className="big">You're #{rank}</p>{you.bonusPoints > 0 && <p>+{you.bonusPoints} of that from your bonus songs</p>}</>}{vipButton("Next round", "player:next")}</>}
       {you.isVip && phase !== "winner" && <HostControls view={view} socket={socket} />}
       {phase === "winner" && (
@@ -227,6 +228,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
           <div className="late" style={{ animationDelay: `${CHAMPION_AT}s` }}><h1>{view.champions?.includes(you.name) ? "You won!" : "Good game"}</h1></div>
           {player && <p className="big">{view.players.find((p) => p.id === you.id)?.score} points</p>}
           {you.isVip ? <><button className="cta" onClick={replay}>Same players, go again</button>{vipButton("Back to the lobby", "player:again")}</> : <p>The VIP can start another game.</p>}
+          <SavedSongs />
           <Tonight songs={view.tonight ?? []} />
         </>
       )}

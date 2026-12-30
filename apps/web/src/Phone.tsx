@@ -6,6 +6,7 @@ import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
 import { PhoneGame } from "./PhoneGame.tsx";
 import { VipSettings } from "./VipSettings.tsx";
+import { SavedSongs } from "./SavedSongs.tsx";
 import { SharedSong } from "./SharedSong.tsx";
 import { rules } from "./show.ts";
 import { useAwake } from "./useAwake.ts";
@@ -66,6 +67,7 @@ export function Phone() {
           <button className="cta" disabled={!connected || busy}>{connected ? "Join" : "Connecting…"}</button>
           {error && <p role="alert" className="error">{error}</p>}
         </form>
+        <SavedSongs />
         {/* Only on big screens: a phone is for playing, and whoever scanned the code is a player. */}
         {!linkCode && <section className="host-here">
           <h2>Hosting?</h2>
