@@ -213,7 +213,7 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 @keyframes tumble { 17% { translate: 0 -9vh; } 34% { translate: 0 0; } 50% { translate: 0 -7vh; } 67% { translate: 0 0; } 84% { translate: 0 -4vh; } to { transform: translateX(125vw) rotate(3turn); } }
 .late { animation: show 0.01s both; } @keyframes show { from { opacity: 0; } }
 .slam-in { animation: slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
-.podium-stage { gap: 0.7em; } .podium-stage .champ { font-size: 4.6em; animation: none; }
+.podium-stage { gap: 0.7em; } .podium-stage .champ { font-size: 4.6em; line-height: 1.15; animation: none; }
 .podium { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 1vw; height: 34vh; }
 .step { width: 19vw; display: flex; flex-direction: column; align-items: center; gap: 0.35em; padding: 0.6em; border-radius: 0.5em 0.5em 0 0; background: #ffffff24; animation: climb 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; } @keyframes climb { from { clip-path: inset(100% 0 0); } to { clip-path: inset(-10%); } }
 .step1 { height: 100%; background: var(--sun); color: var(--ink); } .step2 { height: 72%; } .step3 { height: 52%; } .step b { font-size: 1.7em; line-height: 1; } .tv .step .chip { opacity: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .step1 .chip { box-shadow: 0 0 0 0.12em var(--ink); }

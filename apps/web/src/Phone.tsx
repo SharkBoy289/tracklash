@@ -51,7 +51,7 @@ export function Phone() {
 
   if (!view || !you) {
     return (
-      <main className="phone">
+      <main className={`phone ${linkCode ? "" : "front"}`}>
         <h1 className="logo">TRACK<b>LASH</b></h1>
         <SharedSong next="Join a room, and it goes into the search when picking starts." />
         <form onSubmit={join}>
@@ -65,6 +65,12 @@ export function Phone() {
           <button className="cta" disabled={!connected || busy}>{connected ? "Join" : "Connecting…"}</button>
           {error && <p role="alert" className="error">{error}</p>}
         </form>
+        {/* Only on big screens: a phone is for playing, and whoever scanned the code is a player. */}
+        {!linkCode && <section className="host-here">
+          <h2>Hosting?</h2>
+          <p>Use this screen as the TV. You get a code for everyone to join with.</p>
+          <a className="cta" href="/tv">Host a game</a>
+        </section>}
       </main>
     );
   }

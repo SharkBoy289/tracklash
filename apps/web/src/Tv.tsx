@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { Crowd, usePokes } from "./Crowd.tsx";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
-import { HostSignIn, useHostAccess } from "./HostSignIn.tsx";
+import { HostSignIn, justSignedIn, useHostAccess } from "./HostSignIn.tsx";
 import { LoginWarning, needsHold, SoundHold, useSpeakerReport } from "./SoundHold.tsx";
 import { errorText } from "./messages.ts";
 import { MODE_NAMES, PACK_NAMES, timing } from "./show.ts";
@@ -54,6 +54,16 @@ export function Tv() {
     if (reply.ok) remember(reply.data);
     else setError(errorText[reply.error]);
   }, [socket, remember]);
+
+  const waiting = connected && !resuming && !view && status === "live";
+  useEffect(() => {
+    if (waiting && justSignedIn()) void create();
+  }, [waiting, create]);
+  // A room that opened without a click has no sound until the first one.
+  useEffect(() => {
+    addEventListener("pointerdown", wakeSounds, { once: true });
+    return () => removeEventListener("pointerdown", wakeSounds);
+  }, []);
 
   const code = view?.code;
   useEffect(() => {

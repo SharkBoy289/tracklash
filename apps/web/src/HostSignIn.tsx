@@ -1,6 +1,14 @@
 import type { HostAccessStatus } from "@tracklash/protocol";
 import { useEffect, useState, type FormEvent } from "react";
 
+const OPEN_KEY = "tracklash:open-room";
+/** True once, right after signing in: whoever typed the password came to open a room. */
+export function justSignedIn() {
+  const yes = sessionStorage.getItem(OPEN_KEY) !== null;
+  sessionStorage.removeItem(OPEN_KEY);
+  return yes;
+}
+
 /** Set when the game is on the internet and this screen hasn't signed in yet. */
 export function useHostAccess(): HostAccessStatus | null {
   const [status, setStatus] = useState<HostAccessStatus | null>(null);
@@ -20,7 +28,10 @@ export function HostSignIn({ ready }: { ready: boolean }) {
     setError(null);
     const reply = await fetch("/api/host/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) }).catch(() => null);
     // The live connection was made before signing in, so it has to start again to count as the host's.
-    if (reply?.ok) return location.reload();
+    if (reply?.ok) {
+      sessionStorage.setItem(OPEN_KEY, "1");
+      return location.reload();
+    }
     const answer = await reply?.json().catch(() => null);
     setError(answer?.error ?? "Can't reach the game. Try again.");
     setPassword("");

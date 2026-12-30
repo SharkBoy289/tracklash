@@ -25,7 +25,11 @@ test.afterAll(() => void server.kill());
 
 test("the host signs in, and a song shared from Spotify waits for picking to start", async ({ browser }, info) => {
   const tv = await (await browser.newContext({ baseURL: url, viewport: { width: 1920, height: 1080 } })).newPage();
-  await tv.goto("/tv");
+  // The plain address, on a big screen, offers to host.
+  await tv.goto("/");
+  await tv.screenshot({ path: info.outputPath("9-front-page.png") });
+  await tv.getByRole("link", { name: "Host a game" }).click();
+  await expect(tv.getByLabel("Host password")).toBeVisible();
   await tv.screenshot({ path: info.outputPath("9-sign-in-tv.png") });
   await expect(tv.getByRole("button", { name: "Open a room" })).toHaveCount(0);
   await tv.getByLabel("Host password").fill("not the password");
@@ -33,7 +37,6 @@ test("the host signs in, and a song shared from Spotify waits for picking to sta
   await expect(tv.getByRole("alert")).toHaveText("That's not the password.");
   await tv.getByLabel("Host password").fill(PASSWORD);
   await tv.getByRole("button", { name: "Sign in" }).click();
-  await tv.getByRole("button", { name: "Open a room" }).click();
   const code = await tv.getByTestId("room-code").innerText();
   await tv.reload();
   await expect(tv.getByTestId("room-code")).toHaveText(code);
@@ -44,6 +47,7 @@ test("the host signs in, and a song shared from Spotify waits for picking to sta
   await expect(ana.getByText("Got your song.")).toBeVisible();
   expect(new URL(ana.url()).search).toBe("");
   await ana.screenshot({ path: info.outputPath("9-shared-join-phone.png") });
+  await expect(ana.getByRole("link", { name: "Host a game" })).toBeHidden();
   await ana.getByLabel("Room code").fill(code);
   await ana.getByLabel("Your name").fill("Ana");
   await ana.getByRole("button", { name: "Join" }).click();
