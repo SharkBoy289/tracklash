@@ -1,0 +1,14 @@
+.song-line { display: flex; gap: 0.8rem; align-items: center; justify-content: space-between; }
+/* The TV has the whole title. Here a long one must not push the buttons off the screen. */
+.song-line .big { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.phone .save { flex: none; min-width: 6.4rem; min-height: 2.75rem; padding: 0 0.7rem; border: 0.12rem solid var(--sun); border-radius: 2rem; background: none; color: var(--sun); font-size: 1rem; white-space: nowrap; touch-action: manipulation; }
+.phone .save.on { background: var(--sun); color: var(--ink); }
+.save-rows, .saved ul { list-style: none; display: grid; gap: 0.5rem; }
+.save-rows li { display: flex; gap: 0.8rem; align-items: center; padding: 0.6rem; border-radius: 0.7rem; background: #ffffff14; }
+.save-rows span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; } .save-rows b { display: block; }
+.controls.saved { margin-top: 0; }
+.saved li { display: flex; align-items: center; border-radius: 0.7rem; background: #ffffff14; }
+.saved li > :first-child { flex: 1; min-width: 0; display: flex; gap: 0.8rem; align-items: center; padding: 0.4rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.saved li span { min-width: 0; } .saved b { display: block; } .saved .art { width: 3rem; }
+.saved li button { flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font-size: 1.3rem; }
+@media (min-width: 60rem) { .front .saved { grid-column: 1 / -1; order: 3; } }

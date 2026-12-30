@@ -10,9 +10,9 @@ const view = (over: Partial<RoomView>): RoomView => ({
   players: [player("a")], audienceCount: 0, minPlayers: 3, maxPlayers: 8, canStart: false,
   round: { number: 1, total: 4, text: "x", multiplier: 1, final: false, byPlayer: false }, playing: null, songs: null, reveal: null, champions: null, favorite: null, tonight: null, spareMs: null, duel: null, you: null, ...over,
 });
-const card = (over: Partial<RevealCard> = {}): RevealCard => ({ title: "t", artist: "a", artUrl: null, failed: false, pickedBy: "a", votes: [], audienceRank: null, fooled: null, sweep: false, points: 100, ...over });
+const card = (over: Partial<RevealCard> = {}): RevealCard => ({ uri: "u", title: "t", artist: "a", artUrl: null, failed: false, pickedBy: "a", votes: [], audienceRank: null, fooled: null, sweep: false, points: 100, ...over });
 const reveal = (...cards: RevealCard[]) => view({ phase: "reveal", reveal: { kind: "votes", cards, hidden: 1, author: null } });
-const listen = (n: number) => view({ phase: "listen", playing: { title: "t", artist: "a", artUrl: null, number: n, total: 3, stage: "clip", skip: { votes: 0, needed: 2 } } });
+const listen = (n: number) => view({ phase: "listen", playing: { uri: "u", title: "t", artist: "a", artUrl: null, number: n, total: 3, stage: "clip", skip: { votes: 0, needed: 2 } } });
 
 describe("sounds", () => {
   it("marks arrivals, locked picks, reveals and the win", () => {
