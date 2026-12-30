@@ -3,7 +3,7 @@ import { networkInterfaces } from "node:os";
 import fastifyStatic from "@fastify/static";
 import { clipStartMs, latestStart, seededRng, type MusicProvider, type PoolPrompt, type Rng, type RoomEvent, type Track } from "@tracklash/core";
 import {
-  addBotsRequest, bonusRequest, guessRequest, joinRequest, kickRequest, likeRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
+  addBotsRequest, bonusRequest, emblemRequest, guessRequest, joinRequest, kickRequest, likeRequest, seatHello, MAX_PROMPT_LENGTH, pickRequest, reactRequest, removeBotRequest, resumeRequest, searchRequest, settingsRequest, speakerReport, suspectRequest, voteRequest, writeRequest,
   type Ack, type ClientEvents, type ErrorCode, type SearchHit, type ServerEvents,
 } from "@tracklash/protocol";
 import Fastify from "fastify";
@@ -275,6 +275,7 @@ export async function createApp(options: AppOptions) {
     socket.on("bots:add", parsed(addBotsRequest, ({ count }, ack: Ack<null>) => manageBots(ack, (room) => room.addBots(count))));
     socket.on("bots:remove", parsed(removeBotRequest, ({ id }, ack: Ack<null>) => manageBots(ack, (room) => room.act({ type: "remove_bot", id }))));
     socket.on("player:settings", parsed(settingsRequest, (settings, ack: Ack<null>) => act(ack, (id) => ({ type: "settings", id, settings }))));
+    socket.on("player:emblem", parsed(emblemRequest, ({ emblem }, ack: Ack<null>) => act(ack, (id) => ({ type: "emblem", id, emblem }))));
     socket.on("player:vote", parsed(voteRequest, ({ songs }, ack: Ack<null>) => act(ack, (id) => ({ type: "vote", id, songs }))));
     socket.on("player:suspect", parsed(suspectRequest, (req, ack: Ack<null>) => act(ack, (id) => ({ type: "suspect", id, ...req }))));
     socket.on("player:guess", parsed(guessRequest, ({ authorId }, ack: Ack<null>) => act(ack, (id) => ({ type: "guess", id, authorId }))));

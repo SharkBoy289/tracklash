@@ -2,6 +2,7 @@ import type { RevealCard, RoomView } from "@tracklash/protocol";
 import type { Run } from "./PhoneGame.tsx";
 import { Art } from "./Countdown.tsx";
 import type { RoomSocket } from "./useRoom.ts";
+import { Emblem } from "./Emblem.tsx";
 
 /** Who Picked It?: a name for every song that isn't yours. */
 export function Suspects({ view, socket, run }: { view: RoomView; socket: RoomSocket; run: Run }) {
@@ -18,7 +19,7 @@ export function Suspects({ view, socket, run }: { view: RoomView; socket: RoomSo
             <div className="suspects">
               {view.players.map((p, i) => p.id !== you.id && (
                 <button key={p.id} className={`chip c${i}`} aria-pressed={you.suspects[song] === p.id} onClick={() => run(socket.timeout(5000).emitWithAck("player:suspect", { song, playerId: p.id }))}>
-                  {you.suspects[song] === p.id && "✓ "}{p.name}
+                  {you.suspects[song] === p.id && "✓ "}<Emblem of={p} />{p.name}
                 </button>
               ))}
             </div>

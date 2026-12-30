@@ -14,6 +14,7 @@ import { forgetShare, sharedLink } from "./share.ts";
 import { SongSearch, useSongSearch } from "./SongSearch.tsx";
 import { pausedText, soundPaused } from "./recovery.ts";
 import { ask, type RoomSocket } from "./useRoom.ts";
+import { Emblem } from "./Emblem.tsx";
 
 export type Run = (request: Promise<unknown>) => Promise<boolean>;
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -120,7 +121,7 @@ function Ballot({ view, socket, run }: { view: RoomView; socket: RoomSocket; run
           <div className="suspects">
             {view.players.map((p, i) => p.id !== you.id && (
               <button key={p.id} className={`chip c${i}`} aria-pressed={you.guess === p.id} onClick={() => run(socket.timeout(5000).emitWithAck("player:guess", { authorId: p.id }))}>
-                {you.guess === p.id && "✓ "}{p.name}
+                {you.guess === p.id && "✓ "}<Emblem of={p} />{p.name}
               </button>
             ))}
           </div>

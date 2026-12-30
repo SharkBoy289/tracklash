@@ -3,7 +3,7 @@ import { seededRng, shuffle } from "./rng.ts";
 import { addToTally, bonusPoints, scoreRound, validBallot } from "./scoring.ts";
 import {
   audience, ballotSize, bonusAnswered, bonusFavorite, canStart, cases, connectedPlayers, currentRound, duelNow, isSoundPause, MAX_AUDIENCE, MAX_PLAYERS, skipVotes, owes, players, AWAY_MS, BACK_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
-  type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings, type SoundTrouble,
+  EMBLEMS, type Emblem, type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings, type SoundTrouble,
 } from "./state.ts";
 
 export type RoomEvent =
@@ -13,6 +13,7 @@ export type RoomEvent =
   | { type: "disconnect"; id: string }
   | { type: "reconnect"; id: string }
   | { type: "settings"; id: string; settings: Settings }
+  | { type: "emblem"; id: string; emblem: Emblem }
   | { type: "start"; id: string; seed: number; pool: PoolPrompt[] }
   | { type: "write"; id: string; text: string }
   | { type: "pick"; id: string; track: Track; startMs?: number; duel?: number }
@@ -40,7 +41,7 @@ export type RoomEvent =
   | { type: "tick" };
 
 export type RoomError =
-  | "name_required" | "name_taken" | "room_full" | "not_vip" | "not_enough_players" | "not_found" | "wrong_phase"
+  | "name_required" | "name_taken" | "emblem_taken" | "room_full" | "not_vip" | "not_enough_players" | "not_found" | "wrong_phase"
   | "players_only" | "prompt_required" | "already_picked" | "jinx" | "explicit" | "bad_vote" | "bad_guess" | "too_soon";
 
 export type Effect =
@@ -387,6 +388,18 @@ function tick(s: RoomState, now: number): Result {
   return { state: moved.state, effects: [...effects, ...moved.effects] };
 }
 
+/** Everybody at the table gets an emblem. Where the search starts depends on the person, so rooms don't all look the same. */
+function dealEmblems(members: Member[]): Member[] {
+  const taken = new Set(members.map((m) => m.emblem));
+  return members.map((m) => {
+    if (m.role !== "player" || m.emblem) return m;
+    const start = [...m.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    const emblem = EMBLEMS.map((_, i) => EMBLEMS[(start + i) % EMBLEMS.length]!).find((e) => !taken.has(e))!;
+    taken.add(emblem);
+    return { ...m, emblem };
+  });
+}
+
 /** Same room, fresh scores. Audience members move up into free seats. */
 function backToLobby(s: RoomState, now: number): RoomState {
   const staying = s.members.filter((m) => !m.removed);
@@ -394,7 +407,7 @@ function backToLobby(s: RoomState, now: number): RoomState {
   // People looking at their phone go first, but a locked phone is no reason to miss the next game.
   const watching = staying.filter((m) => m.role === "audience").sort((a, b) => Number(a.disconnectedAt !== null) - Number(b.disconnectedAt !== null));
   const upNext = new Set(watching.slice(0, seats));
-  const members = staying.map((m) => (upNext.has(m) ? { ...m, role: "player" as const } : m));
+  const members = dealEmblems(staying.map((m) => (upNext.has(m) ? { ...m, role: "player" as const } : m)));
   return { ...s, phase: "lobby", phaseStartedAt: now, deadline: null, paused: null, game: null, members };
 }
 
@@ -428,7 +441,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
     const seated = state.phase === "lobby" && (!full || giveWay !== undefined);
     if (!seated && audience(state).length >= MAX_AUDIENCE) return fail("room_full");
     const joined: Member = { id: event.id, name: event.name, role: seated ? "player" : "audience", disconnectedAt: null, ...(event.bot && { bot: true }) };
-    const members = giveWay ? state.members.map((m) => (m === giveWay ? joined : m)) : [...state.members, joined];
+    const members = dealEmblems(giveWay ? state.members.map((m) => (m === giveWay ? joined : m)) : [...state.members, joined]);
     return ok({ ...state, members, vipId: state.vipId ?? (seated && !event.bot ? event.id : null) }, giveWay ? [{ type: "member_removed", id: giveWay.id }] : []);
   }
   if (event.type === "tick") return tick(state, now);
@@ -462,6 +475,14 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (!isVip) return fail("not_vip");
       if (state.phase !== "lobby") return fail("wrong_phase");
       return ok({ ...state, settings: event.settings });
+    case "emblem": {
+      if (state.phase !== "lobby") return fail("wrong_phase");
+      if (member.role !== "player") return fail("players_only");
+      const owner = players(state).find((m) => m.emblem === event.emblem && m !== member);
+      if (owner && !owner.bot) return fail("emblem_taken");
+      // A bot never minds trading.
+      return ok({ ...state, members: state.members.map((m) => (m === member ? { ...m, emblem: event.emblem } : m === owner ? { ...m, emblem: member.emblem } : m)) });
+    }
     case "start": {
       if (state.phase !== "lobby") return fail("wrong_phase");
       if (!isVip) return fail("not_vip");
