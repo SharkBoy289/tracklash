@@ -28,6 +28,7 @@ export const settingsRequest = z.strictObject({
 export const seatHello = resumeRequest.extend({ kind: z.enum(["tv", "player"]) });
 export const searchRequest = z.object({ /** Long enough for a whole pasted share message. */ query: z.string().trim().min(1).max(500) });
 export const pickRequest = z.object({ uri: z.string().min(1).max(300), /** Where the clip starts. Left out: the game chooses. */ startMs: z.int().min(0).max(24 * 3_600_000).optional(), /** Head to head: which of your prompts it answers. */ duel: z.int().min(0).max(20).optional() });
+export const lyricsRequest = z.object({ uri: z.string().min(1).max(300) });
 export const bonusRequest = z.object({ uri: z.string().min(1).max(300), prompt: z.int().min(0).max(50) });
 export const likeRequest = z.object({ answer: z.int().min(0).max(500), on: z.boolean() });
 export const suspectRequest = z.object({ song: z.int().min(0).max(50), playerId: z.string().max(60) });
@@ -59,6 +60,10 @@ export interface SongCard {
   title: string;
   artist: string;
   artUrl: string | null;
+}
+export interface LyricLine {
+  atMs: number;
+  text: string;
 }
 export interface SearchHit extends SongCard {
   uri: string;
@@ -176,6 +181,7 @@ export interface ClientEvents {
   "player:settings": Request<typeof settingsRequest, null>;
   "player:emblem": Request<typeof emblemRequest, null>;
   "player:search": Request<typeof searchRequest, SearchHit[]>;
+  "player:lyrics": Request<typeof lyricsRequest, LyricLine[]>;
   "player:pick": Request<typeof pickRequest, null>;
   "player:bonus": Request<typeof bonusRequest, null>;
   "player:like": Request<typeof likeRequest, null>;

@@ -1,7 +1,7 @@
 import type { SearchHit } from "@tracklash/protocol";
 import { useRef, type CSSProperties, type PointerEvent } from "react";
 
-const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+export const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const trackId = (uri: string) => /^spotify:track:(\w{22})$/.exec(uri)?.[1];
 
 /** Spotify's own player, on the phone only, so the room doesn't learn the pick from the TV. It stops when this screen goes away. */

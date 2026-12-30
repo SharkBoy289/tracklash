@@ -18,3 +18,4 @@ Likelihood (L) and impact (I) are rated H/M/L. Issues that touch a risk get the 
 | R12 | Agents write code for the wrong library version | M | M | Pin versions; check docs (context7) in the plan phase; `pnpm verify` gate |
 | R13 | Forked base (`matah`) has a single author and no upstream | certain | L | We own it after the fork; spike its quality first (D2) |
 | R14 | YouTube alternative: 100 search calls/day per project | H | M | Free catalog search for typing; one YouTube lookup per locked pick, cached 30 days |
+| R15 | **Lyrics (#78):** Spotify's policy says not to combine its music with other services' content, and names lyrics; lyrics are also copyrighted | L (private) | H | Asked for by the owner. Only in the real game among friends, never in the public demo; one option in `main.ts` turns it off; lyrics are fetched when asked for and kept in memory only |

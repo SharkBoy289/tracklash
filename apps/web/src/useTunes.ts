@@ -8,6 +8,7 @@ export interface GameConfig {
   publicUrl: string | null;
   lanAddress: string | null;
   demo: boolean;
+  lyrics: boolean;
 }
 let asked: Promise<GameConfig> | null = null;
 export const gameConfig = () => (asked ??= fetch("/api/config").then((r) => r.json() as Promise<GameConfig>).catch((e) => {
@@ -21,6 +22,15 @@ export function useDemo(): boolean {
     gameConfig().then((c) => setDemo(c.demo), () => {});
   }, []);
   return demo;
+}
+
+/** Never in the demo. */
+export function useLyrics(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    gameConfig().then((c) => setOn(c.lyrics), () => {});
+  }, []);
+  return on;
 }
 
 const KEY = "tracklash:lobby-music";

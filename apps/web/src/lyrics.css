@@ -1,0 +1,5 @@
+.lyrics { width: 100%; display: grid; gap: 0.5rem; }
+.lyrics ul { list-style: none; display: grid; gap: 0.3rem; max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 0.6rem; }
+.confirm .lyrics li button { width: 100%; min-height: 2.75rem; display: flex; gap: 0.7rem; align-items: center; padding: 0.35rem 0.7rem; border: 0.12rem solid transparent; border-radius: 0.6rem; background: #ffffff14; color: inherit; font: inherit; font-weight: 500; text-align: left; touch-action: manipulation; }
+.confirm .lyrics li button[aria-pressed="true"] { border-color: var(--sun); background: color-mix(in srgb, var(--sun) 20%, transparent); }
+.lyrics small { flex: none; min-width: 2.4rem; opacity: 0.7; font-variant-numeric: tabular-nums; } .lyrics span { min-width: 0; overflow-wrap: anywhere; }

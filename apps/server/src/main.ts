@@ -8,6 +8,7 @@ import { readConfig } from "./config.ts";
 import { FakeSpotify } from "./fake-spotify.ts";
 import { HostMusic, tokenKey } from "./host-music.ts";
 import { complain, note } from "./log.ts";
+import { lrclib, madeUpLyrics } from "./lyrics.ts";
 
 const production = process.env.NODE_ENV === "production";
 if (production) {
@@ -33,6 +34,7 @@ const music = settings.fake || online
 const testClock = process.env.TRACKLASH_TEST_CLOCK === "1" ? new SkippableClock() : null;
 if (testClock && production) throw new Error("The test clock can't run in production.");
 
+const realLyrics = lrclib();
 const { app, hosts, close } = await createApp({
   music,
   online,
@@ -42,6 +44,7 @@ const { app, hosts, close } = await createApp({
   publicUrl,
   behindFly,
   demo,
+  lyrics: (track) => (track.uri.startsWith("fake:") ? madeUpLyrics(track) : realLyrics(track)),
   // One file per port, so two copies of the game never overwrite each other. Port 0 is a throwaway test server.
   savePath: port === 0 || demo ? undefined : join(dataDir, `rooms-${port}.json`),
 });
