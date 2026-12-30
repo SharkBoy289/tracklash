@@ -2,7 +2,7 @@ import { REACTIONS, type Reaction } from "@tracklash/protocol";
 import { useEffect, useRef, useState } from "react";
 import type { RoomSocket } from "./useRoom.ts";
 
-const FACES = { fire: "🔥", laugh: "😂", shock: "😱" } as const;
+const FACES = { fire: "🔥", love: "❤️", dance: "💃", clap: "👏", laugh: "😂", shock: "😱", cry: "😭", sleep: "😴" } as const;
 const FLIGHT_MS = 1_400, MAX_FLYING = 24;
 
 /** Taps from the phones float up the TV while a song plays. No names and no counts, so they can't decide the vote. */

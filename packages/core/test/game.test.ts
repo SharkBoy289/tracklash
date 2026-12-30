@@ -129,13 +129,13 @@ describe("picking", () => {
     expect(t.send({ type: "pick", id: "p1", track: track("Fresh") })).toBeUndefined();
   });
 
-  it("blocks explicit songs in the family pack only", () => {
+  it("allows explicit songs with any prompts, unless the host turned them off", () => {
     const rude = track("Rude", { explicit: true });
-    const family = table(3), spicy = table(3, { pack: "spicy" });
-    family.until("pick");
-    spicy.until("pick");
-    expect(family.send({ type: "pick", id: "p0", track: rude })).toBe("explicit");
-    expect(spicy.send({ type: "pick", id: "p0", track: rude })).toBeUndefined();
+    for (const [settings, error] of [[{}, undefined], [{ pack: "spicy" }, undefined], [{ explicit: false }, "explicit"], [{ pack: "spicy", explicit: false }, "explicit"]] as const) {
+      const t = table(3, settings);
+      t.until("pick");
+      expect(t.send({ type: "pick", id: "p0", track: rude }), JSON.stringify(settings)).toBe(error);
+    }
   });
 
   it("moves on one second after the last player locks in", () => {

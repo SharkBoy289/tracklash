@@ -133,6 +133,7 @@ export function TvGame({ view, endsAt, next }: { view: RoomView; endsAt: number 
             </div>
           </div>
           {playing.stage === "clip" ? <Progress endsAt={endsAt} totalMs={view.phaseMs} /> : <div className="progress" />}
+          <p className="skip-count" data-testid="skip-count">{playing.stage === "clip" && playing.skip.votes > 0 && `Skip this song? ${playing.skip.votes} of ${playing.skip.needed} votes`}</p>
         </div>
       )}
       {phase === "vote" && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canHurry, initialRoom, nextDeadline, players, reduce, type Effect, type PoolPrompt, type RoomEvent, type RoomState, type Track } from "../src/index.ts";
+import { canHurry, initialRoom, nextDeadline, players, reduce, skipVotes, type Effect, type PoolPrompt, type RoomEvent, type RoomState, type Track } from "../src/index.ts";
 
 const POOL: PoolPrompt[] = Array.from({ length: 20 }, (_, i) => ({ id: `q${i}`, text: `Prompt ${i}`, type: `t${i % 4}`, pack: "family", final: i % 4 === 0 }));
 const track = (title: string): Track => ({ uri: `t:${title}`, title, artist: "Someone", durationMs: 200_000, explicit: false, artUrl: null, isrc: null });
@@ -181,4 +181,65 @@ it("starts over from the TV, but only after the winner", () => {
   for (const m of t.state.members) t.send({ type: "disconnect", id: m.id });
   expect(t.send({ type: "tv_again" }).error).toBeUndefined();
   expect(t.state).toMatchObject({ phase: "lobby", game: null });
+});
+
+describe("voting to skip a song", () => {
+  it("ends the song once more than half want that, and starts the next one from zero", () => {
+    const t = game(4);
+    t.clip();
+    t.wait(5_000);
+    t.send({ type: "skip", id: "p1" });
+    // The same phone can't vote twice.
+    t.send({ type: "skip", id: "p1" });
+    t.send({ type: "skip", id: "p2" });
+    expect(skipVotes(t.state)).toEqual({ votes: 2, needed: 3 });
+    expect(t.state.deadline!).toBeGreaterThan(t.now + 5_000);
+    t.send({ type: "skip", id: "p3" });
+    expect(t.state.deadline).toBe(t.now);
+    expect(t.send({ type: "tick" }).effects).toEqual([{ type: "pause" }]);
+    expect(t.send({ type: "skip", id: "p1" }).error).toBe("wrong_phase");
+    t.clip(1);
+    expect(skipVotes(t.state)).toEqual({ votes: 0, needed: 3 });
+  });
+
+  it("gives every song its first three seconds", () => {
+    const t = game(3);
+    t.clip();
+    const start = t.now;
+    for (const id of ["p0", "p1"]) t.send({ type: "skip", id });
+    expect(t.state.deadline).toBe(start + 3_000);
+  });
+
+  it("counts the people who are here: the audience too, but no bots and no lost phones", () => {
+    const t = game(3);
+    t.send({ type: "again", id: "p0" });
+    for (const id of ["b1", "b2", "b3"]) t.send({ type: "join", id, name: id, bot: true });
+    t.send({ type: "start", id: "p0", seed: 5, pool: POOL });
+    t.send({ type: "join", id: "x", name: "X" });
+    t.clip();
+    t.wait(5_000);
+    expect(skipVotes(t.state).needed).toBe(3);
+    t.send({ type: "skip", id: "x" });
+    t.send({ type: "skip", id: "p1" });
+    expect(t.state.deadline!).toBeGreaterThan(t.now);
+    // Two of three is more than half.
+    t.send({ type: "disconnect", id: "p2" });
+    expect(t.state.deadline).toBe(t.now);
+  });
+
+  it("waits while the show is paused, and keeps the votes", () => {
+    const t = game(3);
+    t.clip();
+    t.wait(5_000);
+    t.send({ type: "skip", id: "p1" });
+    t.send({ type: "pause", id: "p0" });
+    expect(t.send({ type: "skip", id: "p2" }).error).toBe("wrong_phase");
+    t.send({ type: "disconnect", id: "p2" });
+    t.send({ type: "disconnect", id: "p0" });
+    t.send({ type: "reconnect", id: "p0" });
+    t.send({ type: "resume", id: "p0" });
+    expect(skipVotes(t.state)).toEqual({ votes: 1, needed: 2 });
+    t.send({ type: "skip", id: "p0" });
+    expect(t.state.deadline).toBe(t.now);
+  });
 });

@@ -12,7 +12,7 @@ const view = (over: Partial<RoomView>): RoomView => ({
 });
 const card = (over: Partial<RevealCard> = {}): RevealCard => ({ title: "t", artist: "a", artUrl: null, failed: false, pickedBy: "a", votes: [], audienceRank: null, fooled: null, sweep: false, points: 100, ...over });
 const reveal = (...cards: RevealCard[]) => view({ phase: "reveal", reveal: { kind: "votes", cards, hidden: 1, author: null } });
-const listen = (n: number) => view({ phase: "listen", playing: { title: "t", artist: "a", artUrl: null, number: n, total: 3, stage: "clip" } });
+const listen = (n: number) => view({ phase: "listen", playing: { title: "t", artist: "a", artUrl: null, number: n, total: 3, stage: "clip", skip: { votes: 0, needed: 2 } } });
 
 describe("sounds", () => {
   it("marks arrivals, locked picks, reveals and the win", () => {

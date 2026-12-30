@@ -83,7 +83,7 @@ Last session: 2026-12-24. The owner asked for the whole game to be built that da
 **Newest version: v1.0.** `VERSIONS.md` lists all versions, what each added, and what the owner said about it. The open PRs are stacked; the newest contains every earlier one. None are merged; merging is the owner's call.
 
 **Waiting on the owner:**
-1. Play with real people on the online Spotify version, each on their own phone. Then say what was slow, confusing or not funny.
+1. Play again with friends and try the skip votes, the new reactions and explicit songs (#71). The first online game with real people was on 2026-12-29: "it was really fun."
 2. Try the demo on a real phone.
 3. Merge the PRs, oldest first (they are stacked).
 4. Send the approval request to Spotify (#14).
@@ -102,7 +102,7 @@ Last session: 2026-12-24. The owner asked for the whole game to be built that da
 Do not run browser tests while the owner is playing: the same Mac plays the music.
 
 **2026-12-29, after v1.0 (open PRs, no version tag yet):** speaker screen (#60), public demo with bots and original music (#65), typed-in timers and clearer sound and bot controls (#67), color themes and four more prompt packs (#63).
-**The demo is online since 2026-12-29: https://demo.tracklash.party** (Fly.io app `tracklash-demo`, the owner's account, deployed from PR #70). Update it with `fly deploy --config fly.demo.toml --ha=false`. Restarts end open demo games. The owner also approved the Spotify version online for their own parties. It runs under an address kept out of this public repo; the owner has it. **Owner-tested there on 2026-12-29:** Spotify login, sound, and a whole game with bots. Since #69 every host connects their own Spotify and there is no host password. Fly's 5-minute limit ended once the owner added a card: both servers ran past 6 minutes (Claude checked). Not tested: two real accounts at once, and a game with several real people online.
+**The demo is online since 2026-12-29: https://demo.tracklash.party** (Fly.io app `tracklash-demo`, the owner's account, deployed from PR #70). Update it with `fly deploy --config fly.demo.toml --ha=false`. Restarts end open demo games. The owner also approved the Spotify version online for their own parties. It runs under an address kept out of this public repo; the owner has it. **Owner-tested there on 2026-12-29:** Spotify login, sound, and a whole game with bots. Since #69 every host connects their own Spotify and there is no host password. Fly's 5-minute limit ended once the owner added a card: both servers ran past 6 minutes (Claude checked). Also owner-tested: a game with real people online ("really fun"). Not tested: two real accounts at once.
 Next ideas from the owner: profiles with genre emblems (#62, needs their images) and a second way to score (#64).
 
 ## GitHub issue map (2026-12-19)

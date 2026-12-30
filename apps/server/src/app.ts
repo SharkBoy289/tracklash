@@ -250,6 +250,7 @@ export async function createApp(options: AppOptions) {
       if (seat && !seat.room.host.jukebox.claim(seat.room)) return refuse(ack, "music_busy");
       act(ack, (id) => ({ type: "next", id }));
     });
+    socket.on("player:skip", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "skip", id })));
     socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
     socket.on("tv:again", (ack) => {
       if (!guarded(ack, false)) return;

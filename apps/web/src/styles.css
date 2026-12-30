@@ -80,7 +80,7 @@ body, h1, p, ul { margin: 0; padding: 0; }
 .now h1, .reveal-card h1 { font-size: 3.2em; line-height: 1.05; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .reveal-card h1 { font-size: 2.4em; -webkit-line-clamp: 2; }
 .reveal-card { grid-template-columns: 32vh minmax(0, 56vw); }
-.progress { width: 60vw; height: 0.7em; border-radius: 1em; background: #ffffff1f; overflow: hidden; }
+.skip-count { font-weight: 800; min-height: 1.4em; } .progress { width: 60vw; height: 0.7em; border-radius: 1em; background: #ffffff1f; overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--sun); transform-origin: left; animation: drain linear both; }
 @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .ballot { list-style: none; display: flex; flex-wrap: wrap; gap: 1em 1.6vw; justify-content: center; text-align: left; }
@@ -202,8 +202,9 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .crowd-air { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; font-size: 5vw; }
 .crowd-air i { position: absolute; bottom: -1.2em; font-style: normal; animation: rise 1.4s ease-out both; } @keyframes rise { 70% { opacity: 1; } to { transform: translateY(-65vh) rotate(12deg); opacity: 0; } }
 .game .art { transition: scale 0.2s; } .crowd-air.loud + .game .art { scale: 1.08; }
-.crowd-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; } .crowd-buttons p { grid-column: 1 / -1; }
-.crowd-buttons button { min-height: 5.5rem; border: 0; border-radius: 1rem; background: #ffffff1f; font-size: 2.6rem; touch-action: manipulation; } .crowd-buttons button:active { transform: scale(0.88); }
+.skip-vote { display: grid; gap: 0.3rem; text-align: center; } .skip-vote p { margin: 0; }
+.crowd-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; } .crowd-buttons p { grid-column: 1 / -1; }
+.crowd-buttons button { min-height: 4.5rem; padding: 0; border: 0; border-radius: 1rem; background: #ffffff1f; font-size: 2.2rem; touch-action: manipulation; } .crowd-buttons button:active { transform: scale(0.88); }
 .poke { min-height: 5rem; border: 0; border-radius: 1rem; background: var(--me); color: var(--ink); font-size: 1.4rem; touch-action: manipulation; } .phone .poke { font-weight: 900; } .poke:active { transform: scale(0.95, 0.88); }
 .openers { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2em 2vw; }
 .openers li { width: 17vw; display: grid; justify-items: center; align-content: start; gap: 0.5em; animation: arrive 0.3s ease-out both; } .openers .art { width: 9vw; }

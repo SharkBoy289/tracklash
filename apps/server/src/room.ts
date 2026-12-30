@@ -171,7 +171,7 @@ export class Room {
   }
 
   get allowsExplicit(): boolean {
-    return this.state.settings.pack === "spicy";
+    return this.state.settings.explicit;
   }
   /** Phones can only search while picking, so an idle room can't use up the music service's quota. */
   canSearch(id: string): boolean {

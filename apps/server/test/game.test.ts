@@ -163,10 +163,12 @@ describe("a whole game over real sockets", () => {
     const { tv, phones, code } = await party(["Ana", "Bo", "Cy"]);
     expect(await phones[1]!.emitWithAck("player:search", { query: "x" })).toEqual({ ok: false, error: "wrong_phase" });
     expect(await phones[1]!.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, pack: "spicy" })).toEqual({ ok: false, error: "not_vip" });
+    await phones[0]!.emitWithAck("player:settings", { ...DEFAULT_SETTINGS, explicit: false });
     await phones[0]!.emitWithAck("player:start");
     await reach("pick", [tv]);
     expect(await phones[1]!.emitWithAck("player:pick", { uri: "spotify:episode:1" })).toEqual({ ok: false, error: "song_not_found" });
     expect(await lockIn(phones[1]!, "explicit thing")).toEqual({ ok: false, error: "explicit" });
+    expect(await lockIn(phones[2]!, "a clean thing")).toMatchObject({ ok: true });
     const late = await h.joinAs(code, "Dee");
     expect(await late.phone.emitWithAck("player:search", { query: "x" })).toEqual({ ok: false, error: "wrong_phase" });
   });

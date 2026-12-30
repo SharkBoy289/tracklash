@@ -44,6 +44,8 @@ export interface Settings {
   writeSeconds: number;
   /** With the final. Null: the game decides. Only for the modes where the game writes the prompts for everybody. */
   rounds: number | null;
+  /** Songs with explicit lyrics may be picked, whatever the prompts are. */
+  explicit: boolean;
   /** More time to read what the TV shows. */
   slowScreens: boolean;
   /** Beeps, chimes and drumrolls on the TV. Never the songs, never the lobby music. */
@@ -57,7 +59,7 @@ export const THEMES = ["party", "neon", "jungle", "sunset", "vinyl"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const DEFAULT_SETTINGS: Settings = {
-  mode: "classic", pack: "family", clipSeconds: null, pickSeconds: 75, voteSeconds: 20, writeSeconds: 90, rounds: null, slowScreens: false, effects: true, theme: "party",
+  mode: "classic", pack: "family", clipSeconds: null, pickSeconds: 75, voteSeconds: 20, writeSeconds: 90, rounds: null, explicit: true, slowScreens: false, effects: true, theme: "party",
 };
 
 export interface PoolPrompt {
@@ -163,6 +165,8 @@ export interface Game {
   /** Lock-in order while picking, then shuffled into playing order. */
   picks: Pick[];
   listen: { song: number; stage: "card" | "clip" };
+  /** Who wants to skip the song that is playing. */
+  skips: string[];
   /** Voter id to song indexes, best first. */
   ballots: Record<string, number[]>;
   guesses: Record<string, string>;
@@ -234,6 +238,12 @@ export const audience = (s: RoomState) => s.members.filter((m) => m.role === "au
 export const connectedPlayers = (s: RoomState) => players(s).filter((m) => m.disconnectedAt === null);
 export const canStart = (s: RoomState) => s.phase === "lobby" && connectedPlayers(s).length >= MIN_PLAYERS;
 export const currentRound = (g: Game): Round => g.rounds[g.round]!;
+
+/** How many people want to skip the song, and how many it takes: more than half of everybody holding a phone. Bots don't mind. */
+export function skipVotes(s: RoomState): { votes: number; needed: number } {
+  const here = s.members.filter((m) => m.disconnectedAt === null && !m.bot);
+  return { votes: here.filter((m) => s.game?.skips.includes(m.id)).length, needed: Math.floor(here.length / 2) + 1 };
+}
 
 /** The duel on the TV, or undefined outside one. */
 export const duelNow = (g: Game): Duel | undefined => g.rounds[g.round]?.duels?.[g.duel];

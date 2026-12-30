@@ -132,7 +132,7 @@ function PickSong({ socket, run, draftKey, duel }: { socket: RoomSocket; run: Ru
           <li key={t.uri}>
             <button disabled={!t.allowed} onClick={() => setChosen(t)}>
               <Art url={t.artUrl} />
-              <span><b>{t.title}</b>{t.artist}{t.explicit && <em> Explicit{!t.allowed && ", not in family games"}</em>}</span>
+              <span><b>{t.title}</b>{t.artist}{t.explicit && <em> Explicit{!t.allowed && ", turned off by the host"}</em>}</span>
             </button>
           </li>
         ))}
@@ -212,6 +212,17 @@ function MyReveal({ view }: { view: RoomView }) {
   );
 }
 
+/** Everybody has one vote. The song ends when more than half want that. */
+function SkipVote({ view, onSkip }: { view: RoomView; onSkip: () => void }) {
+  const { votes, needed } = view.playing!.skip;
+  return (
+    <div className="skip-vote">
+      <button className="quiet" disabled={view.you!.skipped} aria-describedby="skip-count" onClick={onSkip}>{view.you!.skipped ? "You voted to skip ✓" : "Vote to skip"}</button>
+      <p id="skip-count" role="status">{votes ? `${votes} of ${needed} votes` : needed === 1 ? "Takes 1 vote" : `Takes ${needed} votes`}</p>
+    </div>
+  );
+}
+
 export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: number | null; socket: RoomSocket }) {
   const [error, setError] = useState<string | null>(null);
   const you = view.you!;
@@ -256,7 +267,7 @@ export function PhoneGame({ view, endsAt, socket }: { view: RoomView; endsAt: nu
           : <div className="confirm"><h2>Locked in ✓</h2>{you.tasks.map((t) => <p key={t.duel}><b>{t.locked!.title}</b><br />{t.text}</p>)}</div>)
         : you.locked ? <div className="confirm"><Art url={you.locked.artUrl} /><h2>Locked in ✓</h2><p>{you.locked.title}</p><p>{you.locked.artist}</p></div>
         : <PickSong key={round!.number} draftKey={`${view.code} ${round!.number} ${round!.text}`} socket={socket} run={run} />)}
-      {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{view.playing!.stage === "clip" && !view.paused && <CrowdButtons socket={socket} />}{vipButton("Next song", "player:next")}</>}
+      {phase === "listen" && <><h1>Listen up</h1><p className="big">Song {view.playing!.number} of {view.playing!.total}: {view.playing!.title}</p>{view.playing!.stage === "clip" && !view.paused && <><CrowdButtons socket={socket} /><SkipVote view={view} onSkip={() => run(socket.timeout(5000).emitWithAck("player:skip"))} /></>}{vipButton("Skip now, as the host", "player:next")}</>}
       {phase === "vote" && (view.settings.mode === "who"
         ? (player ? <Suspects view={view} socket={socket} run={run} /> : <p className="big">The players are locking in their guesses. Say yours out loud.</p>)
         : view.duel && you.mySong !== null ? <><h1>You're up</h1><p className="big">The others are choosing between you and your rival. Look innocent.</p></>

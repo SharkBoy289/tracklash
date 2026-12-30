@@ -17,6 +17,7 @@ export const settingsRequest = z.strictObject({
   voteSeconds: within("voteSeconds"),
   writeSeconds: within("writeSeconds"),
   rounds: within("rounds").nullable(),
+  explicit: z.boolean(),
   slowScreens: z.boolean(),
   effects: z.boolean(),
   theme: z.enum(THEMES),
@@ -33,7 +34,7 @@ export const kickRequest = z.object({ id: z.string().max(60) });
 export const addBotsRequest = z.object({ count: z.int().min(1).max(8) });
 export const removeBotRequest = z.object({ id: z.string().max(60) });
 /** Taps that only show up on the TV for a moment. "poke" is for the lobby, the rest are for songs. */
-export const REACTIONS = ["fire", "laugh", "shock", "poke"] as const;
+export const REACTIONS = ["fire", "love", "dance", "clap", "laugh", "shock", "cry", "sleep", "poke"] as const;
 export const reactRequest = z.object({ kind: z.enum(REACTIONS) });
 export const writeRequest = z.object({ text: z.string().max(500) });
 
@@ -61,7 +62,7 @@ export interface SearchHit extends SongCard {
   durationMs: number;
   /** Where the clip starts unless the player moves it. */
   startMs: number;
-  /** Explicit songs show up in every pack but the spicy one but can't be picked. */
+  /** False for explicit songs when the host turned those off. They show up but can't be picked. */
   allowed: boolean;
 }
 
@@ -92,7 +93,7 @@ export interface RoomView {
   maxPlayers: number;
   canStart: boolean;
   round: { number: number; total: number; text: string; multiplier: number; final: boolean; byPlayer: boolean } | null;
-  playing: (SongCard & { number: number; total: number; stage: "card" | "clip" }) | null;
+  playing: (SongCard & { number: number; total: number; stage: "card" | "clip"; /** Votes to skip it. Only the number: nobody has to know who. */ skip: { votes: number; needed: number } }) | null;
   /** The ballot, in playing order. A vote sends the index. */
   songs: SongCard[] | null;
   reveal: { kind: RoundResult["kind"]; cards: RevealCard[]; hidden: number; author: { name: string; guessedBy: string[] } | null } | null;
@@ -111,6 +112,8 @@ export interface You {
   name: string;
   role: Role;
   isVip: boolean;
+  /** Voted to skip the song that is playing. */
+  skipped: boolean;
   locked: SongCard | null;
   wrote: string | null;
   mySong: number | null;
@@ -142,6 +145,7 @@ export interface ClientEvents {
   "player:resume": Request<typeof resumeRequest, Session>;
   "player:start": (ack: Ack<null>) => void;
   "player:next": (ack: Ack<null>) => void;
+  "player:skip": (ack: Ack<null>) => void;
   "player:again": (ack: Ack<null>) => void;
   "player:pause": (ack: Ack<null>) => void;
   "player:resume_show": (ack: Ack<null>) => void;

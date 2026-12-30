@@ -31,12 +31,27 @@ test("pokes in the lobby, faces during songs, opening acts and a podium", async 
     if (round === 2) await expect(tv.locator(".caption")).toContainText("seconds to spare");
     if (round === 1) {
       await skip(2_000);
-      for (let n = 0; n < 3; n++) for (const [k, p] of phones.entries()) await p.getByRole("button", { name: ["fire", "laugh", "shock"][(n + k) % 3]!, exact: true }).click();
+      for (let n = 0; n < 3; n++) for (const [k, p] of phones.entries()) await p.getByRole("button", { name: ["fire", "love", "dance", "clap", "laugh", "shock", "cry", "sleep"][(n * 4 + k) % 8]!, exact: true }).click();
       await expect(tv.locator(".crowd-air i").first()).toBeAttached();
       await shot("crowd");
       await cy.screenshot({ path: info.outputPath("13-crowd-phone.png") });
+      // Everybody sees how many want to skip. With four phones, three is more than half.
+      const title = await tv.locator(".now h1").innerText();
+      for (const [i, p] of [bo, cy].entries()) {
+        await p.getByRole("button", { name: "Vote to skip" }).click();
+        await expect(tv.getByTestId("skip-count")).toHaveText(`Skip this song? ${i + 1} of 3 votes`);
+        await expect(dee.getByText(`${i + 1} of 3 votes`)).toBeVisible();
+      }
+      await expect(cy.getByRole("button", { name: "You voted to skip" })).toBeDisabled();
+      await shot("skip");
+      await ana.screenshot({ path: info.outputPath("13-skip-host.png"), fullPage: true });
+      await cy.screenshot({ path: info.outputPath("13-skip-phone.png"), fullPage: true });
+      await dee.getByRole("button", { name: "Vote to skip" }).click();
+      await skip(3_000);
+      await expect(tv.locator(".now h1")).not.toHaveText(title);
     }
-    await skip(4 * 37_000);
+    // In round 1, one song is already over.
+    await skip((round === 1 ? 3 : 4) * 37_000);
     // Everyone votes for Ana or Bo, so Cy and Dee are always the opening acts.
     for (const [p, of] of [[ana, 1], [bo, 0], [cy, 0], [dee, 0]] as const) {
       const wanted = p.getByRole("button", { name: `Tune ${of} Of Round ${round}` });

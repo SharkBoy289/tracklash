@@ -1,5 +1,5 @@
 import {
-  acted, audience, ballotSize, canHurry, canStart, cases, champions, currentRound, duelNow, MAX_PLAYERS, MIN_PLAYERS, players, promptNow, type Game, type RoomState, type Track,
+  acted, audience, ballotSize, canHurry, canStart, cases, champions, currentRound, duelNow, MAX_PLAYERS, MIN_PLAYERS, players, promptNow, skipVotes, type Game, type RoomState, type Track,
 } from "@tracklash/core";
 import type { RevealCard, RoomView, SongCard, You } from "@tracklash/protocol";
 
@@ -14,6 +14,7 @@ function you(s: RoomState, id: string): You | null {
   const authorId = g && s.phase !== "write" ? currentRound(g).authorId : null;
   return {
     id, name: me.name, role: me.role, isVip: id === s.vipId,
+    skipped: s.phase === "listen" && g !== null && g.listen.stage === "clip" && g.skips.includes(id),
     locked: g && mine >= 0 ? card(g.picks[mine]!.track) : null,
     wrote: g?.written[id] ?? null,
     mySong: voting && mine >= 0 ? mine : null,
@@ -83,7 +84,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     maxPlayers: MAX_PLAYERS,
     canStart: canStart(s),
     round: round && { number: g!.round + 1, total: g!.rounds.length, text: promptNow(g!), multiplier: round.multiplier, final: round.final, byPlayer: round.authorId !== null },
-    playing: g && s.phase === "listen" ? { ...card(g.picks[g.listen.song]!.track), number: g.listen.song + 1, total: g.picks.length, stage: g.listen.stage } : null,
+    playing: g && s.phase === "listen" ? { ...card(g.picks[g.listen.song]!.track), number: g.listen.song + 1, total: g.picks.length, stage: g.listen.stage, skip: skipVotes(s) } : null,
     songs: g && s.phase === "vote" ? g.picks.map((p) => card(p.track)) : null,
     reveal: g && s.phase === "reveal" ? reveal(s, g) : null,
     tonight: g && s.phase === "winner" ? g.played.map((p) => ({ ...card(p.track), uri: p.track.uri, round: p.round, pickedBy: s.members.find((m) => m.id === p.playerId)?.name ?? "?", votes: p.votes, points: p.points, failed: p.failed, fooled: p.fooled })) : null,

@@ -2,7 +2,7 @@ import { startOf, sameSong, type Track } from "./music.ts";
 import { seededRng, shuffle } from "./rng.ts";
 import { addToTally, scoreRound, validBallot } from "./scoring.ts";
 import {
-  audience, ballotSize, canStart, cases, connectedPlayers, currentRound, duelNow, isSoundPause, MAX_AUDIENCE, MAX_PLAYERS, owes, players, AWAY_MS, BACK_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
+  audience, ballotSize, canStart, cases, connectedPlayers, currentRound, duelNow, isSoundPause, MAX_AUDIENCE, MAX_PLAYERS, skipVotes, owes, players, AWAY_MS, BACK_MS, LOBBY_HOLD_MS, SEAT_HOLD_MS,
   type Game, type Member, type PoolPrompt, type RoomState, type Round, type Settings, type SoundTrouble,
 } from "./state.ts";
 
@@ -21,6 +21,8 @@ export type RoomEvent =
   | { type: "guess"; id: string; authorId: string }
   | { type: "play_failed"; uri: string }
   | { type: "next"; id: string }
+  /** One vote to skip the song that is playing. */
+  | { type: "skip"; id: string }
   | { type: "again"; id: string }
   /** The same from the TV, whose viewers may have no phone left in the game. Only once the winner is known. */
   | { type: "tv_again" }
@@ -213,13 +215,20 @@ function loseSound(s: RoomState, why: SoundTrouble, now: number): Result {
   return { state: { ...s, deadline: null, paused }, effects: inClip(s) ? [{ type: "pause" }] : [] };
 }
 
+/** Ends the song once enough people want that. Every song gets its first seconds. */
+function skipIfWanted(s: RoomState, now: number): RoomState {
+  if (!inClip(s) || s.deadline === null) return s;
+  const { votes, needed } = skipVotes(s);
+  return votes < needed ? s : { ...s, deadline: Math.min(s.deadline, Math.max(now, s.phaseStartedAt + SKIP_CLIP_AFTER_MS)) };
+}
+
 /** Ends a pause: the clock and the song go on from where they were held. */
 function carryOn(s: RoomState, now: number): Result {
   const { elapsedMs, leftMs } = s.paused!;
   // Phases that wait for people get their whole time back; somebody may have returned during the pause.
   const full = waitMs(s);
   const on = settle({ ...s, paused: null, phaseStartedAt: now - elapsedMs, deadline: now + (full === null ? leftMs : Math.max(0, full - elapsedMs)) }, now);
-  return { state: on, effects: inClip(s) ? [playSong(s, s.game!.listen.song, elapsedMs)] : [] };
+  return { state: skipIfWanted(on, now), effects: inClip(s) ? [playSong(s, s.game!.listen.song, elapsedMs)] : [] };
 }
 
 /** Moves the show on by one step. Used by the clock and by the VIP's "next". */
@@ -241,7 +250,7 @@ function advance(s: RoomState, now: number): Result {
     case "listen": {
       const { song, stage } = game.listen;
       if (stage === "card") {
-        return ok(phase(s, now, "listen", clipLength(s, song), { listen: { song, stage: "clip" } }), [playSong(s, song, 0)]);
+        return ok(phase(s, now, "listen", clipLength(s, song), { listen: { song, stage: "clip" }, skips: [] }), [playSong(s, song, 0)]);
       }
       const pause: Effect[] = [{ type: "pause" }];
       if (song + 1 < game.picks.length) return ok(phase(s, now, "listen", time(s, "card"), { listen: { song: song + 1, stage: "card" } }), pause);
@@ -373,10 +382,10 @@ function takeOut(s: RoomState, target: Member, now: number): Result {
   // Mid-game their song and votes still count, so nobody else's round changes under them.
   if (inGame(s) && target.role === "player") {
     const members = s.members.map((m) => (m === target ? { ...m, disconnectedAt: m.disconnectedAt ?? now, removed: true as const } : m));
-    return { state: settle({ ...s, members }, now), effects };
+    return { state: skipIfWanted(settle({ ...s, members }, now), now), effects };
   }
   const ballots = Object.fromEntries(Object.entries(s.game?.ballots ?? {}).filter(([id]) => id !== target.id));
-  return { state: { ...s, members: s.members.filter((m) => m !== target), game: s.game && { ...s.game, ballots } }, effects };
+  return { state: skipIfWanted({ ...s, members: s.members.filter((m) => m !== target), game: s.game && { ...s.game, ballots } }, now), effects };
 }
 
 /** All game rules live here. Pure: no clock, no randomness, no I/O. */
@@ -425,7 +434,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
 
   switch (event.type) {
     case "disconnect":
-      return member.disconnectedAt === null ? ok(settle({ ...state, members: patch(now) }, now)) : ok(state);
+      return member.disconnectedAt === null ? ok(skipIfWanted(settle({ ...state, members: patch(now) }, now), now)) : ok(state);
     case "reconnect":
       return ok(unhurry({ ...state, members: patch(null) }, member.id));
     case "settings":
@@ -443,7 +452,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       const enough = unseen.some((p) => p.final) && unseen.filter((p) => !p.final).length >= Math.max(MIN_ROUNDS, normalRounds(state));
       const pool = state.settings.mode === "who" && enough ? personal : inPack;
       const fresh: Game = {
-        seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1,
+        seed: event.seed, pool, written: {}, rounds: [], round: 0, picks: [], listen: { song: 0, stage: "card" }, skips: [], ballots: {}, guesses: {}, suspects: {}, hand: [], duel: -1,
         result: null, shown: 0, played: [], spareMs: null,
         tally: Object.fromEntries(players(state).map((p) => [p.id, { score: 0, finalPoints: 0, votes: 0, sweeps: 0 }])),
       };
@@ -463,7 +472,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       const duel = duels && (event.duel ?? owes(game, member.id)[0] ?? -1);
       if (duel === undefined ? game.picks.some((p) => p.playerId === member.id) : !owes(game, member.id).includes(duel)) return fail("already_picked");
       const rivals = duels ? game.hand.filter((p) => p.duel === duel) : game.picks;
-      if (state.settings.pack !== "spicy" && event.track.explicit) return fail("explicit");
+      if (!state.settings.explicit && event.track.explicit) return fail("explicit");
       if (rivals.some((p) => sameSong(p.track, event.track))) return fail("jinx");
       const pick = { playerId: member.id, track: event.track, startMs: event.startMs, failed: false, duel };
       if (duels) return ok(settle({ ...state, game: { ...game, hand: [...game.hand, pick] } }, now));
@@ -499,6 +508,10 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
       if (!["prompt", "listen", "reveal", "scores"].includes(state.phase)) return fail("wrong_phase");
       if (state.phase === "listen" && (game!.listen.stage === "card" || now - state.phaseStartedAt < SKIP_CLIP_AFTER_MS)) return fail("too_soon");
       return advance(state, now);
+    case "skip":
+      if (!game || !inClip(state) || state.paused) return fail("wrong_phase");
+      if (game.skips.includes(member.id)) return ok(state);
+      return ok(skipIfWanted({ ...state, game: { ...game, skips: [...game.skips, member.id] } }, now));
     case "again":
       if (!isVip) return fail("not_vip");
       if (state.phase === "lobby") return fail("wrong_phase");

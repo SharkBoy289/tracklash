@@ -11,7 +11,7 @@ export const errorText: Record<ErrorCode | "offline", string> = {
   prompt_required: "Write something first.",
   already_picked: "Your song is already locked in.",
   jinx: "JINX! Someone already picked that song. Choose another.",
-  explicit: "That one's explicit, and this is a family game. Try a clean version.",
+  explicit: "The host turned explicit songs off. Try a clean version.",
   bad_vote: "You can't vote for that one.",
   bad_guess: "Pick another player.",
   too_soon: "Give it a few more seconds.",
