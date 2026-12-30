@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
@@ -22,7 +23,7 @@ test("the game crashes mid-round, restarts itself, and every screen comes back a
   try {
     await up();
     const { tv, code } = await openRoom(browser, url);
-    const phones = [];
+    const phones: Page[] = [];
     for (const n of ["Ana", "Bo", "Cy"]) phones.push(await join(browser, url, code, n));
     await phones[0]!.getByRole("button", { name: "Everybody's in" }).click();
     await expect(tv.getByTestId("prompt")).toBeVisible();
@@ -35,10 +36,14 @@ test("the game crashes mid-round, restarts itself, and every screen comes back a
 
     // Crashing within five seconds of starting counts as "can't run", so wait that out.
     await tv.waitForTimeout(Math.max(0, 5_500 - (Date.now() - startedAt)));
+    for (const p of phones) await p.evaluate(() => { (window as unknown as { same?: boolean }).same = true; });
+    await phones[2]!.evaluate(() => document.querySelector('script[type="module"]')!.setAttribute("src", "/assets/older.js"));
     await tv.request.post("/test/crash").catch(() => {});
     await expect(tv.getByText("We're back")).toBeVisible({ timeout: 15_000 });
     await expect(phones[2]!.getByText("Nothing is lost")).toBeVisible({ timeout: 15_000 });
     await expect(phones[0]!.getByRole("button", { name: "Continue" })).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => phones[2]!.evaluate(() => (window as unknown as { same?: boolean }).same).catch(() => true), "Cy's page was from an older version, so it loaded again").toBeUndefined();
+    expect(await phones[1]!.evaluate(() => (window as unknown as { same?: boolean }).same), "Bo's was not").toBe(true);
     await expect(tv.getByText("Reconnecting…")).toHaveCount(0);
     await tv.waitForTimeout(500);
     await tv.screenshot({ path: info.outputPath("10-restart-tv.png") });

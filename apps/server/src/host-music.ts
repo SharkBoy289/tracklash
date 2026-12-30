@@ -10,7 +10,7 @@ import {
 import type { HostMusicStatus, Speaker, SpotifyHealth } from "@tracklash/protocol";
 import { findLink, LinkProblem, linkProblem } from "./links.ts";
 import { FakeSpotify } from "./fake-spotify.ts";
-import { complain } from "./log.ts";
+import { complain, note } from "./log.ts";
 import type { Trouble, WatchedMusic } from "./sound-watch.ts";
 
 export interface HostMusicOptions {
@@ -320,7 +320,7 @@ export class HostMusic implements WatchedMusic {
   private async use(clientId: string): Promise<void> {
     const store = new EncryptedFileTokenStore({ path: this.file(this.options.own?.file ?? "login.json"), key: this.options.own?.key ?? (await tokenKey(this.options.dataDir)) });
     const net = this.options.fetch ? { fetch: this.options.fetch } : {};
-    this.spotify = new SpotifyMusic({ ...net, findForMs: this.options.findForMs, auth: new SpotifyAuth({ ...net, clientId, redirectUri: this.redirectUri, store, scopes: BROWSER_PLAYER_SCOPES }) });
+    this.spotify = new SpotifyMusic({ ...net, findForMs: this.options.findForMs, onWrongPlace: (offMs) => note("song started in the wrong place", { offMs }), auth: new SpotifyAuth({ ...net, clientId, redirectUri: this.redirectUri, store, scopes: BROWSER_PLAYER_SCOPES }) });
   }
 }
 
