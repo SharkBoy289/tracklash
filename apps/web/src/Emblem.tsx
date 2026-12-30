@@ -1,4 +1,5 @@
 import type { Emblem as EmblemId, RoomView } from "@tracklash/protocol";
+import "./emblem.css";
 
 const NAMES: Record<EmblemId, string> = {
   boombox: "Boom, hip-hop", boot: "Dusty, country", guitar: "Riff, rock", disco: "Glitz, disco", sax: "Blue, jazz", robot: "Beep, electronic",
