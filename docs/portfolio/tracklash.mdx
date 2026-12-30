@@ -1,0 +1,47 @@
+---
+title: Tracklash
+summary: A party game in the style of Jackbox where friends answer prompts with songs. One TV, everyone's phone, and a demo you can play alone in your browser against bots.
+status: in-progress
+year: "2026"
+tags: ["TypeScript", "React", "Realtime", "Game design"]
+featured: true
+repo: https://github.com/SharkBoy289/tracklash
+demo: https://demo.tracklash.party
+cover: "/projects/tracklash.png"
+order: 2
+---
+
+## The idea
+
+The TV shows a prompt, like "a song for a breakup". Everyone secretly picks a
+song on their phone, the songs play one after another, and the room votes. At a
+real party the songs come from the host's Spotify. The demo makes up its own.
+
+## How it works
+
+- **The rules are one pure function.** It takes the state of the room and an
+  event, and returns the next state. That makes a whole game testable without a
+  server, a browser or a clock.
+- **The server keeps the secrets.** Each screen only receives what that player
+  may know, so nobody can find out who picked a song by looking at the traffic.
+- **It survives real parties.** Phones that lock get their seat back, and a
+  server restart in the middle of a round picks up where it stopped.
+- **Bots play by the same rules.** They see what a phone in their seat would see
+  and make the same moves.
+- **The demo's music is generated in the browser.** Every made-up song title
+  gets its own tune.
+
+## How I built it
+
+I designed the game, made the product decisions and playtested it. I directed
+Claude Code, which wrote most of the code, with tickets, automated tests and
+browser tests behind every change.
+
+## Stack
+
+TypeScript, React, Fastify, Socket.IO, Playwright.
+
+## Status
+
+In progress. It has four game modes. Next up are player profiles and color
+themes.

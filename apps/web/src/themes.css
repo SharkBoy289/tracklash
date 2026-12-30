@@ -1,0 +1,7 @@
+/* Color sets. Players keep the same eight colors in all of them, so every background is dark.
+   test/themes.test.ts checks that everything stays readable. */
+:root, [data-theme="party"] { --ink: #1b1033; --paper: #fff6e0; --hot: #ff4d5e; --sun: #ffc93c; --sun-deep: #b07d00; --deep: #0d0719; --panel: #2c1d4d; --glow: #4a2f80; }
+[data-theme="neon"] { --ink: #0a1030; --paper: #eaf6ff; --hot: #ff4fa3; --sun: #3df0ff; --sun-deep: #0e8c99; --deep: #050818; --panel: #17204f; --glow: #26479e; }
+[data-theme="jungle"] { --ink: #0a2a22; --paper: #f6f7e4; --hot: #ff7a5c; --sun: #b8f04a; --sun-deep: #6c9a1c; --deep: #051611; --panel: #164338; --glow: #1f6a55; }
+[data-theme="sunset"] { --ink: #380c26; --paper: #fff0e6; --hot: #ff6275; --sun: #ffb35c; --sun-deep: #b36a1a; --deep: #1c0512; --panel: #561639; --glow: #8e2a50; }
+[data-theme="vinyl"] { --ink: #1b1816; --paper: #f7f0e3; --hot: #ff6242; --sun: #f0c674; --sun-deep: #94713a; --deep: #0c0a09; --panel: #332d29; --glow: #5b4a3a; }

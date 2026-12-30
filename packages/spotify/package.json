@@ -1,0 +1,10 @@
+{
+  "name": "@tracklash/spotify",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@tracklash/core": "workspace:*"
+  }
+}
