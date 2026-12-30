@@ -97,7 +97,7 @@ Ticked ones were checked on 2026-12-29:
 - [ ] **Real addresses.** One connection was checked and looked right; two different ones were not. Open `https://YOUR-APP.fly.dev/api/host/session` on your phone with Wi-Fi off, then on the laptop. `yourAddress` must differ, and must not start with `172.`. If it does, everybody shares one limit on logins and room codes.
 - [x] **Faked addresses.** `curl -H "Fly-Client-IP: 1.2.3.4" https://YOUR-APP.fly.dev/api/host/session` must not show `1.2.3.4`. Fly's documentation doesn't promise this.
 - [ ] **The volume.** Open a room, run `fly apps restart YOUR-APP`, and check that the room comes back and Spotify stays connected. If the logs say "The game couldn't be saved", run `fly ssh console -C "chown node:node /data"`.
-- [ ] **Spotify's login** on the public address.
+- [x] **Spotify's login** on the public address (by the owner).
 - [ ] **Sharing on Android.** In Chrome, open the game, then menu > Add to Home screen > Install. In Spotify, tap Share on a song and pick Tracklash (it may be under More). iPhones can't do this; they paste the link.
 - [ ] **The GitHub workflow.** Its busy check was run by hand, but the whole workflow never was.
 
