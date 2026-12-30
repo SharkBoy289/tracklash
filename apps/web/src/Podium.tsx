@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Confetti } from "./Confetti.tsx";
 import { captionFor, CHAMPION_AT } from "./show.ts";
 import { Art } from "./Countdown.tsx";
+import { Emblem } from "./Emblem.tsx";
 
 /** One song most people loved, and one nobody voted for. Both get a moment. */
 export function awards(tonight: NonNullable<RoomView["tonight"]>, mode: RoomView["settings"]["mode"] = "classic") {
@@ -58,7 +59,7 @@ export function Podium({ view, children }: { view: RoomView; children?: ReactNod
         <ol className="podium" data-testid="podium">
           {order.map((i) => (
             <li key={i} className={`step step${i + 1} ${top[i]!.length > 1 ? "shared" : ""}`} style={at(i === 0 ? CHAMPION_AT : i === 1 ? 1.3 : 0.5)}>
-              {top[i]!.length < 3 && top[i]!.map((p) => <span key={p.id} className={`chip c${p.seat}`}>{p.name}</span>)}
+              {top[i]!.length < 3 && top[i]!.map((p) => <span key={p.id} className={`chip c${p.seat}`}><Emblem of={p} />{p.name}</span>)}
               <b>{top[i]![0]!.score}</b>
             </li>
           ))}

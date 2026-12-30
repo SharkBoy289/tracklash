@@ -2,6 +2,7 @@ import type { ErrorCode } from "@tracklash/protocol";
 
 export const errorText: Record<ErrorCode | "offline", string> = {
   name_required: "Type a name first.",
+  emblem_taken: "Somebody was faster. Pick another one.",
   name_taken: "Someone here already has that name. Pick another.",
   room_full: "This room is completely full.",
   not_vip: "Only the VIP can start the game.",

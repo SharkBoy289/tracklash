@@ -1,0 +1,11 @@
+/* Player emblems. Their size follows the text next to them. */
+.emblem { width: 1.35em; height: 1.35em; flex: none; margin: -0.3em 0.25em -0.3em -0.1em; vertical-align: middle; }
+.seat > .emblem { position: absolute; right: 0.4em; top: 50%; width: 3.3em; height: 3.3em; margin: 0; transform: translateY(-50%); }
+.seat:has(> .emblem) { padding-right: 3.8em; } .seat .long { font-size: 1.05em; } .step .chip { font-size: 0.8em; } .seat:has(.seat-remove) { padding-right: 5.4em; } .seat:has(.seat-remove) > .emblem { right: 2em; }
+.phone .me { display: flex; align-items: center; gap: 0.3em; } .phone .me .emblem { width: 1.9em; height: 1.9em; margin: 0; } .phone .me span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.emblems h2 { margin-bottom: 0.5rem; }
+.emblems div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.emblems button { aspect-ratio: 1; padding: 0.35rem; border: 0.2rem solid transparent; border-radius: 0.8rem; background: var(--panel); cursor: pointer; touch-action: manipulation; }
+.emblems button img { display: block; width: 100%; height: 100%; }
+.emblems button[aria-pressed="true"] { background: var(--me); border-color: var(--paper); }
+.emblems button:disabled { opacity: 0.25; cursor: default; }

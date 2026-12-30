@@ -92,7 +92,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     soundBack: s.paused?.backAt != null,
     settings: s.settings,
     players: players(s).map((m) => ({
-      id: m.id, name: m.name, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, bot: m.bot === true, done: judging ? judged : g !== null && acted(s, m.id),
+      id: m.id, name: m.name, emblem: m.emblem ?? null, isVip: m.id === s.vipId, connected: m.disconnectedAt === null, removed: m.removed === true, bot: m.bot === true, done: judging ? judged : g !== null && acted(s, m.id),
       score: showScores ? (g?.tally[m.id]?.score ?? 0) : null,
     })),
     audienceCount: audience(s).length,

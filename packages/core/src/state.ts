@@ -70,6 +70,10 @@ export interface PoolPrompt {
   final: boolean;
 }
 
+/** Drawn by docs/emblems/draw.py, one file each in apps/web/public/emblems. More than MAX_PLAYERS, so everybody has a choice. */
+export const EMBLEMS = ["boombox", "boot", "guitar", "disco", "sax", "robot", "maracas", "mic", "violin", "mohawk", "cassette", "sun"] as const;
+export type Emblem = (typeof EMBLEMS)[number];
+
 export interface Member {
   id: string;
   name: string;
@@ -80,6 +84,8 @@ export interface Member {
   removed?: true;
   /** Played by the server itself. Never the VIP. */
   bot?: true;
+  /** Players only, and never two the same. Missing in rooms saved before emblems existed. */
+  emblem?: Emblem;
 }
 
 /** One prompt that only two players answer. */

@@ -1,13 +1,15 @@
 import { z } from "zod";
-import { LIMITS, PACKS, THEMES, type Pause, type Phase, type Role, type RoomError, type RoundResult, type Settings } from "@tracklash/core";
+import { EMBLEMS, LIMITS, PACKS, THEMES, type Emblem, type Pause, type Phase, type Role, type RoomError, type RoundResult, type Settings } from "@tracklash/core";
 
 export { DEFAULT_SETTINGS, LIMITS, PACKS, THEMES } from "@tracklash/core";
+export type { Emblem } from "@tracklash/core";
 export const roomCode = z.string().trim().toUpperCase().regex(/^[A-Z]{4}$/);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 const within = (key: keyof typeof LIMITS) => z.int().min(LIMITS[key][0]).max(LIMITS[key][1]);
 
 export const joinRequest = z.object({ code: roomCode, name: z.string().max(200) });
+export const emblemRequest = z.object({ emblem: z.enum(EMBLEMS) });
 export const resumeRequest = z.object({ code: roomCode, token });
 export const settingsRequest = z.strictObject({
   mode: z.enum(["classic", "player_prompts", "who", "clash"]),
@@ -93,7 +95,7 @@ export interface RoomView {
   /** The sound returned, and the show goes on by itself in a moment. */
   soundBack: boolean;
   settings: Settings;
-  players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; bot: boolean; done: boolean; score: number | null }[];
+  players: { id: string; name: string; isVip: boolean; connected: boolean; removed: boolean; bot: boolean; done: boolean; score: number | null; emblem: Emblem | null }[];
   audienceCount: number;
   minPlayers: number;
   maxPlayers: number;
@@ -172,6 +174,7 @@ export interface ClientEvents {
   "bots:add": Request<typeof addBotsRequest, null>;
   "bots:remove": Request<typeof removeBotRequest, null>;
   "player:settings": Request<typeof settingsRequest, null>;
+  "player:emblem": Request<typeof emblemRequest, null>;
   "player:search": Request<typeof searchRequest, SearchHit[]>;
   "player:pick": Request<typeof pickRequest, null>;
   "player:bonus": Request<typeof bonusRequest, null>;

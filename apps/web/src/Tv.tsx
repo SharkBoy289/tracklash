@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Crowd, usePokes } from "./Crowd.tsx";
 import { MusicBanner, MusicButton, useHostMusic } from "./HostMusic.tsx";
 import { HostSignIn, justConnected, useMustConnect } from "./HostSignIn.tsx";
+import { Emblem } from "./Emblem.tsx";
 import { Logo } from "./Logo.tsx";
 import { LoginWarning, needsHold, SoundHold, useSpeakerReport } from "./SoundHold.tsx";
 import { errorText } from "./messages.ts";
@@ -146,7 +147,8 @@ export function Tv() {
             const p = view.players[i];
             return p ? (
               <li key={p.id} className={`seat c${i} ${p.connected ? "" : "away"}`} data-testid="seat">
-                <span>{p.name}</span>
+                <Emblem of={p} />
+                <span className={p.name.length > 7 ? "long" : ""}>{p.name}</span>
                 {p.bot && !vip && <button className="seat-remove" aria-label={`Remove ${p.name}`} title={`Remove ${p.name}`} onClick={() => run(socket.timeout(5000).emitWithAck("bots:remove", { id: p.id }))}>×</button>}
                 {(p.isVip || !p.connected) && <small>{p.connected ? "VIP" : "reconnecting…"}</small>}
               </li>

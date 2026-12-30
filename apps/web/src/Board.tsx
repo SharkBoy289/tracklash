@@ -1,5 +1,6 @@
 import type { RoomView } from "@tracklash/protocol";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Emblem } from "./Emblem.tsx";
 
 const COUNT_FROM_MS = 900, COUNT_MS = 800, SWAP_MS = 1_800;
 
@@ -50,7 +51,7 @@ export function Board({ view, before = null }: { view: RoomView; before?: Record
     <ol ref={list} className={`board ${rows.length > 4 ? "wide" : ""}`} data-testid="scores">
       {rows.map((p) => (
         <li key={p.id} data-id={p.id} className={`c${p.seat}`}>
-          <span>{settled && best > 0 && p.now === best && "👑 "}{p.name}</span>
+          <span>{settled && best > 0 && p.now === best && "👑 "}<Emblem of={p} />{p.name}</span>
           {start && p.now > p.then && <i className="gain">+{p.now - p.then}</i>}
           <b>{Math.round(p.then + (p.now - p.then) * counted)}</b>
         </li>

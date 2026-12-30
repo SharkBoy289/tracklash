@@ -1,6 +1,7 @@
 import type { Session } from "@tracklash/protocol";
 import { useState, type FormEvent } from "react";
 import { PokeButton } from "./Crowd.tsx";
+import { Emblem, EmblemPicker } from "./Emblem.tsx";
 import { Logo } from "./Logo.tsx";
 import { errorText } from "./messages.ts";
 import { HostControls } from "./HostControls.tsx";
@@ -95,7 +96,7 @@ export function Phone() {
     <main className={`phone seated ${seat >= 0 ? `c${seat}` : ""}`}>
       {!connected && <p className="banner">Reconnecting… your seat is saved</p>}
       <p className="room">Room {view.code}</p>
-      <h1 data-testid="my-name">{you.name}</h1>
+      <h1 className="me"><Emblem of={view.players[seat]} /><span data-testid="my-name">{you.name}</span></h1>
       {you.role === "audience" ? (
         <p className="big">You're in the audience. All 8 seats are taken{view.settings.mode === "who" ? ", but you can guess along." : ", but you still get to vote."}</p>
       ) : you.isVip ? (
@@ -110,6 +111,7 @@ export function Phone() {
       )}
       {you.role === "player" && <SharedSong next="It goes into the search when picking starts." />}
       {error && <p role="alert" className="error">{error}</p>}
+      {seat >= 0 && <EmblemPicker view={view} me={you.id} onPick={(emblem) => ask(socket.timeout(5000).emitWithAck("player:emblem", { emblem }))} />}
       {seat >= 0 && <PokeButton socket={socket} />}
       <section className="rules">
         <h2>How it works</h2>

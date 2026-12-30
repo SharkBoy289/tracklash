@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  audience, canStart, initialRoom, isCleanCode, makeRoomCode, MAX_PLAYERS, nextDeadline, players,
+  audience, canStart, EMBLEMS, initialRoom, isCleanCode, makeRoomCode, MAX_PLAYERS, nextDeadline, players,
   reduce, LOBBY_HOLD_MS, SEAT_HOLD_MS, seededRng, type RoomEvent,
 } from "../src/index.ts";
 
@@ -63,4 +63,27 @@ describe("room codes", () => {
     }
   });
   it("filters words that survive without vowels", () => expect(isCleanCode("XFCK")).toBe(false));
+});
+
+describe("emblems", () => {
+  const emblems = (s: ReturnType<typeof run>) => players(s).map((m) => m.emblem);
+  it("gives every player a different one, and the audience none", () => {
+    const full = run(join(9));
+    expect(new Set(emblems(full)).size).toBe(MAX_PLAYERS);
+    expect(emblems(full)).not.toContain(undefined);
+    expect(audience(full)[0]!.emblem).toBeUndefined();
+  });
+  it("lets you choose a free one in the lobby, but not somebody else's", () => {
+    const three = run(join(3));
+    const free = EMBLEMS.find((e) => !emblems(three).includes(e))!;
+    expect(emblems(run([{ type: "emblem", id: "p1", emblem: free }], three))[1]).toBe(free);
+    expect(reduce(three, { type: "emblem", id: "p1", emblem: emblems(three)[0]! }, 0).error).toBe("emblem_taken");
+    expect(reduce(run([start("p0")], three), { type: "emblem", id: "p1", emblem: free }, 0).error).toBe("wrong_phase");
+    expect(reduce(run(join(9)), { type: "emblem", id: "p8", emblem: free }, 0).error).toBe("players_only");
+  });
+  it("trades with a bot", () => {
+    const room = run([...join(1), { type: "join", id: "b1", name: "Bot", bot: true }]);
+    const [mine, theirs] = emblems(room);
+    expect(emblems(run([{ type: "emblem", id: "p0", emblem: theirs! }], room))).toEqual([theirs, mine]);
+  });
 });

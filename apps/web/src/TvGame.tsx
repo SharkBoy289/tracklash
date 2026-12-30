@@ -6,6 +6,7 @@ import { AllIn, RoundCard, Takeover, Words } from "./Moments.tsx";
 import { DuelCard, Verdict } from "./Modes.tsx";
 import { Podium } from "./Podium.tsx";
 import { soundPaused } from "./recovery.ts";
+import { Emblem } from "./Emblem.tsx";
 import { captionFor, chips, everyoneIn, openers } from "./show.ts";
 import { nameAt, OPENER_NAMES_AT, pointsAt } from "./sounds.ts";
 
@@ -15,7 +16,7 @@ function Seats({ view, hurry }: { view: RoomView; hurry: boolean }) {
   return (
     <ul className="chips">
       {view.players.map((p, i) => !p.removed && (
-        <li key={p.id} className={`chip c${i} ${p.done ? "done" : ""} ${p.connected ? "" : "away"} ${hurry && !p.done ? "nervous" : ""}`}>{p.done && "✓ "}{p.name}</li>
+        <li key={p.id} className={`chip c${i} ${p.done ? "done" : ""} ${p.connected ? "" : "away"} ${hurry && !p.done ? "nervous" : ""}`}>{p.done && "✓ "}<Emblem of={p} />{p.name}</li>
       ))}
     </ul>
   );
@@ -46,7 +47,7 @@ function OpeningActs({ view, cards }: { view: RoomView; cards: RevealCard[] }) {
           <li key={i} style={{ animationDelay: `${i * 0.08}s` }}>
             <Art url={c.artUrl} />
             <b>{c.title}</b>
-            <span className={`chip done c${view.players.findIndex((p) => p.name === c.pickedBy)}`} style={{ animationDelay: `${OPENER_NAMES_AT}s` }}>{c.pickedBy}</span>
+            <span className={`chip done c${view.players.findIndex((p) => p.name === c.pickedBy)}`} style={{ animationDelay: `${OPENER_NAMES_AT}s` }}><Emblem of={view.players.find((p) => p.name === c.pickedBy)} />{c.pickedBy}</span>
           </li>
         ))}
       </ul>
@@ -72,7 +73,7 @@ function Reveal({ view }: { view: RoomView }) {
         <div>
           <h1>{card.title}</h1>
           <p className="big">{card.artist}</p>
-          <p className="picker">picked by <b className={`c${seat}`}><span style={{ animationDelay: `${nameAt(chips(card))}s` }}>{card.pickedBy}</span><i style={{ animationDelay: `${nameAt(chips(card))}s` }} /></b></p>
+          <p className="picker">picked by <b className={`c${seat}`}><span style={{ animationDelay: `${nameAt(chips(card))}s` }}><Emblem of={view.players[seat]} />{card.pickedBy}</span><i style={{ animationDelay: `${nameAt(chips(card))}s` }} /></b></p>
           {reveal.kind === "walkover" ? <p>The only song in. Wins by default.</p> : card.fooled ? <Verdict card={card} /> : <Votes card={card} />}
           <p className="points" style={{ animationDelay: `${pointsAt(chips(card))}s` }}>+{card.points}{card.sweep && <span className="sweep">{card.fooled ? "FOOLED!" : <><i>TRAC</i>KLASH!</>}</span>}</p>
         </div>
