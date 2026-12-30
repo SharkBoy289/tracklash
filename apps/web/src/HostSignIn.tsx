@@ -1,13 +1,14 @@
 import type { HostAccessStatus } from "@tracklash/protocol";
 import { useEffect, useState } from "react";
+import { getFlag, setFlag } from "./flag.ts";
 import { Logo } from "./Logo.tsx";
 import { LOGIN } from "./recovery.ts";
 
 const OPEN_KEY = "tracklash:open-room";
 /** True once, right after connecting Spotify: whoever did that came to open a room. */
 export function justConnected() {
-  const yes = sessionStorage.getItem(OPEN_KEY) !== null;
-  sessionStorage.removeItem(OPEN_KEY);
+  const yes = getFlag(() => sessionStorage, OPEN_KEY) !== null;
+  setFlag(() => sessionStorage, OPEN_KEY, null);
   return yes;
 }
 
@@ -34,7 +35,7 @@ export function HostSignIn() {
       <div className="sign-in">
         <p className="big">Host with your own Spotify</p>
         <p>The songs play from your Premium account, in your room only. Your friends need nothing but their phones.</p>
-        <a className="cta" href={LOGIN} onClick={() => sessionStorage.setItem(OPEN_KEY, "1")}>Connect Spotify</a>
+        <a className="cta" href={LOGIN} onClick={() => setFlag(() => sessionStorage, OPEN_KEY, "1")}>Connect Spotify</a>
         {problem && <p role="alert" className="error">{problem}</p>}
       </div>
       <p>Here to play? <a href="/">Join with the code on the host's TV</a></p>

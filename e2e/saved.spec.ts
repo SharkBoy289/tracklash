@@ -71,6 +71,15 @@ test("songs saved during the game stay on that phone, with a link and a way to r
   await expect(cy.getByRole("heading", { name: "Good game" }).or(cy.getByRole("heading", { name: "You won!" }))).toBeVisible();
   await cy.waitForTimeout(3_200);
   await shot(cy, "end");
+  // A song from tonight that Cy didn't save. The list above follows right away.
+  const tonight = cy.locator(".tonight");
+  await tonight.getByRole("button", { name: /^Save / }).first().click();
+  await expect(cy.getByText("Your saved songs (2)")).toBeVisible();
+  await expect(tonight.getByRole("button", { name: /^Saved / })).toHaveCount(2);
+  await tonight.scrollIntoViewIfNeeded();
+  await shot(cy, "tonight");
+  await cy.locator(".saved li button").first().click();
+  await expect(tonight.getByRole("button", { name: /^Saved / })).toHaveCount(1);
 
   // Another evening: the same phone, not in a room.
   await cy.evaluate(() => {
