@@ -45,6 +45,9 @@ test("the show makes a fuss: round card, all in, a hidden name, a takeover and a
   const word = (await tv.locator(".takeover .shout").boundingBox())!;
   expect(word.x, "the big word fits").toBeGreaterThanOrEqual(0);
   expect(word.x + word.width, "the big word fits").toBeLessThanOrEqual(1920);
+  const character = tv.locator(".takeover .emblem");
+  expect(await character.getAttribute("src")).toBe(await tv.locator(".picker .emblem").getAttribute("src"));
+  await expect(character).toBeInViewport({ ratio: 0.95 });
   await shot("takeover");
   await expect(ana.getByTestId("yours")).toContainText("Literally everyone");
   await ana.screenshot({ path: info.outputPath("12-yours-phone.png") });

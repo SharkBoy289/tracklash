@@ -1,0 +1,23 @@
+/* The TV page on a phone or in a small window. On a real TV none of this applies. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .tv.lobby { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; align-content: start; height: auto; min-height: 100dvh; padding: 1.2rem; overflow: visible; }
+  .lobby .qr { width: min(46vw, 26vh); }
+  .lobby .seat { min-height: 3.6rem; }
+  .tv.game { height: 100dvh; }
+  .tv .now, .tv .reveal-card { grid-template-columns: minmax(0, 88vw); justify-items: center; gap: 1.2rem; text-align: center; }
+  .tv .now > .art, .tv .reveal-card > .art { width: min(56vw, 28vh); }
+  .tv .now h1, .tv .reveal-card h1 { font-size: 2.2em; overflow-wrap: anywhere; }
+  .tv .reveal-card div { justify-content: center; }
+  .tv .ballot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6em; width: 80vw; }
+  .tv .ballot li { width: auto; }
+  .tv .board, .tv .board.wide { display: grid; grid-template: none; grid-auto-flow: row; width: 88vw; }
+  .tv .step { width: 29vw; }
+}
+/* The letters stop shrinking here, so the characters have to. */
+@media (max-width: 760px) {
+  .lobby .seat span { font-size: 1.3em; }
+  .lobby .seat > .emblem { width: 2.4em; height: 2.4em; }
+  .lobby .seat:has(> .emblem) { padding-right: 2.9em; }
+  .lobby .seat:has(.seat-remove) { padding-right: 4.5em; }
+  .lobby .join .logo { font-size: 2.1em; }
+}

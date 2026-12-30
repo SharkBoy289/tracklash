@@ -9,3 +9,5 @@
 .emblems button img { display: block; width: 100%; height: 100%; }
 .emblems button[aria-pressed="true"] { background: var(--me); border-color: var(--paper); }
 .emblems button:disabled { opacity: 0.25; cursor: default; }
+/* The winner of a sweep, on top of the whole screen. */
+.takeover .emblem { display: block; width: 34vh; height: 34vh; margin: 0 auto -3vh; }

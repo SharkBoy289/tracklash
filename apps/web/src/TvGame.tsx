@@ -150,7 +150,7 @@ export function TvGame({ view, endsAt, next }: { view: RoomView; endsAt: number 
       </div>}
       {phase === "prompt" && <RoundCard key={round!.number} round={round!} mode={view.settings.mode} />}
       {everyoneIn(view) && !view.paused && <AllIn voting={phase === "vote"} />}
-      {phase === "reveal" && view.reveal!.cards.at(-1)?.sweep && <Takeover card={view.reveal!.cards.at(-1)!} />}
+      {phase === "reveal" && view.reveal!.cards.at(-1)?.sweep && <Takeover card={view.reveal!.cards.at(-1)!} by={view.players.find((p) => p.name === view.reveal!.cards.at(-1)!.pickedBy)} />}
 
       {view.paused && !soundPaused(view) && (
         <div className="hold" role="status">
