@@ -72,6 +72,7 @@ export interface SearchHit extends SongCard {
 }
 
 export interface RevealCard extends SongCard {
+  uri: string;
   failed: boolean;
   pickedBy: string;
   votes: { name: string; rank: number; double: boolean }[];
@@ -98,7 +99,7 @@ export interface RoomView {
   maxPlayers: number;
   canStart: boolean;
   round: { number: number; total: number; text: string; multiplier: number; final: boolean; byPlayer: boolean } | null;
-  playing: (SongCard & { number: number; total: number; stage: "card" | "clip"; /** Votes to skip it. Only the number: nobody has to know who. */ skip: { votes: number; needed: number } }) | null;
+  playing: (SongCard & { uri: string; number: number; total: number; stage: "card" | "clip"; /** Votes to skip it. Only the number: nobody has to know who. */ skip: { votes: number; needed: number } }) | null;
   /** The ballot, in playing order. A vote sends the index. */
   songs: SongCard[] | null;
   reveal: { kind: RoundResult["kind"]; cards: RevealCard[]; hidden: number; author: { name: string; guessedBy: string[] } | null } | null;

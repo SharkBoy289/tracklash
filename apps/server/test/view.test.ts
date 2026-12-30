@@ -36,6 +36,32 @@ describe("what the TV gives away", () => {
     expect(t.tv().players.every((p) => p.done)).toBe(true);
   });
 
+  it.each(["classic", "player_prompts", "who", "clash"] as const)("names a song so phones can save it, but never who picked it before the reveal (%s)", (mode) => {
+    const t = table(4, mode);
+    if (mode === "player_prompts") for (const p of players(t.s)) t.send({ type: "write", id: p.id, text: `by ${p.id}` });
+    t.until((s) => s.phase === "pick");
+    let n = 0;
+    const pick = (id: string, duel?: number) => t.send({ type: "pick", id, track: song(`song ${n++}`), ...(duel !== undefined && { duel }) });
+    for (const p of players(t.s)) {
+      if (mode === "clash") for (const duel of owes(t.s.game!, p.id)) pick(p.id, duel);
+      else pick(p.id);
+    }
+    t.until((s) => s.phase === "listen");
+    const views = () => ["tv", ...players(t.s).map((p) => p.id)].map((id) => viewFor(t.s, id, "ABCD", t.now));
+    const { playing } = t.tv();
+    expect(playing!.uri).toBe(`t:${playing!.title}`);
+    // Every screen gets the same thing, so not even your own pick looks different.
+    for (const v of views()) expect(v.playing).toEqual(playing);
+    expect(Object.keys(playing!).sort()).toEqual(["artUrl", "artist", "number", "skip", "stage", "title", "total", "uri"]);
+    expect(views().every((v) => v.reveal === null && v.tonight === null)).toBe(true);
+    t.until((s) => s.phase === "vote");
+    for (const p of players(t.s)) t.send({ type: "vote", id: p.id, songs: [0] });
+    t.until((s) => s.phase === "reveal");
+    const { cards } = t.tv().reveal!;
+    expect(cards.length).toBeGreaterThan(0);
+    for (const c of cards) expect(c.uri).toBe(`t:${c.title}`);
+  });
+
   it("doesn't mark the author's double vote before the author is revealed", () => {
     const t = table(5, "player_prompts");
     for (const p of players(t.s)) t.send({ type: "write", id: p.id, text: `by ${p.id}` });

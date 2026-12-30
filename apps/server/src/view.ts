@@ -61,7 +61,7 @@ function reveal(s: RoomState, g: Game): RoomView["reveal"] {
       const pick = g.picks[e.song]!;
       // The double vote would name the author, so it is only marked once the author is out.
       return {
-        ...card(pick.track), failed: pick.failed, pickedBy: name(e.playerId), audienceRank: e.audienceRank, fooled: e.fooled?.map(name) ?? null, sweep: e.sweep, points: e.points,
+        ...card(pick.track), uri: pick.track.uri, failed: pick.failed, pickedBy: name(e.playerId), audienceRank: e.audienceRank, fooled: e.fooled?.map(name) ?? null, sweep: e.sweep, points: e.points,
         votes: e.votes.map((v) => ({ name: name(v.voterId), rank: v.rank, double: hidden === 0 && v.voterId === authorId })),
       };
     }),
@@ -100,7 +100,7 @@ export function viewFor(s: RoomState, code: string, id: string, now: number): Ro
     maxPlayers: MAX_PLAYERS,
     canStart: canStart(s),
     round: round && { number: g!.round + 1, total: g!.rounds.length, text: promptNow(g!), multiplier: round.multiplier, final: round.final, byPlayer: round.authorId !== null },
-    playing: g && s.phase === "listen" ? { ...card(g.picks[g.listen.song]!.track), number: g.listen.song + 1, total: g.picks.length, stage: g.listen.stage, skip: skipVotes(s) } : null,
+    playing: g && s.phase === "listen" ? { ...card(g.picks[g.listen.song]!.track), uri: g.picks[g.listen.song]!.track.uri, number: g.listen.song + 1, total: g.picks.length, stage: g.listen.stage, skip: skipVotes(s) } : null,
     songs: g && s.phase === "vote" ? g.picks.map((p) => card(p.track)) : null,
     reveal: g && s.phase === "reveal" ? reveal(s, g) : null,
     tonight: g && s.phase === "winner" ? g.played.map((p) => ({ ...card(p.track), uri: p.track.uri, round: p.round, pickedBy: s.members.find((m) => m.id === p.playerId)?.name ?? "?", votes: p.votes, points: p.points, failed: p.failed, fooled: p.fooled })) : null,
