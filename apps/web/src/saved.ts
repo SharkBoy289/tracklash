@@ -1,4 +1,5 @@
 import type { SongCard } from "@tracklash/protocol";
+import { useSyncExternalStore } from "react";
 
 export type Song = SongCard & { uri: string };
 const KEY = "tracklash:saved";
@@ -22,7 +23,19 @@ export function savedSongs(): Song[] {
     return [];
   }
 }
-export const isSaved = (song: Song): boolean => savedSongs().some((s) => same(s, song));
+export const isSaved = (song: Song, among = savedSongs()): boolean => among.some((s) => same(s, song));
+
+/** Every button and list on the page follows a change right away. */
+let changes = 0;
+const watchers = new Set<() => void>();
+const watch = (changed: () => void) => {
+  watchers.add(changed);
+  return () => void watchers.delete(changed);
+};
+export function useSavedSongs(): Song[] {
+  useSyncExternalStore(watch, () => changes);
+  return savedSongs();
+}
 
 /** Copies only what the list shows, so nothing else about the game is kept. */
 export function saveSong(song: Song, on: boolean): void {
@@ -35,4 +48,6 @@ export function saveSong(song: Song, on: boolean): void {
   } catch {
     memory = songs;
   }
+  changes++;
+  watchers.forEach((changed) => changed());
 }

@@ -12,3 +12,4 @@
 .saved li span { min-width: 0; } .saved b { display: block; } .saved .art { width: 3rem; }
 .saved li button { flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font-size: 1.3rem; }
 @media (min-width: 60rem) { .front .saved { grid-column: 1 / -1; order: 3; } }
+.tonight li b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

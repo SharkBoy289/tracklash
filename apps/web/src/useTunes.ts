@@ -1,4 +1,5 @@
 import type { RoomView } from "@tracklash/protocol";
+import { getFlag, setFlag } from "./flag.ts";
 import { useEffect, useState } from "react";
 import { wakeSounds } from "./sounds.ts";
 import { startTheme, startTune, tuneFor } from "./tunes.ts";
@@ -26,7 +27,7 @@ const KEY = "tracklash:lobby-music";
 
 /** The lobby theme, and in the demo also the made-up songs. With real Spotify, only Spotify plays songs. */
 export function useTunes(view: RoomView | null) {
-  const [on, setOn] = useState(() => localStorage.getItem(KEY) !== "off");
+  const [on, setOn] = useState(() => getFlag(() => localStorage, KEY) !== "off");
   const demo = useDemo();
   const lobby = view?.phase === "lobby";
   useEffect(() => (on && lobby ? startTheme() : undefined), [on, lobby]);
@@ -36,7 +37,7 @@ export function useTunes(view: RoomView | null) {
   return {
     on,
     toggle: () => {
-      localStorage.setItem(KEY, on ? "off" : "on");
+      setFlag(() => localStorage, KEY, on ? "off" : "on");
       setOn(!on);
       wakeSounds();
     },
