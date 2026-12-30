@@ -22,6 +22,8 @@ export type RoomEvent =
   | { type: "play_failed"; uri: string }
   | { type: "next"; id: string }
   | { type: "again"; id: string }
+  /** The same from the TV, whose viewers may have no phone left in the game. Only once the winner is known. */
+  | { type: "tv_again" }
   /** The song came out of the speakers this long after it was asked for. */
   | { type: "play_started"; uri: string; lateMs: number }
   /** From the server itself, never from a phone. */
@@ -402,6 +404,7 @@ export function reduce(state: RoomState, event: RoomEvent, now: number): Result 
   if (event.type === "tick") return tick(state, now);
   if (event.type === "sound_lost") return loseSound(state, event.why, now);
   if (event.type === "sound_back") return isSoundPause(state.paused) ? ok({ ...state, paused: { ...state.paused!, backAt: now + BACK_MS } }) : ok(state);
+  if (event.type === "tv_again") return state.phase === "winner" ? ok(backToLobby(state, now)) : fail("wrong_phase");
   if (event.type === "play_started") {
     if (!game || !inClip(state) || state.deadline === null || game.picks[game.listen.song]!.track.uri !== event.uri) return ok(state);
     // Spotify's delay must not eat into the clip.

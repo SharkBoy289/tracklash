@@ -51,8 +51,11 @@ export function Tv() {
     setError(null);
     wakeSounds();
     const reply = await ask<Session>(socket.timeout(5000).emitWithAck("tv:create"));
-    if (reply.ok) remember(reply.data);
-    else setError(errorText[reply.error]);
+    if (reply.ok) {
+      remember(reply.data);
+      // It worked after all, so an old "?spotify=failed" has no business in the address.
+      history.replaceState(null, "", inDemo ? location.href : location.pathname);
+    } else setError(errorText[reply.error]);
   }, [socket, remember]);
 
   const waiting = connected && !resuming && !view && status === "live";
@@ -75,7 +78,7 @@ export function Tv() {
   useEffect(() => {
     if (inDemo && code) tellDemo({ type: "tracklash:code", code });
   }, [code]);
-  const bots = async (request: Promise<Reply<null>>) => {
+  const run = async (request: Promise<Reply<null>>) => {
     const reply = await ask(request);
     setError(reply.ok ? null : errorText[reply.error]);
   };
@@ -114,7 +117,11 @@ export function Tv() {
       <>
         {connected ? !hold && <MusicBanner {...music} /> : <p className="banner">Reconnecting…</p>}
         {view.phase === "listen" && !hold && <Crowd socket={socket} />}
-        <TvGame view={view} endsAt={endsAt} />
+        <TvGame view={view} endsAt={endsAt} next={<>
+          <button className="cta" disabled={!connected} onClick={() => run(socket.timeout(5000).emitWithAck("tv:again"))}>Play again</button>
+          {!view.players.some((p) => !p.bot && p.connected) && <button className="music-button" disabled={!connected} onClick={create}>New room</button>}
+          {error && <p role="alert" className="error">{error}</p>}
+        </>} />
         {hold && <SoundHold view={view} music={music} />}
       </>
     );
@@ -139,7 +146,7 @@ export function Tv() {
             return p ? (
               <li key={p.id} className={`seat c${i} ${p.connected ? "" : "away"}`} data-testid="seat">
                 <span>{p.name}</span>
-                {p.bot && !vip && <button className="seat-remove" aria-label={`Remove ${p.name}`} title={`Remove ${p.name}`} onClick={() => bots(socket.timeout(5000).emitWithAck("bots:remove", { id: p.id }))}>×</button>}
+                {p.bot && !vip && <button className="seat-remove" aria-label={`Remove ${p.name}`} title={`Remove ${p.name}`} onClick={() => run(socket.timeout(5000).emitWithAck("bots:remove", { id: p.id }))}>×</button>}
                 {(p.isVip || !p.connected) && <small>{p.connected ? "VIP" : "reconnecting…"}</small>}
               </li>
             ) : (
@@ -148,12 +155,12 @@ export function Tv() {
           })}
         </ul>
         <p className="big" data-testid="hint">
-          {!vip ? "Join with your phone to be the host" : missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
+          {!vip ? "Join with your phone to be the host" : !vip.connected ? `Waiting for ${vip.name}'s phone` : missing > 0 ? `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}` : `${vip?.name}, tap "Everybody's in" on your phone`}
         </p>
         {/* Once there is a host, their phone is the remote. */}
         {((free > 0 && !vip) || error) && <div className="bot-row">
-          {free > 0 && !vip && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>}
-          {free > 1 && !vip && <button className="music-button" onClick={() => bots(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
+          {free > 0 && !vip && <button className="music-button" onClick={() => run(socket.timeout(5000).emitWithAck("bots:add", { count: 1 }))}>+ Add a bot</button>}
+          {free > 1 && !vip && <button className="music-button" onClick={() => run(socket.timeout(5000).emitWithAck("bots:add", { count: free }))}>Fill the room with bots</button>}
           {error && <p role="alert" className="error">{error}</p>}
         </div>}
         <div className="options"><p>{MODE_NAMES[view.settings.mode]} · {PACK_NAMES[view.settings.pack]}{timing(view.settings)}</p><button className="music-button" onClick={lobbyMusic.toggle}>Lobby music {lobbyMusic.on ? "on" : "off"}</button><MusicButton {...music} /></div>

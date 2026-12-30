@@ -171,3 +171,14 @@ it("ends the game early and stops the music", () => {
   expect(t.state).toMatchObject({ phase: "lobby", game: null, deadline: null });
   expect(t.send({ type: "again", id: "p0" }).error).toBe("wrong_phase");
 });
+
+it("starts over from the TV, but only after the winner", () => {
+  const t = game();
+  t.clip();
+  expect(t.send({ type: "tv_again" }).error).toBe("wrong_phase");
+  t.until(() => t.state.phase === "winner");
+  // Everybody's phone is gone, and the TV can still go on.
+  for (const m of t.state.members) t.send({ type: "disconnect", id: m.id });
+  expect(t.send({ type: "tv_again" }).error).toBeUndefined();
+  expect(t.state).toMatchObject({ phase: "lobby", game: null });
+});

@@ -135,6 +135,7 @@ export const speakerReport = z.object({ id: z.string().min(1).max(200).nullable(
 type Request<S extends z.ZodType, T> = (req: z.input<S>, ack: Ack<T>) => void;
 export interface ClientEvents {
   "tv:create": (ack: Ack<Session>) => void;
+  "tv:again": (ack: Ack<null>) => void;
   "tv:speaker": (req: z.input<typeof speakerReport>) => void;
   "tv:resume": Request<typeof resumeRequest, Session>;
   "player:join": Request<typeof joinRequest, Session>;

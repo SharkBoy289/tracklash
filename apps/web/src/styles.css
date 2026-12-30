@@ -219,6 +219,8 @@ dialog form[method] { margin-top: 1.2em; text-align: right; }
 .step1 { height: 100%; background: var(--sun); color: var(--ink); } .step2 { height: 72%; } .step3 { height: 52%; } .step b { font-size: 1.7em; line-height: 1; } .tv .step .chip { opacity: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .step1 .chip { box-shadow: 0 0 0 0.12em var(--ink); }
 .drumroll { position: absolute; top: 24vh; animation: drumroll 0.01s both; } @keyframes drumroll { from { opacity: 1; } to { opacity: 0; } }
 .step .chip { flex: none; } .step.shared:not(.step1) { font-size: 0.8em; gap: 0.2em; }
+/* In the corner: long names and both awards already fill the rest. */
+.next-game { position: absolute; top: 2vw; right: 2vw; z-index: 2; display: flex; flex-direction: column; gap: 0.7em; align-items: flex-end; font-size: 0.8em; }
 .awards { display: flex; gap: 2vw; min-height: 5em; } .award { display: flex; gap: 0.8em; align-items: center; width: 32vw; padding: 0.6em 0.8em; border-radius: 0.5em; background: #ffffff1a; text-align: left; } .award .art { width: 3.6em; } .award p { min-width: 0; }
 .award b { display: block; font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .award small { display: block; color: var(--sun); font-weight: 900; }
 .cases { list-style: none; display: grid; gap: 1.2rem; } .cases li { display: grid; gap: 0.6rem; padding: 0.8rem; border-radius: 0.8rem; background: #ffffff14; } .cases p { display: flex; gap: 0.8rem; align-items: center; } .cases .art { width: 3rem; } .cases b { display: block; }

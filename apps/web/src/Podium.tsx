@@ -1,4 +1,5 @@
 import type { RoomView } from "@tracklash/protocol";
+import type { ReactNode } from "react";
 import { Confetti } from "./Confetti.tsx";
 import { captionFor, CHAMPION_AT } from "./show.ts";
 import { Art } from "./Countdown.tsx";
@@ -30,7 +31,7 @@ export function steps(view: RoomView) {
   return groups;
 }
 
-export function Podium({ view }: { view: RoomView }) {
+export function Podium({ view, children }: { view: RoomView; children?: ReactNode }) {
   const names = view.champions ?? [];
   const tiebreak = names.length === 1 && (view.players.filter((p) => p.score === view.players.find((x) => x.name === names[0])?.score).length > 1);
   const caption = tiebreak ? "Same score. It came down to the tiebreaker." : captionFor(view);
@@ -71,6 +72,7 @@ export function Podium({ view }: { view: RoomView }) {
             </div>
           ))}
         </div>
+        {children && <div className="next-game late" style={at(7)}>{children}</div>}
       </div>
     </main>
   );

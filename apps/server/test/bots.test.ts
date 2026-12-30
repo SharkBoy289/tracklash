@@ -58,6 +58,13 @@ test.each(["classic", "player_prompts", "who", "clash"] as const)("one person an
   expect(voted).toBe(true);
   // Every bot really took part.
   expect(new Set(tv.view!.tonight!.map((s) => s.pickedBy)).size).toBe(3);
+  // The phone went home with its owner. The TV can start over by itself.
+  // All that searching used up what one phone may ask for at once.
+  await new Promise((done) => setTimeout(done, 1_000));
+  expect(await phone.emitWithAck("tv:again")).toEqual({ ok: false, error: "session_expired" });
+  phone.disconnect();
+  expect(await tv.emitWithAck("tv:again")).toEqual({ ok: true, data: null });
+  await sees(tv, () => expect(tv.view!.phase).toBe("lobby"));
 }, 30_000);
 
 test("bots keep their seats after a restart, and a room with only bots closes", async () => {

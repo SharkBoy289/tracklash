@@ -251,6 +251,13 @@ export async function createApp(options: AppOptions) {
       act(ack, (id) => ({ type: "next", id }));
     });
     socket.on("player:again", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "again", id })));
+    socket.on("tv:again", (ack) => {
+      if (!guarded(ack, false)) return;
+      if (seat?.id !== TV) return refuse(ack, "session_expired");
+      const error = seat.room.act({ type: "tv_again" });
+      if (error) return refuse(ack, error);
+      ack({ ok: true, data: null });
+    });
     socket.on("player:pause", (ack) => guarded(ack, false) && act(ack, (id) => ({ type: "pause", id })));
     socket.on("player:resume_show", (ack) => {
       if (!guarded(ack, false)) return;

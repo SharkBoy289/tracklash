@@ -1,5 +1,5 @@
 import type { RevealCard, RoomView } from "@tracklash/protocol";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Board } from "./Board.tsx";
 import { Art, Countdown, Progress, useSecondsLeft } from "./Countdown.tsx";
 import { AllIn, RoundCard, Takeover, Words } from "./Moments.tsx";
@@ -82,7 +82,8 @@ function Reveal({ view }: { view: RoomView }) {
   );
 }
 
-export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null }) {
+/** `next` holds the buttons for after the game. */
+export function TvGame({ view, endsAt, next }: { view: RoomView; endsAt: number | null; next?: ReactNode }) {
   const { round, phase, playing, players } = view;
   const left = useSecondsLeft(["write", "pick", "vote"].includes(phase) ? endsAt : null);
   const hurry = left !== null && left <= 10;
@@ -102,7 +103,7 @@ export function TvGame({ view, endsAt }: { view: RoomView; endsAt: number | null
     : hurry ? `${waiting.map((p) => p.name).join(" and ")}, no pressure. Some pressure.`
     : `Waiting for ${waiting.map((p) => p.name).join(" and ")}`;
 
-  if (phase === "winner") return <Podium view={view} />;
+  if (phase === "winner") return <Podium view={view}>{next}</Podium>;
   return (
     <main className="tv game">
       <header>

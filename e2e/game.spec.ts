@@ -165,4 +165,15 @@ test("eight players with long names and titles still fit", async ({ browser, ser
   await skip(tv, 10 * 60_000);
   await expect(tv.getByTestId("champion")).toBeVisible();
   await look(info, "8-winner", tv, phones[0]!);
+  // With every phone gone, the TV still has a way on.
+  const more = tv.getByRole("button", { name: "New room" });
+  await expect(tv.getByRole("button", { name: "Play again" })).toBeVisible();
+  await expect(more).toHaveCount(0);
+  for (const p of phones) await p.context().close();
+  await expect(more).toBeVisible();
+  await tv.waitForTimeout(7_500);
+  await tv.screenshot({ path: info.outputPath("9-winner-alone.png") });
+  await more.click();
+  await expect(tv.getByTestId("seat")).toHaveCount(0);
+  await expect(tv.getByTestId("room-code")).not.toHaveText(code);
 });
