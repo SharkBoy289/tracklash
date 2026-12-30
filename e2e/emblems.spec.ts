@@ -14,12 +14,14 @@ test("everybody gets their own emblem and can choose another in the lobby", asyn
   await expect(ana.getByRole("button", { name: "Boom, hip-hop" })).toHaveAttribute("aria-pressed", "true");
   // The pictures really load, everywhere.
   for (const page of [tv, bo]) await expect.poll(() => page.locator("img[src^='/emblems/']").evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
-  for (const name of ["Maximilian X", "Dee", "Eli", "Fay", "Gus", "Hal"]) await join(browser, serverUrl, code, name);
+  for (const name of ["Maximilian X", "Jonathan", "Rebecca", "Fay", "Gus", "Hal"]) await join(browser, serverUrl, code, name);
+  // Windows and Linux have wider letters than Apple.
+  await tv.addStyleTag({ content: ":root { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
   for (const [w, h] of [[1920, 1080], [1280, 720]] as const) {
     await tv.setViewportSize({ width: w, height: h });
     await expect(tv.getByTestId("hint")).toBeInViewport({ ratio: 1 });
-    // A name of normal width fits next to its emblem.
-    expect(await tv.locator(".seat .long").first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // Normal names fit next to their emblem.
+    expect(await tv.locator(".seat > span").evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
     await tv.waitForTimeout(500);
     await tv.screenshot({ path: info.outputPath(`emblems-tv-${w}.png`) });
   }

@@ -148,7 +148,7 @@ export function Tv() {
             return p ? (
               <li key={p.id} className={`seat c${i} ${p.connected ? "" : "away"}`} data-testid="seat">
                 <Emblem of={p} />
-                <span className={p.name.length > 9 ? "long" : ""}>{p.name}</span>
+                <span className={p.name.length > 7 ? "long" : ""}>{p.name}</span>
                 {p.bot && !vip && <button className="seat-remove" aria-label={`Remove ${p.name}`} title={`Remove ${p.name}`} onClick={() => run(socket.timeout(5000).emitWithAck("bots:remove", { id: p.id }))}>×</button>}
                 {(p.isVip || !p.connected) && <small>{p.connected ? "VIP" : "reconnecting…"}</small>}
               </li>
